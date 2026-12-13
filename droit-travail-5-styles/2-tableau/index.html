@@ -1,9 +1,9 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>tableau — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, eio, mulberry, vnoise, reg, install, fr } from './common.js';
-await fonts([['Caveat', 'Caveat.ttf']]);
+import { W, H, canvas, fonts, brand, drawLogo, BRAND, seg, clamp, lerp, eio, mulberry, vnoise, reg, install, fr } from './common.js';
+await fonts([['Caveat', 'Caveat.ttf']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
-const BLK = '#23262c', BLU = '#2a5cb3', ORA = '#d97757';
+const BLK = '#2C2C2C', BLU = '#B07A00', ORA = '#E9B10F';
 const DUR = 27.5, EV = [];
 const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const hand = u => { u = clamp(u); return u - Math.sin(2 * Math.PI * u) / (2 * Math.PI) * .8; };   // slow-fast-slow
@@ -78,9 +78,9 @@ path([[420, 4075], [700, 4070], [985, 4078]], BLU, 8, 17.2, 17.5, 30);
 text('intra ou inter · présentiel ou distanciel', 700, 4200, 54, BLK, 17.6, 18.5, 'f4');
 text('finançable via votre OPCO', 700, 4285, 54, BLK, 18.5, 19.1, 'f5');
 // R4: the answer, circled twice
-text('Inspiratech', 700, 4900, 170, BLK, 20.6, 21.4, 'b');
-path(ellipse(700, 4845, 430, 150, -2.6, .5), ORA, 12, 21.5, 22.1, 40);
-path(ellipse(705, 4850, 450, 160, -2.2, .6), ORA, 10, 22.1, 22.6, 41);
+JOBS.push({ k: 'logo', x: 700, y: 4850, w: 600, t0: 20.6, t1: 21.0 }); ev(20.6, 'click', { p: 1.2, v: .8 });
+path(ellipse(700, 4850, 420, 175, -2.6, .5), ORA, 12, 21.5, 22.1, 40);
+path(ellipse(705, 4855, 440, 186, -2.2, .6), ORA, 10, 22.1, 22.6, 41);
 text('on vous forme, vous performez.', 700, 5100, 66, BLK, 22.7, 23.4, 's');
 text('certifié Qualiopi · inspiratech.fr', 700, 5190, 44, BLU, 23.4, 23.9, 'u');
 ev(24.2, 'click', { p: .8, v: 1 });   // cap on
@@ -116,6 +116,10 @@ function render(t) {
   for (const j of JOBS) {
     if (t < j.t0) continue;
     const u = hand(seg(t, j.t0, j.t1));
+    if (j.k === 'logo') { const a = clamp((t - j.t0) / .35), s2 = lerp(1.12, 1, eio(a)), w = j.w * K.z * s2, h = w * LOGO['logo-clair'].height / LOGO['logo-clair'].width;
+      g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a; g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 18 * K.z; g.shadowOffsetY = 8 * K.z;
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(sx(j.x) - w * .56, sy(j.y) - h * .68, w * 1.12, h * 1.36, 14 * K.z); g.fill(); g.restore();
+      g.save(); g.globalCompositeOperation = 'source-over'; drawLogo(g, LOGO['logo-clair'], sx(j.x), sy(j.y), w, a, a >= 1 ? 'b' : null); g.restore(); continue; }
     if (j.k === 'path') { const p = drawStroke(j.P, u, j.col, j.w); if (u < 1 && p) head = [p, j.col]; }
     else {
       g.font = `600 ${j.size * K.z}px Caveat`; const w = g.measureText(j.s).width, x0 = sx(j.x) - w / 2, y = sy(j.y);

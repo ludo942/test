@@ -1,19 +1,19 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>métro — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, reg, install, fr, eio, eo, back } from './common.js';
-await fonts([['Inter Tight', 'InterTight.ttf']]);
+import { W, H, canvas, fonts, brand, drawLogo, seg, clamp, lerp, reg, install, fr, eio, eo, back } from './common.js';
+await fonts([['Inter Tight', 'Montserrat.ttf']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
 const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1, CX = 540, CYc = 760;
-const PAPER = '#F3F0E8', INK = '#1B1B1F', GHOST = '#D3CFC6';
+const PAPER = '#F4F1EA', INK = '#2C2C2C', GHOST = '#D8D3C8';
 const F = (w, s) => `${w} ${s}px "Inter Tight"`;
 // five lines, terminus → interchange, 45° routing
 const LINES = [
-  { n: 1, col: '#D7263D', name: 'temps de travail', P: [[110, 330], [330, 330], [540, 540], [540, 760]], lab: [96, 286, 'left'] },
-  { n: 2, col: '#1E6FC0', name: 'congés', P: [[980, 300], [980, 520], [740, 760], [540, 760]], lab: [996, 256, 'right'] },
-  { n: 3, col: '#2E9D5B', name: 'entretiens', P: [[1000, 1120], [780, 900], [680, 900], [540, 760]], lab: [1010, 1196, 'right'] },
-  { n: 4, col: '#F08A24', name: 'discipline', P: [[110, 1120], [280, 1120], [440, 960], [440, 860], [540, 760]], lab: [96, 1196, 'left'] },
-  { n: 5, col: '#7B4FA6', name: fr('prévention du'), name2: fr('harcèlement'), P: [[90, 640], [210, 640], [330, 760], [540, 760]], lab: [70, 554, 'left'] }];
+  { n: 1, col: '#2C2C2C', name: 'temps de travail', P: [[110, 330], [330, 330], [540, 540], [540, 760]], lab: [96, 286, 'left'] },
+  { n: 2, col: '#E6B415', name: 'congés', P: [[980, 300], [980, 520], [740, 760], [540, 760]], lab: [996, 256, 'right'] },
+  { n: 3, col: '#D9822B', name: 'entretiens', P: [[1000, 1120], [780, 900], [680, 900], [540, 760]], lab: [1010, 1196, 'right'] },
+  { n: 4, col: '#8C8C8C', name: 'discipline', P: [[110, 1120], [280, 1120], [440, 960], [440, 860], [540, 760]], lab: [96, 1196, 'left'] },
+  { n: 5, col: '#A8742B', name: fr('prévention du'), name2: fr('harcèlement'), P: [[90, 640], [210, 640], [330, 760], [540, 760]], lab: [70, 554, 'left'] }];
 for (const L of LINES) { L.len = 0; L.seg = []; for (let i = 1; i < L.P.length; i++) { const d = Math.hypot(L.P[i][0] - L.P[i - 1][0], L.P[i][1] - L.P[i - 1][1]); L.seg.push(d); L.len += d; } }
 const at = (L, s) => { s = clamp(s) * L.len; for (let i = 0; i < L.seg.length; i++) { if (s <= L.seg[i] || i === L.seg.length - 1) { const f = clamp(s / L.seg[i]); return [lerp(L.P[i][0], L.P[i + 1][0], f), lerp(L.P[i][1], L.P[i + 1][1], f), Math.atan2(L.P[i + 1][1] - L.P[i][1], L.P[i + 1][0] - L.P[i][0])]; } s -= L.seg[i]; } };
 function path(L, u, from = 0) { if (u <= from) return; g.beginPath(); const a = at(L, from); g.moveTo(a[0], a[1]);
@@ -50,24 +50,24 @@ function render(t) {
     text('MANAGER', CX, CYc + 12, F(800, 34), INK, s > .9 ? 1 : 0, 'mg', 'center'); } }
   // header: the question, then the brand
   text(fr('manager ?'), 70, 170, F(800, 104), INK, fade(t, .3, S5), 'h1');
-  text('inspiratech', 70, 160, F(800, 96), INK, fade(t, S5 + .3), 'e1');
-  text(fr('on vous forme, vous performez.'), 72, 222, F(500, 42), '#555', fade(t, S5 + 1.3), 'e2');
+  { const a = fade(t, S5 + .3); if (a > 0) drawLogo(g, LOGO['logo-clair'], 70 + 230, 100, 460, a, a > .8 ? 'e1' : null); }
+  text(fr('on vous forme, vous performez.'), 72, 222, F(600, 34), '#555', fade(t, S5 + 1.3), 'e2');
   // S1 copy sits where the legend will be
-  text('vous appliquez le droit du travail', 70, 1370, F(600, 48), INK, fade(t, 1.7, S2 + 4.5), 'c1');
-  text('tous les jours.', 70, 1432, F(600, 48), INK, fade(t, 2.6, S2 + 4.5), 'c2');
-  text(fr('souvent sans le savoir.'), 70, 1540, F(800, 62), '#D7263D', fade(t, 4.3, S2 + 4.5), 'c3');
+  text('vous appliquez le droit du travail', 70, 1370, F(600, 42), INK, fade(t, 1.7, S2 + 4.5), 'c1');
+  text('tous les jours.', 70, 1432, F(600, 42), INK, fade(t, 2.6, S2 + 4.5), 'c2');
+  text(fr('souvent sans le savoir.'), 70, 1540, F(800, 56), '#D9822B', fade(t, 4.3, S2 + 4.5), 'c3');
   // the legend box (cartouche)
   const lb = fade(t, S3 - .3); if (lb > 0) { g.globalAlpha = lb;
-    g.fillStyle = '#fff'; g.fillRect(50, 1280, 980, 560); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(50, 1280, 980, 560);
+    g.fillStyle = '#fff'; g.fillRect(50, 1280, 980, 585); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(50, 1280, 980, 585);
     g.fillStyle = INK; g.fillRect(50, 1280, 980, 74); LINES.forEach((L, i) => { g.fillStyle = L.col; g.fillRect(860 + i * 30, 1300, 22, 34); });
-    g.globalAlpha = 1; text(t < S5 ? 'FORMATION' : 'INSPIRATECH', 80, 1330, F(800, 34), '#fff', lb, 'lb');
+    g.globalAlpha = 1; if (t < S5 + .3) text('FORMATION', 80, 1330, F(800, 32), '#fff', lb * (1 - seg(t, S5, S5 + .3)), 'lb'); else drawLogo(g, LOGO['logo-sombre'], 80 + 130, 1317, 260, seg(t, S5 + .3, S5 + .7));
     const row = (y, t0, col, l1, l2, id, b) => { const a = fade(t, t0); if (a <= 0) return; g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(102, y - 14, 18, 0, 7); g.fill(); g.globalAlpha = 1;
-      text(l1, 140, y, F(b ? 800 : 700, 40), INK, a, id + 'a'); if (l2) text(l2, 140, y + 50, F(500, 38), '#444', fade(t, t0 + .5), id + 'b');
+      text(l1, 140, y, F(b ? 800 : 700, 35), INK, a, id + 'a'); if (l2) text(l2, 140, y + 50, F(500, 34), '#444', fade(t, t0 + .5), id + 'b');
       if (y > 1400) { g.globalAlpha = a; g.fillStyle = '#E2DED5'; g.fillRect(80, y - 70, 920, 2); g.globalAlpha = 1; } };
     row(1420, S3 + .3, INK, 'les fondamentaux du droit du travail', 'pour managers', 'r1', 1);
-    row(1556, S3 + 4.9, '#7B4FA6', 'votre formateur :', fr("un ancien juge des prud'hommes"), 'r2');
-    row(1690, S4 + .3, '#2E9D5B', 'intra ou inter', fr('en présentiel ou à distance'), 'r3');
-    row(1800, S4 + 3.9, '#F08A24', fr('finançable via votre OPCO'), null, 'r4', 1);
+    row(1556, S3 + 4.9, '#A8742B', 'votre formateur :', fr("un ancien juge des prud'hommes"), 'r2');
+    row(1690, S4 + .3, '#D9822B', 'intra ou inter', fr('en présentiel ou à distance'), 'r3');
+    row(1832, S4 + 3.9, '#E6B415', fr('finançable via votre OPCO'), null, 'r4', 1);
   }
 }
 LINES.forEach((L, i) => { ev(S2 + .2 + i * .95, 'chime', { m: [76, 79, 83, 86, 88][i], g: .35 }); ev(S2 + .2 + i * .95 + .05, 'slide', { d: .7, g: .25 }); });

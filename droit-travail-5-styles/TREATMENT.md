@@ -82,3 +82,21 @@ Les cinq lignes existent déjà en gris (« sans le savoir »), puis se colorent
 
 ## 10. lanterne de papier — « l’immeuble »
 Boîte lumineuse en papier découpé : ciel, lune, deux skylines, l’immeuble ; une fenêtre (le manager) s’allume, puis les cinq sujets, puis tout l’immeuble avec la formation ; bandes de papier suspendues pour le texte, sceau rouge « inspiratech », recul final sur le cadre en bois.
+
+---
+
+# Passe charte Inspiratech (tous les films)
+
+- Logo officiel (anneaux dorés + mot INSPIRATECH en Neuropol) à la place de tout « inspiratech » tapé ; version claire ou sombre selon le fond.
+- Typographie : Montserrat partout (comme le catalogue 2026), sauf l’écriture au feutre du tableau blanc (Caveat, c’est le style).
+- Couleurs : or et anthracite de la charte, déclinés selon le style :
+  1. épuré : papier clair, encre anthracite, point doré qui vient se poser sur l’anneau du logo ;
+  2. tableau blanc : feutres anthracite et or, logo sur un carton aimanté entouré au feutre ;
+  3. pictogrammes : familles anthracite, or, ambre, pierre, bronze ;
+  4. risographe : encres noire, orange et or ; logo imprimé en deux plaques ;
+  5. keynote : fond noir, accent or, logo sur la tuile et l’écran final ;
+  6. plan technique : feuille anthracite, traits blanc chaud, tampon or « validé », logo dans le cartouche ;
+  7. néons : enseignes or, ambre et blanc chaud ; le logo s’allume en néon (anneaux or, lettres blanches) ;
+  8. pop art : trames or, orange, anthracite ; logo dans une case de BD ;
+  9. plan de métro : lignes anthracite, or, orange, gris, bronze ; logo en tête et dans la légende ;
+  10. lanterne : ciel anthracite, horizon doré ; plaque de carte crème avec le logo à la place du sceau rouge.

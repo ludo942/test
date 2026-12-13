@@ -57,3 +57,20 @@ export function install(render, dur, ev) {
 }
 // French typography: narrow no-break space before ; : ! ? and inside guillemets
 export const fr = s => s.replace(/ ([;:!?»])/g, ' $1').replace(/« /g, '« ').replace(/'/g, '’');
+
+// ---- Inspiratech brand: real logo files (brand/), Montserrat, gold + charcoal
+export const BRAND = { gold1: '#FBED79', gold2: '#F2C52A', gold: '#F2C52A', amber: '#E9A80C', ink: '#2C2C2C', night: '#1C1C1E', white: '#FFFFFF' };
+export const MONT = (w, s, it) => `${it ? 'italic ' : ''}${w} ${s}px "Montserrat"`;
+export async function brand() {
+  for (const [f, it] of [['Montserrat.ttf', 0], ['Montserrat-Italic.ttf', 1]]) { const ff = new FontFace('Montserrat', `url(fonts/${f})`, { weight: '100 900', style: it ? 'italic' : 'normal' }); await ff.load(); document.fonts.add(ff); }
+  const L = {}; for (const k of ['logo-sombre', 'logo-clair', 'logo-noir', 'logo-blanc', 'anneaux', 'logo-anneaux', 'logo-texte']) { const r = await fetch(`brand/${k}.png`); L[k] = await createImageBitmap(await r.blob()); }
+  return L;
+}
+// draw a logo centred at (cx, cy), width w; registers the wordmark for readcheck
+export function drawLogo(g, img, cx, cy, w, a = 1, id) {
+  if (a <= 0) return; const h = w * img.height / img.width; g.save(); g.globalAlpha *= a; g.drawImage(img, cx - w / 2, cy - h / 2, w, h); g.restore();
+  if (id && a > .8) { const m = g.getTransform(); const p = (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]; const [x0, y0] = p(cx - w / 2, cy - h * .12), [x1, y1] = p(cx + w / 2, cy + h * .12); reg(id, 'INSPIRATECH', x0, y0, x1, y1); }
+}
+export function goldGrad(g, x0, x1) { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, BRAND.gold1); gr.addColorStop(1, BRAND.gold2); return gr; }
+// tint a logo layer to one flat colour (for print plates, neon tubes…)
+export function tint(img, col) { const o = new OffscreenCanvas(img.width, img.height), x = o.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, img.width, img.height); return o; }

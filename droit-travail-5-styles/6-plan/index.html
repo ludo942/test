@@ -1,23 +1,23 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>plan — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, vnoise, reg, install, fr, eio, back, eo } from './common.js';
-await fonts([['Architects Daughter', 'ArchitectsDaughter-Regular.ttf', '400'], ['JetBrains Mono', 'JetBrainsMono.ttf'], ['Caveat', 'Caveat.ttf']]);
+import { W, H, canvas, fonts, brand, drawLogo, BRAND, seg, clamp, lerp, mulberry, vnoise, reg, install, fr, eio, back, eo } from './common.js';
+await fonts([['Architects Daughter', 'Montserrat.ttf'], ['JetBrains Mono', 'JetBrainsMono.ttf'], ['Caveat', 'Montserrat.ttf']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
-const LINE = '#E7F0F9', STAMP = '#D8332B', TABLE = '#0D1116';
+const LINE = '#EDE8DC', STAMP = BRAND.gold, TABLE = '#0B0B0B';
 const DUR = 33, BPM = 96, B = 60 / BPM, EV = [];
 const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const S1 = 0, S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1;
 
 // ---------- the sheet: cyanotype blues, streaks, folds, bleached edges (painted once)
 const SH = new OffscreenCanvas(W, H), s = SH.getContext('2d');
-{ const R = mulberry(3); s.fillStyle = '#1F4488'; s.fillRect(0, 0, W, H);
+{ const R = mulberry(3); s.fillStyle = '#25262A'; s.fillRect(0, 0, W, H);
   for (let i = 0; i < 900; i++) { const x = R() * W, y = R() * H, r = 30 + R() * 160; const gr = s.createRadialGradient(x, y, 0, x, y, r);
-    const dark = R() < .5; gr.addColorStop(0, dark ? 'rgba(20,45,100,.10)' : 'rgba(60,105,175,.09)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = gr; s.fillRect(x - r, y - r, 2 * r, 2 * r); }
-  for (let i = 0; i < 70; i++) { s.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,30,70'},${.012 + R() * .02})`; s.fillRect(0, R() * H, W, 2 + R() * 10); }
+    const dark = R() < .5; gr.addColorStop(0, dark ? 'rgba(10,10,12,.12)' : 'rgba(70,70,76,.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = gr; s.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 70; i++) { s.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '0,0,0'},${.012 + R() * .02})`; s.fillRect(0, R() * H, W, 2 + R() * 10); }
   // folds: one vertical, two horizontal
-  for (const [x0, y0, x1, y1] of [[W / 2, 0, W / 2, H], [0, H / 3, W, H / 3], [0, 2 * H / 3, W, 2 * H / 3]]) { s.strokeStyle = 'rgba(255,255,255,.07)'; s.lineWidth = 3; s.beginPath(); s.moveTo(x0 + 1, y0 + 1); s.lineTo(x1 + 1, y1 + 1); s.stroke(); s.strokeStyle = 'rgba(0,10,40,.18)'; s.lineWidth = 2; s.beginPath(); s.moveTo(x0 - 1, y0 - 1); s.lineTo(x1 - 1, y1 - 1); s.stroke(); }
-  const e = s.createLinearGradient(0, 0, 60, 0); e.addColorStop(0, 'rgba(150,180,220,.35)'); e.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = e; s.fillRect(0, 0, 60, H);
-  for (let i = 0; i < 400; i++) { s.fillStyle = `rgba(230,240,250,${R() * .25})`; s.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 2); }
+  for (const [x0, y0, x1, y1] of [[W / 2, 0, W / 2, H], [0, H / 3, W, H / 3], [0, 2 * H / 3, W, 2 * H / 3]]) { s.strokeStyle = 'rgba(255,255,255,.07)'; s.lineWidth = 3; s.beginPath(); s.moveTo(x0 + 1, y0 + 1); s.lineTo(x1 + 1, y1 + 1); s.stroke(); s.strokeStyle = 'rgba(0,0,0,.25)'; s.lineWidth = 2; s.beginPath(); s.moveTo(x0 - 1, y0 - 1); s.lineTo(x1 - 1, y1 - 1); s.stroke(); }
+  const e = s.createLinearGradient(0, 0, 60, 0); e.addColorStop(0, 'rgba(180,170,150,.18)'); e.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = e; s.fillRect(0, 0, 60, H);
+  for (let i = 0; i < 400; i++) { s.fillStyle = `rgba(240,235,220,${R() * .2})`; s.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 2); }
 }
 // ---------- camera keys [t, cx, cy, zoom]
 const KEYS = [[0, 540, 600, 1.18], [S2 - .3, 540, 640, 1.18], [S2 + .5, 540, 900, 1.12], [S3 - .3, 540, 920, 1.12], [S3 + .6, 540, 1400, 1.15],
@@ -53,7 +53,7 @@ function render(t) {
   g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore();
   g.drawImage(SH, 0, 0);
   g.strokeStyle = LINE; g.fillStyle = LINE; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.shadowColor = 'rgba(231,240,249,.55)'; g.shadowBlur = 2;
+  g.shadowColor = 'rgba(237,232,220,.45)'; g.shadowBlur = 2;
   // border and header (always on the sheet)
   poly([[30, 30], [W - 30, 30], [W - 30, H - 30], [30, H - 30], [30, 30]], seg(t, 0, .8), 3);
   letter(fr('FIG. 1 — LE MANAGER ET LE DROIT DU TRAVAIL'), 60, 96, 34, t, .3, 1.2, 'hd');
@@ -99,16 +99,17 @@ function render(t) {
     y += h;
   });
   // S5: signature, slogan and the one non-blue colour: the stamp
-  if (t > S5 + .5) {
-    g.shadowBlur = 0; letter('Inspiratech', TB.x + 236, 1395 + 140 + 3 * 84 + 62, 58, t, S5 + .5, .9, 'sig', 'Caveat');
-  }
+  if (t > S5 + .5) { g.shadowBlur = 0; const a = clamp((t - S5 - .5) / .6), cy = 1395 + 140 + 3 * 84 + 42;
+    g.save(); g.beginPath(); g.rect(TB.x + 230, cy - 60, 420 * a, 120); g.clip(); drawLogo(g, LOGO['logo-sombre'], TB.x + 236 + 170, cy, 340, 1); g.restore();
+    if (a >= 1) reg('sig', 'INSPIRATECH', SX(TB.x + 236), SY(cy - 25), SX(TB.x + 576), SY(cy + 25)); }
+
   letter(fr('on vous forme, vous performez.'), 540, 1356, 42, t, S5 + 1.5, 1.1, 'sl', 'Architects Daughter', 'center');
   const st = clamp((t - (S5 + 2.6)) / .18);
   if (st > 0) { g.save(); g.shadowBlur = 0; g.translate(820, 1395 + 140 + 3 * 84 + 42); g.rotate(-.12); g.scale(lerp(1.4, 1, back(st)), lerp(1.4, 1, back(st))); g.globalAlpha = .88 * Math.min(1, st * 2);
     g.strokeStyle = STAMP; g.lineWidth = 7; g.beginPath(); g.roundRect(-120, -36, 240, 72, 10); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.roundRect(-112, -28, 224, 56, 7); g.stroke();
     g.fillStyle = STAMP; g.font = '700 38px "JetBrains Mono"'; g.textAlign = 'center'; g.fillText('VALIDÉ', 0, 13); g.textAlign = 'left'; g.restore(); }
   // the glowing nib
-  if (nib) { g.shadowBlur = 0; const gr = g.createRadialGradient(nib[0], nib[1], 0, nib[0], nib[1], 22 / K.z); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.25, 'rgba(200,225,255,.5)'); gr.addColorStop(1, 'rgba(200,225,255,0)'); g.fillStyle = gr; g.fillRect(nib[0] - 30, nib[1] - 30, 60, 60); }
+  if (nib) { g.shadowBlur = 0; const gr = g.createRadialGradient(nib[0], nib[1], 0, nib[0], nib[1], 22 / K.z); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.25, 'rgba(250,215,110,.55)'); gr.addColorStop(1, 'rgba(250,215,110,0)'); g.fillStyle = gr; g.fillRect(nib[0] - 30, nib[1] - 30, 60, 60); }
   g.shadowBlur = 0;
 }
 // sound: pen scratches, gear clicks on the beat, a paper slap and the stamp

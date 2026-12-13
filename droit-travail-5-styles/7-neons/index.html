@@ -1,11 +1,12 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>néons — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, vnoise, reg, install, fr, eio } from './common.js';
-await fonts([['Jost', 'Jost.ttf'], ['Caveat', 'Caveat.ttf']]);
+import { W, H, canvas, fonts, brand, tint, BRAND, seg, clamp, lerp, mulberry, hash, vnoise, reg, install, fr, eio } from './common.js';
+const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
 const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1, FLOOR = 1440;
-const PINK = '#FF4FB0', CYAN = '#3FE6FF', GREEN = '#72FF6E', AMBER = '#FFB54A', RED = '#FF4A3D', VIOLET = '#B884FF', WARM = '#FFF0D2', ICE = '#E2F4FF';
+const PINK = '#F2C52A', CYAN = '#FFF3D6', GREEN = '#FBE27A', AMBER = '#FFA51F', RED = '#FF7A2E', VIOLET = '#F6D46A', WARM = '#FFF4DC', ICE = '#F4EEE2';
+const LR = tint(LOGO['logo-anneaux'], '#F2C52A'), LT = tint(LOGO['logo-texte'], '#FFF4DC');
 
 // ---------- brick wall, painted once
 const WALL = new OffscreenCanvas(W, FLOOR), w = WALL.getContext('2d');
@@ -20,7 +21,7 @@ const WALL = new OffscreenCanvas(W, FLOOR), w = WALL.getContext('2d');
   const sv = w.createRadialGradient(W / 2, FLOOR / 2, 200, W / 2, FLOOR / 2, 1000); sv.addColorStop(0, 'rgba(0,0,0,0)'); sv.addColorStop(1, 'rgba(0,0,0,.5)'); w.fillStyle = sv; w.fillRect(0, 0, W, FLOOR);
 }
 // ---------- signs: [text, x, y, size, family, colour, on, off]
-const J = 'Jost', C = 'Caveat';
+const J = 'J', C = 'C';
 const SIGNS = [
   [fr('manager ?'), 540, 610, 170, J, PINK, .7, 6.15],
   [fr('vous appliquez le droit du travail'), 540, 780, 66, C, ICE, 1.6, 6.15],
@@ -44,7 +45,7 @@ const SIGNS = [
   ['ou à distance', 540, 800, 80, C, ICE, S4 + 2.1, 26.85],
   [fr('finançable via'), 540, 1010, 76, C, ICE, S4 + 3.3, 26.85],
   ['votre OPCO', 540, 1140, 124, J, AMBER, S4 + 3.6, 26.85],
-  ['inspiratech', 540, 730, 150, J, WARM, S5 + .35, 99],
+  ['INSPIRATECH', 540, 730, 150, J, PINK, S5 + .35, 99, 'logo'],
   [fr('on vous forme,'), 540, 930, 92, C, AMBER, S5 + 1.4, 99],
   [fr('vous performez.'), 540, 1030, 92, C, AMBER, S5 + 1.9, 99],
 ];
@@ -59,8 +60,18 @@ function I(s, t) {
   if (s[0] === 'discipline' && t > 9.2 && t < 9.5) v *= hash(Math.floor(t / .05)) > .5 ? 1 : .15;   // one tube buzzes
   return v;
 }
-const font = s => `${s[4] === J ? 300 : 600} ${s[3]}px "${s[4]}"`;
+const font = s => s[4] === J ? `300 ${Math.round(s[3] * .84)}px "Montserrat"` : `italic 500 ${Math.round(s[3] * .78)}px "Montserrat"`;
+const LW = 940, LH = LW * LOGO['logo-texte'].height / LOGO['logo-texte'].width;
+function logoSign(gx, s, v) {
+  const x = s[1] - LW / 2, y = s[2] - LH / 2 - 40;
+  gx.save(); gx.globalAlpha = .35; gx.filter = 'grayscale(1) brightness(.35)'; gx.drawImage(LOGO['logo-sombre'], x, y, LW, LH); gx.restore();
+  if (v <= 0) return;
+  gx.save(); gx.globalCompositeOperation = 'lighter';
+  for (const [b, a] of [[70, .4], [26, .6], [8, .85]]) { gx.globalAlpha = a * v; gx.shadowBlur = b; gx.shadowColor = '#F2C52A'; gx.drawImage(LR, x, y, LW, LH); gx.shadowColor = '#FFE6A8'; gx.drawImage(LT, x, y, LW, LH); }
+  gx.shadowBlur = 0; gx.globalAlpha = .5 * v; gx.drawImage(LT, x, y, LW, LH); gx.restore();
+}
 function sign(gx, s, v, t) {
+  if (s[8] === 'logo') return logoSign(gx, s, v);
   gx.font = font(s); gx.textAlign = 'center';
   gx.fillStyle = 'rgba(70,62,70,.55)'; gx.fillText(s[0], s[1], s[2]);            // glass tube, unlit
   if (v <= 0) return;
@@ -104,7 +115,7 @@ function render(t) {
   // film vignette
   const vg = g.createRadialGradient(W / 2, H * .42, 300, W / 2, H * .45, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
   // text registry (readable once lit)
-  for (const s of SIGNS) if (t - s[6] > .15 && t < s[7]) { g.font = font(s); const m = g.measureText(s[0]).width / 2, X = x => W / 2 + (x - W / 2) * z, Y = y => cy + (y - cy) * z;
+  for (const s of SIGNS) if (t - s[6] > .15 && t < s[7]) { g.font = font(s); const m = s[8] ? 300 : g.measureText(s[0]).width / 2, X = x => W / 2 + (x - W / 2) * z, Y = y => cy + (y - cy) * z;
     reg('s' + SIGNS.indexOf(s), s[0], X(s[1] - m), Y(s[2] - s[3] * .8), X(s[1] + m), Y(s[2] + s[3] * .25)); }
 }
 for (const s of SIGNS) { ev(s[6], 'clack', { v: .5, g: .35 }); ev(s[6] + .05, 'tss', { g: .25 }); if (s[7] < 90) ev(s[7], 'tick', { g: .25 }); }

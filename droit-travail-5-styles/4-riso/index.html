@@ -1,11 +1,11 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>riso — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, reg, install, fr, expo, eio } from './common.js';
-await fonts([['Bricolage Grotesque', 'BricolageGrotesque.ttf'], ['Jost', 'Jost.ttf']]);
+import { W, H, canvas, fonts, brand, tint, reg as reg0, seg, clamp, lerp, mulberry, hash, reg, install, fr, expo, eio } from './common.js';
+await fonts([['Bricolage Grotesque', 'Montserrat.ttf'], ['Jost', 'Montserrat.ttf']]); const LOGO = await brand();
 const view = canvas(), V = view.getContext('2d');
 const plate = new OffscreenCanvas(W, H), g = plate.getContext('2d', { willReadFrequently: true });
 const print = new OffscreenCanvas(W, H), P = print.getContext('2d');
-const PAPER = [244, 238, 226], INKS = [[61, 85, 136], [255, 102, 94], [255, 181, 17]];   // federal blue, red, sunflower
+const PAPER = [246, 242, 233], INKS = [[48, 47, 46], [240, 128, 30], [246, 200, 38]];   // riso black, orange, Inspiratech gold
 const DUR = 27, EV = [];
 const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const T_RED = 5.0, T_YEL = 11.5, T_TITLE = 11.8, T_MOD = 16.5, T_END = 21.5;
@@ -29,6 +29,7 @@ function text(s, x, y, size, wt, fam, col, align = 'left', id, t, extra) {
   if (id) REGQ.push([id, s, x0, y - size * .85, x0 + w, y + size * .25]);
 }
 let REGQ = [];
+const LT0 = tint(LOGO['logo-texte'], ink(1, 0, 0)), LR2 = tint(LOGO['logo-anneaux'], ink(0, 0, 1)), LR1 = tint(LOGO['logo-anneaux'], ink(0, .35, 0));
 // the figure: a small manager with a briefcase, posed on twos
 function figure(x, y, ph, mode) {
   const s = 1.0, leg = 44, step = mode === 'walk' ? Math.sin(ph) * .5 : mode === 'climb' ? Math.sin(ph) * .7 : 0;
@@ -94,21 +95,22 @@ function scene(t) {
     text('manager,', 72, 300, 170, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'h1');
     text(fr("le droit du travail, c'est aussi vous."), 76, 400, 50, 600, 'Jost', ink(1, 0, 0), 'left', 'h2');
   } else if (t < T_YEL) {
-    text(fr('chaque décision'), 72, 300, 120, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'd1');
-    text(fr('a un cadre.'), 72, 420, 120, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'd2');
+    text(fr('chaque décision'), 72, 300, 100, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'd1');
+    text(fr('a un cadre.'), 72, 420, 100, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'd2');
   } else if (t < T_END) {
     if (t >= T_TITLE) {
       text('formation', 76, 200, 44, 600, 'Jost', ink(1, 0, 0), 'left', 'f0');
-      text('les fondamentaux', 72, 310, 104, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f1');
-      text('du droit du travail', 72, 415, 104, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f2');
-      text('pour managers', 72, 520, 104, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'f3');
+      text('les fondamentaux', 72, 310, 90, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f1');
+      text('du droit du travail', 72, 415, 90, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f2');
+      text('pour managers', 72, 520, 90, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'f3');
     }
     if (t >= T_MOD) strip([fr('intra ou inter · présentiel ou distanciel'), fr('finançable via votre OPCO')], t, T_MOD, 'm');
   } else {
     // the riso double-hit: the name on two plates, offset
-    text('inspiratech', 72, 360, 190, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'b');
-    over(() => text('inspiratech', 80, 366, 190, 800, 'Bricolage Grotesque', ink(0, 1, 0)));
-    text(fr('on vous forme, vous performez.'), 76, 470, 54, 600, 'Jost', ink(1, 0, 0), 'left', 'sl');
+    { const LW = 900, LH = LW * LOGO['logo-texte'].height / LOGO['logo-texte'].width, lx = 90, ly = 120;
+      over(() => { g.drawImage(LT0, lx, ly, LW, LH); g.drawImage(LR2, lx, ly, LW, LH); g.drawImage(LR1, lx + 6, ly + 5, LW, LH); });
+      REGQ.push(['b', 'INSPIRATECH', lx, ly + LH * .38, lx + LW, ly + LH * .62]); }
+    text(fr('on vous forme, vous performez.'), 90, 520, 50, 700, 'Jost', ink(1, 0, 0), 'left', 'sl');
     strip([fr('certifié Qualiopi · inspiratech.fr')], t, T_END + .3, 'e');
   }
 }

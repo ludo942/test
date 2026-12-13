@@ -1,15 +1,15 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>pictogrammes — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, reg, install, fr, expo, expoIO } from './common.js';
-await fonts([['Inter Tight', 'InterTight.ttf'], ['DM Mono', 'DMMono-Medium.ttf', '500']]);
+import { W, H, canvas, fonts, brand, drawLogo, BRAND, seg, clamp, lerp, mulberry, reg, install, fr, expo, expoIO } from './common.js';
+await fonts([['Inter Tight', 'Montserrat.ttf'], ['DM Mono', 'DMMono-Medium.ttf', '500']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
-const CREAM = '#F6F1E6', INK = '#14161c';
+const CREAM = '#F7F5F0', INK = '#2C2C2C';
 const HUE = {
-  marine: ['#0f1d3a', '#1c2f5c', '#2b4580', '#6f87b8', '#b9c7e3'],
-  sarcelle: ['#06352f', '#0b5c52', '#12857a', '#5fb3a8', '#b5ddd6'],
-  corail: ['#5c1d14', '#a3392a', '#e0604a', '#f0998a', '#f8d3cb'],
-  sable: ['#5a4520', '#9a7a3a', '#d4ab5c', '#e6cc94', '#f4e8cc'],
-  ciel: ['#123a52', '#1f6a91', '#3d9bd0', '#8cc6e6', '#d2ebf7'],
+  marine: ['#141414', '#232323', '#343434', '#6b6b6b', '#bdbdbd'],
+  sarcelle: ['#5a4500', '#9c7600', '#F2C52A', '#F8DE7A', '#FDF3C4'],
+  corail: ['#5a2e00', '#a65c00', '#D99400', '#F3CB6E', '#FBEACB'],
+  sable: ['#4a443a', '#8a8273', '#c9c1b0', '#e3ddd0', '#F3EFE6'],
+  ciel: ['#3a2a0a', '#7a5a1a', '#C08A2E', '#DDB56E', '#F2E2C0'],
 };
 const LIGHT = { sable: 1 };
 const BPM = 120, B = .5, DUR = 30, EV = [];
@@ -155,9 +155,9 @@ function wall(t, t0) {
     g.restore();
   }
   mask(fr('formation'), 72, 1060, 44, 800, INK, t, t0 + .3, 'w0');
-  mask(fr('les fondamentaux'), 72, 1200, 108, 900, INK, t, t0 + .4, 'w1');
-  mask(fr('du droit du travail'), 72, 1320, 108, 900, INK, t, t0 + .48, 'w2');
-  mask(fr('pour managers'), 72, 1440, 108, 900, HUE.corail[2], t, t0 + .56, 'w3');
+  mask(fr('les fondamentaux'), 72, 1200, 96, 900, INK, t, t0 + .4, 'w1');
+  mask(fr('du droit du travail'), 72, 1320, 96, 900, INK, t, t0 + .48, 'w2');
+  mask(fr('pour managers'), 72, 1440, 96, 900, HUE.corail[2], t, t0 + .56, 'w3');
   hud(t, 5, false);
 }
 function endCard(t, t0) {
@@ -165,7 +165,7 @@ function endCard(t, t0) {
   // reverse assembly remnant: one row of pattern slides off
   const off = expo(seg(t, t0, t0 + .6)) * W;
   g.drawImage(pattern('marine', null, 3), CELL + off, 0, W, CELL, 0, 0, W, CELL);
-  mask('inspiratech', 72, 760, 190, 900, INK, t, t0 + .2, 'b');
+  { const a = expo(seg(t, t0 + .2, t0 + .7)); g.save(); g.translate(0, (1 - a) * 40); drawLogo(g, LOGO['logo-clair'], 72 + 440, 620, 880, a, a > .99 ? 'b' : null); g.restore(); }
   mask(fr('on vous forme, vous performez.'), 72, 860, 54, 800, HUE.corail[2], t, t0 + .35, 'sl');
   const chips = [fr('intra · inter'), fr('présentiel · distanciel'), fr('finançable via votre OPCO'), fr('certifié Qualiopi')];
   chips.forEach((ch, i) => {

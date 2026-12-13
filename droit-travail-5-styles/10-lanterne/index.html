@@ -1,12 +1,12 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>lanterne — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, reg, install, fr, eio, eo } from './common.js';
-await fonts([['Cormorant Garamond', 'CormorantGaramond.ttf', '300 700']]);
+import { W, H, canvas, fonts, brand, drawLogo, seg, clamp, lerp, mulberry, hash, reg, install, fr, eio, eo } from './common.js';
+const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
 const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1;
-const CREAM = '#F2E7CF', INKC = '#2A2622', SEAL = '#A8281E', WARMW = '#FFD48A';
-const FONT = (w, s) => `${w} ${s}px "Cormorant Garamond"`;
+const CREAM = '#F4EBD6', INKC = '#2C2C2C', SEAL = '#B8860B', WARMW = '#FFD48A';
+const FONT = (w, s) => `${w} ${Math.round(s * .8)}px "Montserrat"`;
 
 // paper fibre texture, multiplied over every layer
 const TX = new OffscreenCanvas(256, 256); { const x = TX.getContext('2d'), R = mulberry(5); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
@@ -48,20 +48,20 @@ function render(t) {
   g.setTransform(z, 0, 0, z, W / 2 - 540 * z, H / 2 - cy * z);
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   // backlit sky
-  const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, '#0E1733'); sk.addColorStop(.55, '#2A3866'); sk.addColorStop(.75, '#C98A5A'); sk.addColorStop(1, '#E9B676'); g.fillStyle = sk; g.fillRect(0, 0, W, H);
+  const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, '#111113'); sk.addColorStop(.55, '#2E2C2A'); sk.addColorStop(.75, '#B9852E'); sk.addColorStop(1, '#F2C04E'); g.fillStyle = sk; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(255,240,210,.85)'; for (let i = 0; i < 70; i++) { const x = hash(i * 4.1) * W, y = hash(i * 2.7) * 820, r = .8 + hash(i) * 1.6, tw = .6 + .4 * Math.sin(t * 2 + i); g.globalAlpha = tw; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.globalAlpha = 1;
   const P = d => { g.setTransform(z, 0, 0, z, W / 2 - 540 * z + sway * d * z, H / 2 - cy * z); };
-  P(.15); layer(() => { g.beginPath(); g.arc(890, 240, 64, 0, 7); }, '#F6EBD3', 30, 4);   // the moon
-  P(.3); layer(() => { g.beginPath(); for (const b of FAR) g.rect(b[0], b[1], b[2], b[3] + 20); g.rect(-40, 1240, W + 80, 700); }, '#34406A', 14, 6);
+  P(.15); layer(() => { g.beginPath(); g.arc(950, 215, 58, 0, 7); }, '#F6EBD3', 30, 4);   // the moon
+  P(.3); layer(() => { g.beginPath(); for (const b of FAR) g.rect(b[0], b[1], b[2], b[3] + 20); g.rect(-40, 1240, W + 80, 700); }, '#3A3936', 14, 6);
   g.fillStyle = WARMW; for (const w of FARW) if (w[2] > .45) { g.globalAlpha = .55 + .3 * Math.sin(t + w[2] * 9); g.fillRect(w[0], w[1], 7, 9); } g.globalAlpha = 1;
-  P(.55); layer(() => { g.beginPath(); for (const b of MID) { g.rect(b[0], b[1], b[2], b[3] + 20); if (b[4] > .7) { g.moveTo(b[0] + b[2] / 2 - 4, b[1]); g.rect(b[0] + b[2] / 2 - 3, b[1] - 50, 6, 50); } } g.rect(-40, 1410, W + 80, 600); }, '#222B4D', 18, 8);
+  P(.55); layer(() => { g.beginPath(); for (const b of MID) { g.rect(b[0], b[1], b[2], b[3] + 20); if (b[4] > .7) { g.moveTo(b[0] + b[2] / 2 - 4, b[1]); g.rect(b[0] + b[2] / 2 - 3, b[1] - 50, 6, 50); } } g.rect(-40, 1410, W + 80, 600); }, '#262628', 18, 8);
   // the office building, windows cut out of it, light behind
   P(.8);
-  for (const wn of WIN) { const L = lit(wn, t); g.fillStyle = '#0B0F1E'; g.fillRect(wn.x, wn.y, wn.w, wn.h);
+  for (const wn of WIN) { const L = lit(wn, t); g.fillStyle = '#0E0E10'; g.fillRect(wn.x, wn.y, wn.w, wn.h);
     if (L > 0) { g.globalAlpha = L; const gw = g.createRadialGradient(wn.x + wn.w / 2, wn.y + wn.h / 2, 5, wn.x + wn.w / 2, wn.y + wn.h / 2, 80); gw.addColorStop(0, '#FFF1C8'); gw.addColorStop(1, '#F2A64C'); g.fillStyle = gw; g.fillRect(wn.x, wn.y, wn.w, wn.h);
       if (wn === wi(1, 2)) { g.fillStyle = '#3A2414'; g.beginPath(); g.arc(wn.x + 40, wn.y + 42, 13, 0, 7); g.fill(); g.beginPath(); g.roundRect(wn.x + 20, wn.y + 58, 40, 40, 14); g.fill(); }     // the manager at the desk
       g.globalAlpha = 1; } }
-  layer(() => { g.beginPath(); g.rect(BX, BY, BW, BH); g.rect(BX + 150, BY - 70, 120, 72); g.rect(BX + 205, BY - 150, 10, 82); for (const wn of WIN) g.rect(wn.x, wn.y, wn.w, wn.h); }, '#141A30', 22, 10);
+  layer(() => { g.beginPath(); g.rect(BX, BY, BW, BH); g.rect(BX + 150, BY - 70, 120, 72); g.rect(BX + 205, BY - 150, 10, 82); for (const wn of WIN) g.rect(wn.x, wn.y, wn.w, wn.h); }, '#19191B', 22, 10);
   // halo of lit windows onto the night
   g.save(); g.globalCompositeOperation = 'lighter'; for (const wn of WIN) { const L = lit(wn, t); if (L <= 0) continue; const gw = g.createRadialGradient(wn.x + 40, wn.y + 45, 10, wn.x + 40, wn.y + 45, 150); gw.addColorStop(0, `rgba(255,190,100,${.16 * L})`); gw.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = gw; g.fillRect(wn.x - 110, wn.y - 105, 300, 300); } g.restore();
   // threads and tags of the five themes
@@ -71,7 +71,7 @@ function render(t) {
     g.save(); g.translate(0, out * 1400); strip(t, t0 + .15, 99, tx, ty, 290, th[3].length > 1 ? 120 : 84, th[3].map(s => [fr(s), 40, 700]), out ? null : 'th' + i); g.restore(); });
   // foreground hedge
   P(1.15); layer(() => { g.beginPath(); g.moveTo(-60, H + 40); for (let x = -60; x <= W + 60; x += 30) g.lineTo(x, 1700 - 40 * Math.abs(Math.sin(x * .021)) - 25 * hash(x)); g.lineTo(W + 60, H + 40); g.closePath();
-    for (const [x, r] of [[110, 110], [980, 120], [760, 70]]) { g.moveTo(x + r, 1660); g.arc(x, 1660, r, 0, 7); } }, '#0C1020', 26, -6, 'nonzero');
+    for (const [x, r] of [[110, 110], [980, 120], [760, 70]]) { g.moveTo(x + r, 1660); g.arc(x, 1660, r, 0, 7); } }, '#0F0F10', 26, -6, 'nonzero');
   // text strips (front-most, no parallax)
   P(1.0);
   strip(t, .55, S2 - .3, 540, 200, 560, 160, [[fr('manager ?'), 118, 700]], 'a');
@@ -83,12 +83,11 @@ function render(t) {
   strip(t, S4 + 1.6, S5 - .3, 540, 360, 860, 110, [[fr('en présentiel ou à distance'), 60, 700]], 'n');
   strip(t, S4 + 3.2, S5 - .3, 540, 1730, 860, 130, [[fr('finançable via votre OPCO'), 64, 700, SEAL]], 'o');
   strip(t, S5 + 1.3, 99, 540, 640, 860, 110, [[fr('on vous forme, vous performez.'), 58, 700]], 's');
-  // the red seal
-  if (t > S5 + .3) { const u = eo(seg(t, S5 + .3, S5 + .65)), s = lerp(1.6, 1, u); g.save(); g.translate(540, 330); g.scale(s, s); g.globalAlpha = Math.min(1, u * 2);
-    layer(() => { g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, r = 160 + 7 * Math.sin(i * 2.7) * hash(i); g.lineTo(r * Math.cos(a), r * Math.sin(a)); } g.closePath(); }, SEAL, 22, 10);
-    g.strokeStyle = 'rgba(255,230,210,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 128, 0, 7); g.stroke();
-    g.fillStyle = '#FBEBD8'; g.font = FONT(700, 58); g.textAlign = 'center'; g.fillText('inspiratech', 0, 18); g.textAlign = 'left'; g.restore();
-    if (u > .95) { const X = x => (x - 540) * z + W / 2, Y = y => (y - cy) * z + H / 2; reg('seal', 'inspiratech', X(400), Y(280), X(680), Y(355)); } }
+  // the brand plaque, cut from cream card
+  if (t > S5 + .3) { const u = eo(seg(t, S5 + .3, S5 + .65)), s = lerp(1.5, 1, u); g.save(); g.translate(540, 330); g.scale(s, s); g.globalAlpha = Math.min(1, u * 2);
+    layer(() => { g.beginPath(); g.roundRect(-310, -130, 620, 260, 34); }, CREAM, 22, 10);
+    g.strokeStyle = 'rgba(184,134,11,.6)'; g.lineWidth = 3; g.beginPath(); g.roundRect(-290, -110, 580, 220, 26); g.stroke();
+    drawLogo(g, LOGO['logo-clair'], 0, 0, 530, 1, u > .95 ? 'seal' : null); g.restore(); }
   g.restore();
   // the lightbox frame and its glow on the table
   g.setTransform(z, 0, 0, z, W / 2 - 540 * z, H / 2 - cy * z);

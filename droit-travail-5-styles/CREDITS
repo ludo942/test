@@ -1,8 +1,9 @@
 Polices (SIL Open Font License 1.1, Google Fonts — github.com/google/fonts) :
-  Archivo, Caveat, Inter, Inter Tight, DM Mono, Bricolage Grotesque, Jost, JetBrains Mono,
-  Architects Daughter, Anton, Cormorant Garamond.
+  Montserrat (typographie de la charte Inspiratech, tous les films) ; Caveat (écriture au feutre du film 2) ;
+  DM Mono et JetBrains Mono (petites étiquettes techniques).
 Voix off : ElevenLabs, voix « Sébastien – French Professional Narrator » (modèle eleven_v4), générée sur le compte ElevenLabs de l’utilisateur
   (flow « Inspiratech – fondamentaux droit du travail managers – 10 styles – voix off »).
 Musique et bruitages : entièrement synthétisés en code (numpy, outils core/audio/sfx.py de la bibliothèque Lemo-Opuscar, licence de la bibliothèque) ; aucun échantillon tiers.
-Images : aucune image externe ; tout est dessiné en code.
-Marques : « Inspiratech » et « Qualiopi » apparaissent en texte seul, sans logo.
+Images : aucune image externe hormis le logo Inspiratech ; tout le reste est dessiné en code.
+Marque : logo Inspiratech officiel (fichiers « Logo Files » du Drive Inspiratech : Logo.svg, Logo.png, White.png, Black.png, Mark.png), recadré dans brand/ ; couleurs de la charte (or #FBED79 → #F2C52A, anthracite #2C2C2C).
+« Qualiopi » apparaît en texte seul, sans son logo.

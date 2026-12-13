@@ -1,9 +1,9 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>swiss — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, snapE, seg, clamp, lerp, reg, install, fr } from './common.js';
-await fonts([['Archivo', 'Archivo.ttf']]);
+import { W, H, canvas, fonts, brand, drawLogo, BRAND, snapE, seg, clamp, lerp, reg, install, fr } from './common.js';
+await fonts([['Archivo', 'Montserrat.ttf']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
-const PAGE = '#EAE9E5', INK = '#111111', SIG = '#1F3FFF', G1 = '#D6D4CE', G2 = '#9C9A94';
+const PAGE = '#EEEDEA', INK = '#2C2C2C', SIG = BRAND.gold, G1 = '#D6D4CE', G2 = '#9C9A94';
 const M = 72, GUT = 24, COL = (W - 2 * M - 5 * GUT) / 6, cx = i => M + i * (COL + GUT);
 const BPM = 120, B = 60 / BPM, DUR = 26;
 const EV = [];
@@ -65,7 +65,7 @@ function render(t) {
     line(fr('tous les jours,'), cx(1), 470, 30, 500, G2, t, 1.5);
     regLine('lead', fr('tous les jours,'), cx(1), 470, 30, 500, t, 1.5, 6.75);
     const L = ['manager,', 'vous faites', 'du droit', 'du travail.'];
-    L.forEach((s, i) => line(s, cx(1) - 6, 640 + i * 156, 150, 800, INK, t, 1.75 + i * .25));
+    L.forEach((s, i) => line(s, cx(1) - 6, 640 + i * 134, 126, 800, INK, t, 1.75 + i * .25));
     if (t >= 1.75 && t < 6.75) { font(150, 800); reg('head', 'manager, vous faites du droit du travail.', cx(1), 500, W - M, 1170); }
     font(22, 500); g.fillStyle = G2; if (t > 2.5) g.fillText('L. — code du travail, partie législative', cx(1), 1420);
     if (t > 2.5 && t < 6.75) reg('note1', 'L. — code du travail, partie législative', cx(1), 1400, cx(5), 1430, true);
@@ -133,14 +133,16 @@ function render(t) {
     // ending: a single word flush left; the dot returns to the grid
     if (t > 21.2) {
       const sl = fr('on vous forme, vous performez.');
-      line(sl, cx(0), 1380, 46, 650, INK, t, 21.5); regLine('sl', sl, cx(0), 1380, 46, 650, t, 21.8, 99);
-      line('inspiratech', cx(0) - 8, 1620, 176, 800, INK, t, 21.75); regLine('brand', 'inspiratech', cx(0) - 8, 1620, 176, 800, t, 22, 99);
+      line(sl, cx(0), 1340, 46, 650, INK, t, 21.5); regLine('sl', sl, cx(0), 1340, 46, 650, t, 21.8, 99);
+      { const LW = 820, LH = LW * LOGO['logo-clair'].height / LOGO['logo-clair'].width, lx = cx(0) - 6, ly = 1430, wp = snapE(seg(t, 21.75, 22.35));
+        if (wp > 0) { g.save(); g.beginPath(); g.rect(lx - 10, ly - 10, (LW + 20) * wp, LH + 20); g.clip(); drawLogo(g, LOGO['logo-clair'], lx + LW / 2, ly + LH / 2, LW, 1, wp >= 1 ? 'brand' : null); g.restore(); } }
       line('inspiratech.fr', cx(0), 1730, 26, 500, G2, t, 22.25); regLine('url', 'inspiratech.fr', cx(0), 1730, 26, 500, t, 22.5, 99);
       // the dot glides in linear, then snaps onto its grid point on the downbeat
       const u = seg(t, 22.5, 24.5), dx = lerp(W + 40, cx(5) + 40, u), dy = lerp(1100, 1500, u);
       const sn = snapE(seg(t, 24.5, 25));
-      font(176, 800); const ex = cx(0) - 8 + g.measureText('inspiratech').width + 30;
-      g.fillStyle = SIG; g.beginPath(); g.arc(lerp(dx, ex, sn), lerp(dy, 1602, sn), 18, 0, 7); g.fill();
+      const LW = 820, LH = LW * LOGO['logo-clair'].height / LOGO['logo-clair'].width, ex = cx(0) - 6 + LW * 1044 / 2576, ey = 1430 + LH * 732 / 893;
+      if (sn < 1) { g.fillStyle = SIG; g.beginPath(); g.arc(lerp(dx, ex, sn), lerp(dy, ey, sn), 18, 0, 7); g.fill(); }
+      else { const f = 1 - seg(t, 25, 25.6); if (f > 0) { g.strokeStyle = SIG; g.globalAlpha = f; g.lineWidth = 4; g.beginPath(); g.arc(ex, ey, 22 + (1 - f) * 60, 0, 7); g.stroke(); g.globalAlpha = 1; } }
     }
   }
   g.restore();

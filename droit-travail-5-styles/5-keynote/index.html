@@ -1,9 +1,9 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>keynote — droit du travail</title></head><body><script src="warp.js"></script>
 <script type="module">
-import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, reg, install, fr, back, eo, eio, expo } from './common.js';
-await fonts([['Inter', 'Inter.ttf'], ['JetBrains Mono', 'JetBrainsMono.ttf']]);
+import { W, H, canvas, fonts, brand, drawLogo, BRAND, seg, clamp, lerp, mulberry, reg, install, fr, back, eo, eio, expo } from './common.js';
+await fonts([['Inter', 'Montserrat.ttf'], ['JetBrains Mono', 'JetBrainsMono.ttf']]); const LOGO = await brand();
 const c = canvas(), g = c.getContext('2d');
-const ACC = '#E8B84A', RED = '#E5484D', S1 = '#14171e', S2 = '#1b1f28', S3 = '#232836', TX1 = '#EEF1F6', TX2 = '#9AA3B2', TX3 = '#5E6777';
+const ACC = BRAND.gold, RED = '#E5484D', S1 = '#151515', S2 = '#1E1E1E', S3 = '#2A2A2A', TX1 = '#F4F4F4', TX2 = '#A8A8A8', TX3 = '#6A6A6A';
 const DUR = 26.5, EV = [];
 const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
 const T_FREEZE = 6.5, T_SNAP = 7.6, T_TILES = 8.6, T_AWAY = 15.6, T_END = 20.0;
@@ -24,7 +24,7 @@ const TILES = ['temps de travail', 'congés et absences', 'entretiens', 'discipl
 const tileRect = i => ({ x: 72, y: 760 + i * 172, w: W - 144, h: 140 });
 
 function stage(k) {
-  g.fillStyle = '#0a0c11'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#0B0B0B'; g.fillRect(0, 0, W, H);
   let gr = g.createRadialGradient(W / 2, H * .18, 0, W / 2, H * .18, H * .7); gr.addColorStop(0, 'rgba(120,140,190,.13)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   gr = g.createRadialGradient(W * .85, H * .7, 0, W * .85, H * .7, W); gr.addColorStop(0, 'rgba(90,120,200,.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   // hairline grid in world space
@@ -108,10 +108,10 @@ function render(t) {
     const R = { x: lerp(r.x, 72, ex), y: lerp(r.y, 560, ex), w: r.w, h: lerp(r.h, 760, ex) };
     g.save(); g.translate(R.x + R.w / 2, R.y + R.h / 2); g.scale(1, land); g.translate(-R.x - R.w / 2, -R.y - R.h / 2);
     const lit = t >= T_AWAY + 2.0;
-    panel(R.x, R.y, R.w, R.h, 26, S2, lit ? 'rgba(232,184,74,.7)' : 'rgba(255,255,255,.08)');
-    if (lit) { const gl = g.createRadialGradient(R.x + R.w / 2, R.y + R.h / 2, 0, R.x + R.w / 2, R.y + R.h / 2, R.w * .7); gl.addColorStop(0, 'rgba(232,184,74,.10)'); gl.addColorStop(1, 'rgba(232,184,74,0)'); g.fillStyle = gl; g.fillRect(R.x - 200, R.y - 200, R.w + 400, R.h + 400); }
+    panel(R.x, R.y, R.w, R.h, 26, S2, lit ? 'rgba(242,197,42,.7)' : 'rgba(255,255,255,.08)');
+    if (lit) { const gl = g.createRadialGradient(R.x + R.w / 2, R.y + R.h / 2, 0, R.x + R.w / 2, R.y + R.h / 2, R.w * .7); gl.addColorStop(0, 'rgba(242,197,42,.10)'); gl.addColorStop(1, 'rgba(242,197,42,0)'); g.fillStyle = gl; g.fillRect(R.x - 200, R.y - 200, R.w + 400, R.h + 400); }
     if (t < T_AWAY + 2.0) { g.globalAlpha = .25 + .75 * on; g.font = '600 44px Inter'; g.fillStyle = TX1; g.fillText(TILES[0], r.x + 40, r.y + 84); g.globalAlpha = 1; if (on >= 1) reg('t0', TILES[0], r.x, r.y, r.x + r.w, r.y + r.h); }
-    else if (ex < .05) { g.font = '700 52px Inter'; g.fillStyle = ACC; g.fillText('inspiratech', r.x + 40, r.y + 88); reg('bt', 'inspiratech', r.x, r.y, r.x + r.w, r.y + r.h); }
+    else if (ex < .05) { drawLogo(g, LOGO['logo-sombre'], r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w * .62, 420), 1, 'bt'); }
     g.restore();
     // light sweep across the tiles
     const sw = seg(t, T_TILES, T_TILES + 1.2); if (sw > 0 && sw < 1) { const y = lerp(700, 1700, sw), lg = g.createLinearGradient(0, y - 160, 0, y + 160); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.08)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(0, y - 160, W, 320); }
@@ -120,7 +120,7 @@ function render(t) {
   if (t >= T_TILES && t < T_END) {
     const a = eo(seg(t, T_TILES + .2, T_TILES + .5)), out = eo(seg(t, T_END - .3, T_END)), y0 = 300 + (1 - a) * 20;
     g.globalAlpha = a * (1 - out);
-    g.font = '500 22px "JetBrains Mono"'; g.letterSpacing = '4px'; const bw = g.measureText('FORMATION').width + 44; g.fillStyle = 'rgba(232,184,74,.12)'; g.beginPath(); g.roundRect(72, y0 - 110, bw, 46, 23); g.fill(); g.fillStyle = ACC; g.fillText('FORMATION', 94, y0 - 79); g.letterSpacing = '0px';
+    g.font = '500 22px "JetBrains Mono"'; g.letterSpacing = '4px'; const bw = g.measureText('FORMATION').width + 44; g.fillStyle = 'rgba(242,197,42,.12)'; g.beginPath(); g.roundRect(72, y0 - 110, bw, 46, 23); g.fill(); g.fillStyle = ACC; g.fillText('FORMATION', 94, y0 - 79); g.letterSpacing = '0px';
     g.font = '700 70px Inter'; g.fillStyle = TX1; g.letterSpacing = '-2px'; g.fillText('les fondamentaux du droit', 72, y0 + 10); g.fillText('du travail pour managers', 72, y0 + 96); g.letterSpacing = '0px';
     g.globalAlpha = 1;
     if (a >= 1 && out === 0) reg('title', 'les fondamentaux du droit du travail pour managers', 72, y0 - 60, W - 72, y0 + 110);
@@ -128,12 +128,11 @@ function render(t) {
   // end card inside the expanded tile
   if (t >= T_END + .5) {
     const a = eo(seg(t, T_END + .6, T_END + 1.0)), y = 560;
-    g.globalAlpha = a; g.font = '800 150px Inter'; g.letterSpacing = '-6px'; g.fillStyle = TX1; g.fillText('inspiratech', 120, y + 300); g.letterSpacing = '0px';
+    g.globalAlpha = a; drawLogo(g, LOGO['logo-sombre'], 120 + 410, y + 210, 820, 1, a >= 1 ? 'eb' : null);
     g.font = '500 50px Inter'; g.fillStyle = TX2; g.fillText(fr('on vous forme,'), 124, y + 420); g.fillText(fr('vous performez.'), 124, y + 486);
     g.font = '500 24px "JetBrains Mono"'; g.letterSpacing = '3px'; g.fillStyle = TX3; g.fillText(fr('CERTIFIÉ QUALIOPI · INSPIRATECH.FR'), 124, y + 640); g.letterSpacing = '0px';
-    g.fillStyle = ACC; g.beginPath(); g.arc(124 + 14, y + 140, 14, 0, 7); g.fill();
-    g.globalAlpha = 1;
-    if (a >= 1) { reg('eb', 'inspiratech', 120, y + 170, W - 100, y + 330); reg('es', fr('on vous forme, vous performez.'), 124, y + 370, W - 100, y + 500); reg('eu', 'certifié Qualiopi · inspiratech.fr', 124, y + 610, W - 100, y + 650); }
+        g.globalAlpha = 1;
+    if (a >= 1) { reg('es', fr('on vous forme, vous performez.'), 124, y + 370, W - 100, y + 500); reg('eu', 'certifié Qualiopi · inspiratech.fr', 124, y + 610, W - 100, y + 650); }
   }
   g.restore();
   vignette();
