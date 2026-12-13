@@ -9,6 +9,17 @@ from sfx import SR, add, bp, lp, hp, noise, env_exp, t_, norm, compress, limit
 D = sys.argv[1]
 E = json.load(open(os.path.join(D, 'events.json'))); C = json.load(open(os.path.join(D, 'mix.json')))
 DUR = E['dur']; EV = E['ev']; BPM = C['bpm']; B = 60 / BPM
+WP = json.load(open(os.path.join(D, 'warp.json'))) if os.path.exists(os.path.join(D, 'warp.json')) else {}
+def o2n(o, K=WP.get('warp')):
+    if not K: return o
+    for i in range(len(K) - 1):
+        (a0, n0), (a1, n1) = K[i], K[i + 1]
+        if o > a1 and i < len(K) - 2: continue
+        A, N, d = a1 - a0, n1 - n0, o - a0
+        if N <= A * 1.0001: return n0 + d * (N / A if A else 0)
+        p = .6 * A; return n0 + d if d < p else n0 + p + (d - p) * (N - p) / (.4 * A)
+    return o
+for sec in C['sections']: sec['t0'], sec['t1'] = o2n(sec['t0']), o2n(sec['t1'])
 rng = np.random.default_rng(C.get('seed', 7))
 mus = np.zeros((int((DUR + 2) * SR), 2)); fol = np.zeros_like(mus)
 f = lambda m: 440 * 2 ** ((m - 69) / 12)
@@ -99,7 +110,18 @@ for e in EV:
     if fn: add(fol, fn(e), e['t'], e.get('g', C.get('fg', {}).get(e['type'], .8)), e.get('pan', 0))
 if C.get('room'): fol += .004 * np.stack([lp(noise(len(fol) / SR), 400)] * 2, 1)
 
-out = mus * C.get('music_gain', .8) + fol
+# voice-over: compressed, music ducked ~10 dB and foley ~5 dB under it
+vo = np.zeros(len(mus)); duck = np.zeros(len(mus))
+VOD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vo')
+for k, t0 in WP.get('vo', []):
+    x, sr = sf.read(os.path.join(VOD, k + '.wav')); assert sr == SR
+    a = int(t0 * SR); n = min(len(x), len(vo) - a); vo[a:a + n] += x[:n]; duck[a:a + n] = 1
+if WP.get('vo'):
+    from scipy.ndimage import uniform_filter1d, maximum_filter1d
+    duck = uniform_filter1d(maximum_filter1d(duck, int(.35 * SR)), int(.25 * SR))
+    vo = compress(hp(vo, 90), thr=.18, ratio=3.0) * 1.9
+    mus *= (1 - .68 * duck)[:, None]; fol *= (1 - .45 * duck)[:, None]
+out = mus * C.get('music_gain', .8) + fol + np.stack([vo, vo], 1) * C.get('vo_gain', 1.0)
 for ch in range(2): out[:, ch] = limit(out[:, ch], .95)
 out = out[:int(DUR * SR)]
 os.makedirs(os.path.join(D, 'out'), exist_ok=True)

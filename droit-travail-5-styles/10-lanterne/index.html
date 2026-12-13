@@ -1,0 +1,103 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>lanterne — droit du travail</title></head><body><script src="warp.js"></script>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, reg, install, fr, eio, eo } from './common.js';
+await fonts([['Cormorant Garamond', 'CormorantGaramond.ttf', '300 700']]);
+const c = canvas(), g = c.getContext('2d');
+const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1;
+const CREAM = '#F2E7CF', INKC = '#2A2622', SEAL = '#A8281E', WARMW = '#FFD48A';
+const FONT = (w, s) => `${w} ${s}px "Cormorant Garamond"`;
+
+// paper fibre texture, multiplied over every layer
+const TX = new OffscreenCanvas(256, 256); { const x = TX.getContext('2d'), R = mulberry(5); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const v = 200 + R() * 55 | 0; x.fillStyle = `rgba(${v},${v},${v},.5)`; x.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1); }
+  for (let i = 0; i < 80; i++) { x.strokeStyle = `rgba(150,140,120,${R() * .25})`; x.lineWidth = .6; x.beginPath(); const a = R() * 256, b = R() * 256; x.moveTo(a, b); x.bezierCurveTo(a + R() * 30, b + R() * 20, a + R() * 40, b - R() * 20, a + R() * 60, b + R() * 10); x.stroke(); } }
+const TEX = g.createPattern(TX, 'repeat');
+// one cut-paper layer: path → fill → fibre → soft shadow on what is behind
+function layer(build, col, shadow = 18, dy = 8, rule = 'evenodd') { g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = shadow; g.shadowOffsetY = dy; g.fillStyle = col; build(); g.fill(rule);
+  g.shadowColor = 'transparent'; g.globalCompositeOperation = 'multiply'; g.fillStyle = TEX; g.fill(rule); g.restore(); }
+// skylines, frozen once
+const R = mulberry(21); const sky = (n, base, hmin, hmax, wmin, wmax) => { const B = []; let x = -40; while (x < W + 40) { const w = wmin + R() * (wmax - wmin), h = hmin + R() * (hmax - hmin); B.push([x, base - h, w, h, R()]); x += w - 4; } return B; };
+const FAR = sky(0, 1250, 120, 380, 60, 140), MID = sky(0, 1420, 160, 440, 90, 170);
+const FARW = []; for (const b of FAR) for (let k = 0; k < 4; k++) FARW.push([b[0] + 10 + R() * (b[2] - 24), b[1] + 20 + R() * (b[3] - 40), R()]);
+// the office building: 3 × 6 windows
+const BX = 330, BY = 660, BW = 420, BH = 960, WIN = []; for (let r = 0; r < 6; r++) for (let k = 0; k < 3; k++) WIN.push({ x: BX + 50 + k * 120, y: BY + 110 + r * 140, w: 80, h: 90, r, k });
+const wi = (k, r) => WIN[r * 3 + k];
+const THEMES = [[0, 1, 'L', ['temps de travail']], [2, 1, 'R', ['congés']], [0, 3, 'L', ['entretiens']], [2, 3, 'R', ['discipline']], [2, 4, 'R', ['prévention du', 'harcèlement']]];
+function lit(wn, t) { const idx = WIN.indexOf(wn);
+  let on = 0; if (wn === wi(1, 2)) on = 1.0;                                          // the manager's window, first
+  THEMES.forEach((th, i) => { if (wn === wi(th[0], th[1])) on = Math.min(on || 99, S2 + .05 + i * .75); });
+  const wave = S3 + .2 + (5 - wn.r) * .22 + wn.k * .05; on = on ? Math.min(on, wave) : wave;
+  return clamp((t - on) / .25) * (t - on < .3 ? (hash(Math.floor(t * 30) + idx) > .3 ? 1 : .4) : 1); }
+let CAM;
+function strip(t, t0, t1, cx, y, w, h, lines, id) {
+  if (t < t0 || t > t1 + .6) return; const din = eo(seg(t, t0, t0 + .5)), dout = eio(seg(t, t1, t1 + .55)), dir = y < 960 ? -1 : 1;
+  const yy = y + (1 - din) * dir * 500 + dout * dir * 1100, rot = (t - t0 < 2.5 ? .07 * Math.exp(-(t - t0) * 2.4) * Math.sin((t - t0) * 7) : 0) + dout * .1 * dir;
+  g.save(); g.translate(cx, yy); g.rotate(rot);
+  g.strokeStyle = 'rgba(40,30,20,.55)'; g.lineWidth = 1.5; if (dir < 0) { g.beginPath(); g.moveTo(-w * .35, -h / 2); g.lineTo(-w * .35, -h / 2 - 1200); g.moveTo(w * .35, -h / 2); g.lineTo(w * .35, -h / 2 - 1200); g.stroke(); }
+  layer(() => { g.beginPath(); const j = k => (hash(k + t0) - .5) * 4; g.moveTo(-w / 2 + j(1), -h / 2 + j(2)); g.lineTo(w / 2 + j(3), -h / 2 + j(4)); g.lineTo(w / 2 + j(5), h / 2 + j(6)); g.lineTo(-w / 2 + j(7), h / 2 + j(8)); g.closePath(); }, CREAM, 16, 10);
+  const tot = lines.reduce((a, l) => a + l[1] * 1.12, 0); let ly = -tot / 2;
+  lines.forEach((l, i) => { ly += l[1] * 1.12; if (l[4] && t < l[4]) return; g.font = FONT(l[2], l[1]); g.fillStyle = l[3] || INKC; g.textAlign = 'center'; g.fillText(l[0], 0, ly - l[1] * .3);
+    if (din > .95 && dout === 0 && id) { const m = g.measureText(l[0]).width / 2; const X = x => (cx + x - CAM.x) * CAM.z + W / 2, Y = v => (yy + v - CAM.y) * CAM.z + H / 2; reg(id + i, l[0], X(-m), Y(ly - l[1] * 1.05), X(m), Y(ly)); } });
+  g.restore(); g.textAlign = 'left';
+}
+function render(t) {
+  const z = t < S5 + 2 ? 1.06 : lerp(1.06, .93, eio(seg(t, S5 + 2, DUR - .8))), sway = 16 * Math.sin(t * .33), cy = lerp(960, 980, seg(t, S5 + 2, DUR));
+  CAM = { x: 540, y: cy, z };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2B2019'; g.fillRect(0, 0, W, H);            // the table
+  g.setTransform(z, 0, 0, z, W / 2 - 540 * z, H / 2 - cy * z);
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  // backlit sky
+  const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, '#0E1733'); sk.addColorStop(.55, '#2A3866'); sk.addColorStop(.75, '#C98A5A'); sk.addColorStop(1, '#E9B676'); g.fillStyle = sk; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,240,210,.85)'; for (let i = 0; i < 70; i++) { const x = hash(i * 4.1) * W, y = hash(i * 2.7) * 820, r = .8 + hash(i) * 1.6, tw = .6 + .4 * Math.sin(t * 2 + i); g.globalAlpha = tw; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.globalAlpha = 1;
+  const P = d => { g.setTransform(z, 0, 0, z, W / 2 - 540 * z + sway * d * z, H / 2 - cy * z); };
+  P(.15); layer(() => { g.beginPath(); g.arc(890, 240, 64, 0, 7); }, '#F6EBD3', 30, 4);   // the moon
+  P(.3); layer(() => { g.beginPath(); for (const b of FAR) g.rect(b[0], b[1], b[2], b[3] + 20); g.rect(-40, 1240, W + 80, 700); }, '#34406A', 14, 6);
+  g.fillStyle = WARMW; for (const w of FARW) if (w[2] > .45) { g.globalAlpha = .55 + .3 * Math.sin(t + w[2] * 9); g.fillRect(w[0], w[1], 7, 9); } g.globalAlpha = 1;
+  P(.55); layer(() => { g.beginPath(); for (const b of MID) { g.rect(b[0], b[1], b[2], b[3] + 20); if (b[4] > .7) { g.moveTo(b[0] + b[2] / 2 - 4, b[1]); g.rect(b[0] + b[2] / 2 - 3, b[1] - 50, 6, 50); } } g.rect(-40, 1410, W + 80, 600); }, '#222B4D', 18, 8);
+  // the office building, windows cut out of it, light behind
+  P(.8);
+  for (const wn of WIN) { const L = lit(wn, t); g.fillStyle = '#0B0F1E'; g.fillRect(wn.x, wn.y, wn.w, wn.h);
+    if (L > 0) { g.globalAlpha = L; const gw = g.createRadialGradient(wn.x + wn.w / 2, wn.y + wn.h / 2, 5, wn.x + wn.w / 2, wn.y + wn.h / 2, 80); gw.addColorStop(0, '#FFF1C8'); gw.addColorStop(1, '#F2A64C'); g.fillStyle = gw; g.fillRect(wn.x, wn.y, wn.w, wn.h);
+      if (wn === wi(1, 2)) { g.fillStyle = '#3A2414'; g.beginPath(); g.arc(wn.x + 40, wn.y + 42, 13, 0, 7); g.fill(); g.beginPath(); g.roundRect(wn.x + 20, wn.y + 58, 40, 40, 14); g.fill(); }     // the manager at the desk
+      g.globalAlpha = 1; } }
+  layer(() => { g.beginPath(); g.rect(BX, BY, BW, BH); g.rect(BX + 150, BY - 70, 120, 72); g.rect(BX + 205, BY - 150, 10, 82); for (const wn of WIN) g.rect(wn.x, wn.y, wn.w, wn.h); }, '#141A30', 22, 10);
+  // halo of lit windows onto the night
+  g.save(); g.globalCompositeOperation = 'lighter'; for (const wn of WIN) { const L = lit(wn, t); if (L <= 0) continue; const gw = g.createRadialGradient(wn.x + 40, wn.y + 45, 10, wn.x + 40, wn.y + 45, 150); gw.addColorStop(0, `rgba(255,190,100,${.16 * L})`); gw.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = gw; g.fillRect(wn.x - 110, wn.y - 105, 300, 300); } g.restore();
+  // threads and tags of the five themes
+  THEMES.forEach((th, i) => { const wn = wi(th[0], th[1]), t0 = S2 + .1 + i * .75; if (t < t0 || t > S3 + .9) return;
+    const left = th[2] === 'L', tx = left ? 175 : 905, ty = wn.y + 45; const u = eo(seg(t, t0, t0 + .4)), out = eio(seg(t, S3 + .05, S3 + .6));
+    g.strokeStyle = 'rgba(255,215,150,.8)'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(left ? wn.x : wn.x + wn.w, ty); g.lineTo(lerp(left ? wn.x : wn.x + wn.w, left ? tx + 140 : tx - 140, u), ty); g.stroke(); g.setLineDash([]);
+    g.save(); g.translate(0, out * 1400); strip(t, t0 + .15, 99, tx, ty, 290, th[3].length > 1 ? 120 : 84, th[3].map(s => [fr(s), 40, 700]), out ? null : 'th' + i); g.restore(); });
+  // foreground hedge
+  P(1.15); layer(() => { g.beginPath(); g.moveTo(-60, H + 40); for (let x = -60; x <= W + 60; x += 30) g.lineTo(x, 1700 - 40 * Math.abs(Math.sin(x * .021)) - 25 * hash(x)); g.lineTo(W + 60, H + 40); g.closePath();
+    for (const [x, r] of [[110, 110], [980, 120], [760, 70]]) { g.moveTo(x + r, 1660); g.arc(x, 1660, r, 0, 7); } }, '#0C1020', 26, -6, 'nonzero');
+  // text strips (front-most, no parallax)
+  P(1.0);
+  strip(t, .55, S2 - .3, 540, 200, 560, 160, [[fr('manager ?'), 118, 700]], 'a');
+  strip(t, 1.5, S2 - .3, 540, 380, 820, 150, [['vous appliquez le droit du travail', 52, 600], ['tous les jours.', 52, 600, null, 2.6]], 'b');
+  strip(t, 3.7, S2 - .3, 540, 540, 620, 96, [[fr('souvent sans le savoir.'), 58, 700, SEAL]], 'c');
+  strip(t, S3 + .2, S4 - .3, 540, 300, 980, 290, [['formation', 40, 600, '#7A6A55'], ['les fondamentaux du droit du travail', 62, 700], ['pour managers', 62, 700, SEAL]], 'f');
+  strip(t, S3 + 4.3, S4 - .3, 540, 1730, 900, 170, [[fr('votre formateur :'), 42, 600, '#7A6A55'], [fr("un ancien juge des prud'hommes"), 60, 700]], 'j');
+  strip(t, S4 + .25, S5 - .3, 540, 200, 560, 110, [['intra ou inter', 64, 700]], 'm');
+  strip(t, S4 + 1.6, S5 - .3, 540, 360, 860, 110, [[fr('en présentiel ou à distance'), 60, 700]], 'n');
+  strip(t, S4 + 3.2, S5 - .3, 540, 1730, 860, 130, [[fr('finançable via votre OPCO'), 64, 700, SEAL]], 'o');
+  strip(t, S5 + 1.3, 99, 540, 640, 860, 110, [[fr('on vous forme, vous performez.'), 58, 700]], 's');
+  // the red seal
+  if (t > S5 + .3) { const u = eo(seg(t, S5 + .3, S5 + .65)), s = lerp(1.6, 1, u); g.save(); g.translate(540, 330); g.scale(s, s); g.globalAlpha = Math.min(1, u * 2);
+    layer(() => { g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, r = 160 + 7 * Math.sin(i * 2.7) * hash(i); g.lineTo(r * Math.cos(a), r * Math.sin(a)); } g.closePath(); }, SEAL, 22, 10);
+    g.strokeStyle = 'rgba(255,230,210,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 128, 0, 7); g.stroke();
+    g.fillStyle = '#FBEBD8'; g.font = FONT(700, 58); g.textAlign = 'center'; g.fillText('inspiratech', 0, 18); g.textAlign = 'left'; g.restore();
+    if (u > .95) { const X = x => (x - 540) * z + W / 2, Y = y => (y - cy) * z + H / 2; reg('seal', 'inspiratech', X(400), Y(280), X(680), Y(355)); } }
+  g.restore();
+  // the lightbox frame and its glow on the table
+  g.setTransform(z, 0, 0, z, W / 2 - 540 * z, H / 2 - cy * z);
+  g.lineWidth = 36; g.strokeStyle = '#3B2A1E'; g.strokeRect(-18, -18, W + 36, H + 36); g.lineWidth = 3; g.strokeStyle = '#5A4330'; g.strokeRect(-34, -34, W + 68, H + 68);
+  g.setTransform(1, 0, 0, 1, 0, 0); const vg = g.createRadialGradient(W / 2, H / 2, 500, W / 2, H / 2, 1200); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+[.55, 1.5, 3.7, S3 + .2, S3 + 4.3, S4 + .25, S4 + 1.6, S4 + 3.2, S5 + 1.3].forEach(t => ev(t, 'slide', { d: .6, g: .45 }));
+THEMES.forEach((_, i) => ev(S2 + .1 + i * .75, 'mallet', { m: [72, 76, 79, 81, 84][i], g: .45 }));
+ev(1.0, 'tick', { g: .4 }); ev(S3 + .2, 'chime', { m: 79, g: .3 }); ev(S5 + .3, 'stamp', { g: .9 });
+[S2 - .3, S3 - .3, S4 - .3, S5 - .3].forEach(t => ev(t, 'whoosh', { v: .4, g: .35 }));
+install(render, DUR, EV.sort((a, b) => a.t - b.t));
+</script></body></html>

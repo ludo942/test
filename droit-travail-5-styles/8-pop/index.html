@@ -1,0 +1,107 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>pop — droit du travail</title></head><body><script src="warp.js"></script>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, hash, reg, install, fr, back, eo, eio } from './common.js';
+await fonts([['Anton', 'Anton.ttf', '400'], ['Archivo', 'Archivo.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1;
+const CY = '#00AEEF', MG = '#EC008C', YE = '#FFE600', K = '#141414', PAPER = '#F7F0DF';
+
+// Ben-Day dot patterns (staggered grid), built once
+function dotPat(col, sp, r, bg) { const o = new OffscreenCanvas(sp * 2, sp * 2), x = o.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, sp * 2, sp * 2); }
+  x.fillStyle = col; for (const [a, b] of [[sp / 2, sp / 2], [sp * 1.5, sp * 1.5]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } return g.createPattern(o, 'repeat'); }
+const P = { yMg: dotPat(MG, 30, 7, YE), pCy: dotPat('rgba(0,174,239,.35)', 26, 6, PAPER), mgYe: dotPat(YE, 30, 7.5, MG), cyW: dotPat('rgba(255,255,255,.45)', 28, 7, CY), pK: dotPat('rgba(20,20,20,.12)', 24, 5, PAPER),
+  cyD: dotPat('rgba(0,0,0,.18)', 22, 5), mgD: dotPat('rgba(0,0,0,.18)', 22, 5), yeD: dotPat('rgba(236,0,140,.45)', 22, 5) };
+// misregistered process text: cyan and magenta plates slip, black key on top
+function pop(str, x, y, size, col = K, { fam = 'Anton', w = 400, align = 'center', mis = 1, outline = 0, id } = {}) {
+  g.font = `${w} ${size}px "${fam}"`; g.textAlign = align;
+  if (mis) { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = CY; g.fillText(str, x - 7 * mis, y + 5 * mis); g.fillStyle = MG; g.fillText(str, x + 6 * mis, y - 3 * mis); g.restore(); }
+  if (outline) { g.lineJoin = 'round'; g.lineWidth = outline; g.strokeStyle = K; g.strokeText(str, x, y); }
+  g.fillStyle = col; g.fillText(str, x, y);
+  if (id) { const m = g.measureText(str).width, x0 = align === 'center' ? x - m / 2 : align === 'right' ? x - m : x; reg(id, str, x0, y - size * .82, x0 + m, y + size * .1); }
+  g.textAlign = 'left';
+}
+// enter with overshoot from a bigger scale, around (x, y)
+function stamp(t, t0, x, y, fn, from = 1.35, rot = 0) { if (t < t0) return; const u = clamp((t - t0) / .28), s = lerp(from, 1, back(u, 2.2));
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.globalAlpha = Math.min(1, u * 3); g.translate(-x, -y); fn(); g.restore(); }
+function balloon(x, y, w, h, tx, ty) { g.fillStyle = '#fff'; g.strokeStyle = K; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(x - w * .12, y + h * .4); g.lineTo(tx, ty); g.lineTo(x + w * .08, y + h * .45); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - w * .12 + 8, y + h * .4 - 6); g.lineTo(x + w * .08 - 8, y + h * .45 - 6); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); }
+function burst(x, y, r, n, fill, rot = 0) { g.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = rot + i / (n * 2) * 6.2832, rr = i % 2 ? r * .72 : r * (1 - .08 * hash(i)); g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
+  g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = 9; g.strokeStyle = K; g.lineJoin = 'miter'; g.stroke(); }
+function panel(x, y, w, h, fill) { g.fillStyle = K; g.fillRect(x + 16, y + 16, w, h); g.fillStyle = fill; g.fillRect(x, y, w, h); g.lineWidth = 10; g.strokeStyle = K; g.strokeRect(x, y, w, h); }
+function caption(x, y, str, size = 50) { g.font = `400 ${size}px "Anton"`; const m = g.measureText(str).width; g.fillStyle = YE; g.fillRect(x, y, m + 44, size * 1.45); g.lineWidth = 6; g.strokeStyle = K; g.strokeRect(x, y, m + 44, size * 1.45);
+  g.fillStyle = K; g.fillText(str, x + 22, y + size * 1.12); reg('cap' + Math.round(y), str, x + 22, y + 4, x + 22 + m, y + size * 1.3); }
+function gavel(px, py, a) { const hx = px - 200 * Math.cos(.45), hy = py + 200 * Math.sin(.45);
+  g.save(); g.lineWidth = 8; g.strokeStyle = K; g.lineJoin = 'round';
+  g.fillStyle = '#B86A2A'; g.beginPath(); g.roundRect(hx - 90, hy + 38, 180, 40, 8); g.fill(); g.stroke();            // sound block
+  g.translate(px, py); g.rotate(a); g.fillStyle = '#D98A3A'; g.beginPath(); g.roundRect(-200, -13, 200, 26, 10); g.fill(); g.stroke();
+  g.fillStyle = '#A85820'; g.beginPath(); g.roundRect(-240, -38, 74, 76, 14); g.fill(); g.stroke(); g.fillStyle = YE; g.fillRect(-224, -38 + 8, 10, 60); g.restore(); return [hx, hy + 38]; }
+
+const SECT = [
+  (t) => {                                                   // 0 hook
+    g.fillStyle = P.yMg; g.fillRect(0, 0, W, H);
+    stamp(t, .55, 540, 520, () => pop(fr('MANAGER ?'), 540, 600, 220, '#fff', { outline: 14, id: 'mg' }));
+    stamp(t, 1.55, 540, 1000, () => { balloon(540, 1000, 900, 380, 300, 1290);
+      pop('vous appliquez', 540, 950, 64, K, { fam: 'Archivo', w: 800, mis: 0, id: 'b1' }); pop('le droit du travail', 540, 1025, 64, K, { fam: 'Archivo', w: 800, mis: 0, id: 'b2' });
+      if (t > 2.6) pop(fr('tous les jours…'), 540, 1100, 64, MG, { fam: 'Archivo', w: 800, mis: 0, id: 'b3' }); });
+    stamp(t, 3.95, 540, 1500, () => { burst(540, 1500, 330, 14, MG, .1); pop('SOUVENT', 540, 1470, 96, '#fff', { outline: 10, mis: .6, id: 'z1' }); pop('SANS LE SAVOIR.', 540, 1570, 86, YE, { outline: 10, mis: .6, id: 'z2' }); }, 1.7, -.05);
+  },
+  (t) => {                                                   // 1 five themes
+    g.fillStyle = P.pK; g.fillRect(0, 0, W, H);
+    const L = ['TEMPS DE TRAVAIL', 'CONGÉS', 'ENTRETIENS', 'DISCIPLINE', 'PRÉVENTION DU HARCÈLEMENT'], COL = [CY, MG, YE, CY, MG], D = [P.cyD, P.mgD, P.yeD, P.cyD, P.mgD];
+    L.forEach((l, i) => { const t0 = S2 + .1 + i * .7; if (t < t0) return; const u = eo(seg(t, t0, t0 + .3)), side = i % 2 ? 1 : -1, y = 250 + i * 300;
+      g.save(); g.translate(side * (1 - u) * 1200, 0); g.translate(540, y + 130); g.rotate((i % 2 ? 2 : -2) * Math.PI / 180); g.translate(-540, -(y + 130));
+      g.fillStyle = K; g.fillRect(40 + 14, y + 14, 1000, 250); g.fillStyle = COL[i]; g.fillRect(40, y, 1000, 250); g.fillStyle = D[i]; g.fillRect(40, y, 1000, 250); g.lineWidth = 9; g.strokeStyle = K; g.strokeRect(40, y, 1000, 250);
+      pop(String(i + 1), 100, y + 90, 56, K, { align: 'left', mis: 0 });
+      const big = l.length > 16 ? 76 : 118; pop(l, 560, y + 125 + big * .38, big, COL[i] === YE ? K : '#fff', { outline: COL[i] === YE ? 0 : 9, mis: .5, id: u > .9 ? 'l' + i : null });
+      g.restore(); });
+  },
+  (t) => {                                                   // 2 the course + the trainer
+    g.fillStyle = P.cyW; g.fillRect(0, 0, W, H);
+    stamp(t, S3 + .25, 540, 680, () => { panel(70, 260, 940, 840, '#fff'); caption(100, 220, 'FORMATION');
+      pop('LES FONDAMENTAUX', 540, 520, 112, K, { id: 'f1' }); pop('DU DROIT DU TRAVAIL', 540, 650, 104, K, { id: 'f2' });
+      if (t > S3 + 1.9) stamp(t, S3 + 1.9, 540, 860, () => { g.fillStyle = MG; g.fillRect(150, 770, 780, 150); g.lineWidth = 8; g.strokeStyle = K; g.strokeRect(150, 770, 780, 150); pop('POUR MANAGERS', 540, 885, 104, '#fff', { outline: 8, mis: 0, id: 'f3' }); }, 1.4, -.03); }, 1.15);
+    if (t > S3 + 4.8) { const u = eo(seg(t, S3 + 4.8, S3 + 5.25)); g.save(); g.translate(0, (1 - u) * 900);
+      panel(70, 1180, 940, 600, YE); g.fillStyle = P.yeD; g.fillRect(70, 1180, 940, 600); g.lineWidth = 10; g.strokeStyle = K; g.strokeRect(70, 1180, 940, 600); caption(100, 1140, 'VOTRE FORMATEUR :');
+      pop('UN ANCIEN', 120, 1400, 104, K, { align: 'left', id: 'j1' }); pop('JUGE DES', 120, 1520, 104, K, { align: 'left', id: 'j2' }); pop(fr("PRUD'HOMMES"), 120, 1640, 104, MG, { align: 'left', outline: 0, id: 'j3' });
+      const hit = S3 + 5.9, a = t < hit ? lerp(.55, -.45, eio(seg(t, S3 + 5.2, hit))) : -.45 + .14 * Math.exp(-(t - hit) * 6) * Math.abs(Math.sin((t - hit) * 18));
+      const [ix, iy] = gavel(1025, 1440, a); if (t > hit && t < hit + .5) { g.lineWidth = 7; g.strokeStyle = K; for (let k = 0; k < 6; k++) { const aa = -2.9 + k * .5, r0 = 90 + (t - hit) * 200; g.beginPath(); g.moveTo(ix + Math.cos(aa) * r0, iy + Math.sin(aa) * r0); g.lineTo(ix + Math.cos(aa) * (r0 + 50), iy + Math.sin(aa) * (r0 + 50)); g.stroke(); } }
+      g.restore(); }
+  },
+  (t) => {                                                   // 3 modalities + funding
+    g.fillStyle = P.mgYe; g.fillRect(0, 0, W, H);
+    const label = (y, rot, str, size, id) => { g.save(); g.translate(540, y); g.rotate(rot); g.fillStyle = K; g.beginPath(); g.roundRect(-470 + 14, -105 + 14, 940, 210, 30); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-470, -105, 940, 210, 30); g.fill(); g.lineWidth = 9; g.strokeStyle = K; g.stroke(); pop(str, 0, size * .36, size, K, { mis: .5 }); g.restore();
+      g.font = `400 ${size}px "Anton"`; const m = g.measureText(str).width / 2; reg(id, str, 540 - m, y - size * .5, 540 + m, y + size * .45); };
+    stamp(t, S4 + .25, 540, 520, () => label(520, -.06, 'INTRA · INTER', 132, 'm1'), 1.4);
+    stamp(t, S4 + 1.7, 540, 800, () => label(800, .045, 'PRÉSENTIEL · À DISTANCE', 82, 'm2'), 1.4);
+    stamp(t, S4 + 3.85, 540, 1290, () => { burst(540, 1290, 400, 18, YE, .05); pop('FINANÇABLE VIA', 540, 1225, 64, K, { fam: 'Archivo', w: 900, mis: 0, id: 'o1' }); pop('VOTRE OPCO', 540, 1355, 112, MG, { outline: 10, mis: .5, id: 'o2' }); }, 1.6, -.04);
+  },
+  (t) => {                                                   // 4 end card
+    g.fillStyle = P.pK; g.fillRect(0, 0, W, H);
+    stamp(t, S5 + .3, 540, 820, () => pop('INSPIRATECH', 540, 880, 178, K, { mis: 1.4, id: 'e1' }), 1.3);
+    if (t > S5 + 1.3) { const u = eo(seg(t, S5 + 1.3, S5 + 1.75)); g.save(); g.beginPath(); g.rect(60, 960, 960 * u, 190); g.clip();
+      g.fillStyle = K; g.fillRect(74, 974, 946, 176); g.fillStyle = YE; g.fillRect(60, 960, 946, 176); g.lineWidth = 8; g.strokeStyle = K; g.strokeRect(60, 960, 946, 176);
+      pop('ON VOUS FORME,', 533, 1040, 66, K, { mis: 0, id: u > .9 ? 's1' : null }); pop('VOUS PERFORMEZ.', 533, 1116, 66, MG, { mis: 0, id: u > .9 ? 's2' : null }); g.restore(); }
+    if (t > S5 + 1.4) { g.globalAlpha = seg(t, S5 + 1.4, S5 + 1.8); pop('formation professionnelle · certifié Qualiopi', 540, 1290, 38, K, { fam: 'Archivo', w: 600, mis: 0, id: 'q' }); g.globalAlpha = 1; }
+  }];
+const B = [S2, S3, S4, S5], WIPE = [MG, CY, YE, K];
+function render(t) {
+  let k = 0; while (k < 4 && t >= B[k]) k++;
+  // camera shake on every stamp
+  let sh = 0; for (const e of EV) if (e.type === 'thump' && t >= e.t && t < e.t + .18) sh = Math.max(sh, 1 - (t - e.t) / .18);
+  g.setTransform(1, 0, 0, 1, Math.sin(t * 91) * 10 * sh, Math.cos(t * 77) * 10 * sh); SECT[k](t);
+  // colour-wave wipe: dots swell diagonally to cover, then the next print is under them as they shrink
+  for (let i = 0; i < 4; i++) { const b = B[i], d = t - b; if (d < -.38 || d > .38) continue;
+    const u = d < 0 ? 1 + d / .38 : 1 - d / .38, sp = 60; g.fillStyle = WIPE[i];
+    g.beginPath(); for (let y = -sp; y < H + sp; y += sp) for (let x = (y / sp) % 2 ? 0 : sp / 2; x < W + sp; x += sp) {
+      const p = (x / W * .45 + y / H * .55), r = clamp((u * 1.55 - p) / .55) * sp * .76; if (r > .5) { g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); } }
+    g.fill(); }
+  // paper grain
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .05; for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(hash(i * 3.3 + Math.floor(t * 12)) * W, hash(i * 1.7 + Math.floor(t * 12) * .1) * H, 3, 3); } g.globalAlpha = 1;
+}
+[.55, 1.55, 3.95, S2 + .1, S2 + .8, S2 + 1.5, S2 + 2.2, S2 + 2.9, S3 + .25, S3 + 1.9, S4 + .25, S4 + 1.7, S4 + 3.85, S5 + .3].forEach(t => ev(t, 'thump', { g: .55 }));
+[S2, S3, S4, S5].forEach(t => ev(t - .3, 'whoosh', { v: .7, g: .5 })); ev(S3 + 4.8, 'slide', { d: .5, g: .6 }); ev(S3 + 5.9, 'drum', { g: 1 }); ev(S5 + 1.3, 'slide', { d: .5, g: .5 });
+EV.sort((a, b) => a.t - b.t);
+install(render, DUR, EV);
+</script></body></html>

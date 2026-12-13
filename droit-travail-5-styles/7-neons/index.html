@@ -1,0 +1,113 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>néons — droit du travail</title></head><body><script src="warp.js"></script>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, vnoise, reg, install, fr, eio } from './common.js';
+await fonts([['Jost', 'Jost.ttf'], ['Caveat', 'Caveat.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1, FLOOR = 1440;
+const PINK = '#FF4FB0', CYAN = '#3FE6FF', GREEN = '#72FF6E', AMBER = '#FFB54A', RED = '#FF4A3D', VIOLET = '#B884FF', WARM = '#FFF0D2', ICE = '#E2F4FF';
+
+// ---------- brick wall, painted once
+const WALL = new OffscreenCanvas(W, FLOOR), w = WALL.getContext('2d');
+{ const R = mulberry(11); w.fillStyle = '#120D10'; w.fillRect(0, 0, W, FLOOR);
+  const bw = 120, bh = 44;
+  for (let r = 0; r * bh < FLOOR; r++) for (let k = -1; k * bw < W + bw; k++) {
+    const x = k * bw + (r % 2 ? bw / 2 : 0), y = r * bh, v = 26 + R() * 16;
+    w.fillStyle = `rgb(${v + 8},${v * .7},${v * .62})`; w.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+    for (let i = 0; i < 6; i++) { w.fillStyle = `rgba(0,0,0,${R() * .25})`; w.fillRect(x + 3 + R() * (bw - 20), y + 3 + R() * (bh - 12), 4 + R() * 14, 2 + R() * 6); }
+  }
+  const sh = w.createLinearGradient(0, 0, 0, FLOOR); sh.addColorStop(0, 'rgba(0,0,0,.65)'); sh.addColorStop(.5, 'rgba(0,0,0,.25)'); sh.addColorStop(1, 'rgba(0,0,0,.55)'); w.fillStyle = sh; w.fillRect(0, 0, W, FLOOR);
+  const sv = w.createRadialGradient(W / 2, FLOOR / 2, 200, W / 2, FLOOR / 2, 1000); sv.addColorStop(0, 'rgba(0,0,0,0)'); sv.addColorStop(1, 'rgba(0,0,0,.5)'); w.fillStyle = sv; w.fillRect(0, 0, W, FLOOR);
+}
+// ---------- signs: [text, x, y, size, family, colour, on, off]
+const J = 'Jost', C = 'Caveat';
+const SIGNS = [
+  [fr('manager ?'), 540, 610, 170, J, PINK, .7, 6.15],
+  [fr('vous appliquez le droit du travail'), 540, 780, 66, C, ICE, 1.6, 6.15],
+  [fr('tous les jours'), 540, 870, 66, C, ICE, 2.6, 6.15],
+  [fr('souvent sans le savoir.'), 540, 990, 76, C, AMBER, 3.5, 6.15],
+  ['temps de travail', 540, 420, 92, J, CYAN, S2 + .1, 12.05],
+  [fr('congés'), 540, 590, 112, J, GREEN, S2 + .75, 12.05],
+  ['entretiens', 540, 760, 104, J, AMBER, S2 + 1.4, 12.05],
+  ['discipline', 540, 930, 104, J, RED, S2 + 2.05, 12.05],
+  [fr('prévention'), 540, 1100, 96, J, VIOLET, S2 + 2.7, 12.05],
+  [fr('du harcèlement'), 540, 1200, 80, J, VIOLET, S2 + 2.85, 12.05],
+  ['formation', 540, 420, 72, C, ICE, S3 + .25, 20.05],
+  ['les fondamentaux', 540, 570, 96, J, CYAN, S3 + .7, 20.05],
+  ['du droit du travail', 540, 680, 96, J, CYAN, S3 + 1.1, 20.05],
+  ['pour managers', 540, 820, 104, J, PINK, S3 + 2.0, 20.05],
+  [fr('votre formateur :'), 540, 1020, 72, C, ICE, S3 + 4.4, 20.05],
+  ['un ancien juge', 540, 1150, 92, J, AMBER, S3 + 4.9, 20.05],
+  [fr("des prud'hommes"), 540, 1260, 92, J, AMBER, S3 + 5.25, 20.05],
+  ['intra · inter', 540, 510, 112, J, GREEN, S4 + .3, 26.85],
+  [fr('présentiel'), 540, 690, 104, J, CYAN, S4 + 1.6, 26.85],
+  ['ou à distance', 540, 800, 80, C, ICE, S4 + 2.1, 26.85],
+  [fr('finançable via'), 540, 1010, 76, C, ICE, S4 + 3.3, 26.85],
+  ['votre OPCO', 540, 1140, 124, J, AMBER, S4 + 3.6, 26.85],
+  ['inspiratech', 540, 730, 150, J, WARM, S5 + .35, 99],
+  [fr('on vous forme,'), 540, 930, 92, C, AMBER, S5 + 1.4, 99],
+  [fr('vous performez.'), 540, 1030, 92, C, AMBER, S5 + 1.9, 99],
+];
+// intensity: ignition stutter, steady hum, quick death
+function I(s, t) {
+  const t0 = s[6], t1 = s[7];
+  if (t < t0) return 0;
+  if (t > t1) { const d = t - t1; return d > .2 ? 0 : (hash(Math.floor(d / .04) + t1 * 7) > .5 ? .7 : .1) * (1 - d / .2); }
+  const d = t - t0;
+  if (d < .45) return hash(Math.floor(d / .045) + t0 * 13) > .55 - d ? .55 + .45 * d / .45 : .06;
+  let v = .94 + .06 * vnoise(t * 9 + t0 * 3);
+  if (s[0] === 'discipline' && t > 9.2 && t < 9.5) v *= hash(Math.floor(t / .05)) > .5 ? 1 : .15;   // one tube buzzes
+  return v;
+}
+const font = s => `${s[4] === J ? 300 : 600} ${s[3]}px "${s[4]}"`;
+function sign(gx, s, v, t) {
+  gx.font = font(s); gx.textAlign = 'center';
+  gx.fillStyle = 'rgba(70,62,70,.55)'; gx.fillText(s[0], s[1], s[2]);            // glass tube, unlit
+  if (v <= 0) return;
+  gx.save(); gx.globalCompositeOperation = 'lighter';
+  for (const [b, a] of [[70, .35], [28, .55], [10, .8]]) { gx.shadowColor = s[5]; gx.shadowBlur = b; gx.globalAlpha = a * v; gx.fillStyle = s[5]; gx.fillText(s[0], s[1], s[2]); }
+  gx.shadowBlur = 0; gx.globalAlpha = v; gx.fillStyle = '#FFFFFF'; gx.globalAlpha = .55 * v; gx.fillText(s[0], s[1], s[2]);
+  gx.restore();
+}
+// bracket rail behind each lit block of signs
+const SCN = new OffscreenCanvas(W, FLOOR), sc = SCN.getContext('2d');
+function render(t) {
+  sc.globalCompositeOperation = 'source-over'; sc.drawImage(WALL, 0, 0);
+  // light spill on the bricks
+  sc.globalCompositeOperation = 'lighter';
+  for (const s of SIGNS) { const v = I(s, t); if (v <= 0) continue; const r = s[3] * 4; const gr = sc.createRadialGradient(s[1], s[2] - s[3] * .35, 0, s[1], s[2] - s[3] * .35, r);
+    gr.addColorStop(0, s[5] + '3A'); gr.addColorStop(1, s[5] + '00'); sc.globalAlpha = v; sc.fillStyle = gr; sc.fillRect(s[1] - r, s[2] - r, 2 * r, 2 * r); }
+  sc.globalAlpha = 1; sc.globalCompositeOperation = 'source-over';
+  for (const s of SIGNS) { const sec = [S5, S4, S3, S2, 0].find(x => x <= s[6] + .01); if (t >= sec && t < s[7] + .25) sign(sc, s, I(s, t), t); }
+  // camera: slow push per section
+  const s0 = t < S2 ? 0 : t < S3 ? S2 : t < S4 ? S3 : t < S5 ? S4 : S5, s1 = t < S2 ? S2 : t < S3 ? S3 : t < S4 ? S4 : t < S5 ? S5 : DUR;
+  const z = 1 + .035 * eio(seg(t, s0, s1)), cy = 850;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050406'; g.fillRect(0, 0, W, H);
+  g.setTransform(z, 0, 0, z, W / 2 * (1 - z), cy * (1 - z));
+  g.drawImage(SCN, 0, 0);
+  // wet street: rippled mirror of the wall's lower half
+  const RH = H - FLOOR + 80;
+  for (let y = 0; y < RH; y += 4) {
+    const src = FLOOR - 1 - y * 1.15; if (src < 0) break;
+    const dx = Math.sin(y * .09 + t * 3.1) * (2 + y * .03) + Math.sin(y * .23 - t * 5) * 1.5;
+    g.globalAlpha = .8 * (1 - y / RH); g.drawImage(SCN, 0, src - 4, W, 4, dx, FLOOR + y, W, 4);
+  }
+  g.globalAlpha = 1;
+  const pv = g.createLinearGradient(0, FLOOR, 0, H); pv.addColorStop(0, 'rgba(8,6,10,.15)'); pv.addColorStop(1, 'rgba(5,4,6,.8)'); g.fillStyle = pv; g.fillRect(0, FLOOR, W, H - FLOOR + 100);
+  g.fillStyle = 'rgba(0,0,0,.9)'; g.fillRect(0, FLOOR - 6, W, 10);                       // kerb line
+  // drizzle
+  g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = 'rgba(200,215,235,.13)'; g.lineWidth = 1.5;
+  g.beginPath(); for (let i = 0; i < 140; i++) { const x = hash(i * 3.1) * W, sp = 1500 + hash(i * 7.7) * 900, y = (hash(i * 1.3) * H + t * sp) % (H + 200) - 100; g.moveTo(x, y); g.lineTo(x - 6, y + 34); } g.stroke();
+  // splashes on the street
+  for (let i = 0; i < 18; i++) { const p = (t * 1.7 + hash(i * 5.3)) % 1, x = hash(i * 9.1 + Math.floor(t * 1.7 + hash(i * 5.3))) * W, y = FLOOR + 40 + hash(i * 2.2 + Math.floor(t * 1.7 + hash(i * 5.3))) * 380;
+    g.strokeStyle = `rgba(210,225,240,${.25 * (1 - p)})`; g.beginPath(); g.ellipse(x, y, 4 + p * 26, 1 + p * 5, 0, 0, 7); g.stroke(); }
+  // film vignette
+  const vg = g.createRadialGradient(W / 2, H * .42, 300, W / 2, H * .45, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  // text registry (readable once lit)
+  for (const s of SIGNS) if (t - s[6] > .15 && t < s[7]) { g.font = font(s); const m = g.measureText(s[0]).width / 2, X = x => W / 2 + (x - W / 2) * z, Y = y => cy + (y - cy) * z;
+    reg('s' + SIGNS.indexOf(s), s[0], X(s[1] - m), Y(s[2] - s[3] * .8), X(s[1] + m), Y(s[2] + s[3] * .25)); }
+}
+for (const s of SIGNS) { ev(s[6], 'clack', { v: .5, g: .35 }); ev(s[6] + .05, 'tss', { g: .25 }); if (s[7] < 90) ev(s[7], 'tick', { g: .25 }); }
+ev(9.2, 'tss', { g: .3 });
+install(render, DUR, EV.sort((a, b) => a.t - b.t));
+</script></body></html>

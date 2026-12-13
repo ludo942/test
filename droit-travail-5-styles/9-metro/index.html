@@ -1,0 +1,77 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>métro — droit du travail</title></head><body><script src="warp.js"></script>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, reg, install, fr, eio, eo, back } from './common.js';
+await fonts([['Inter Tight', 'InterTight.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const DUR = 33, EV = [], ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1, CX = 540, CYc = 760;
+const PAPER = '#F3F0E8', INK = '#1B1B1F', GHOST = '#D3CFC6';
+const F = (w, s) => `${w} ${s}px "Inter Tight"`;
+// five lines, terminus → interchange, 45° routing
+const LINES = [
+  { n: 1, col: '#D7263D', name: 'temps de travail', P: [[110, 330], [330, 330], [540, 540], [540, 760]], lab: [96, 286, 'left'] },
+  { n: 2, col: '#1E6FC0', name: 'congés', P: [[980, 300], [980, 520], [740, 760], [540, 760]], lab: [996, 256, 'right'] },
+  { n: 3, col: '#2E9D5B', name: 'entretiens', P: [[1000, 1120], [780, 900], [680, 900], [540, 760]], lab: [1010, 1196, 'right'] },
+  { n: 4, col: '#F08A24', name: 'discipline', P: [[110, 1120], [280, 1120], [440, 960], [440, 860], [540, 760]], lab: [96, 1196, 'left'] },
+  { n: 5, col: '#7B4FA6', name: fr('prévention du'), name2: fr('harcèlement'), P: [[90, 640], [210, 640], [330, 760], [540, 760]], lab: [70, 554, 'left'] }];
+for (const L of LINES) { L.len = 0; L.seg = []; for (let i = 1; i < L.P.length; i++) { const d = Math.hypot(L.P[i][0] - L.P[i - 1][0], L.P[i][1] - L.P[i - 1][1]); L.seg.push(d); L.len += d; } }
+const at = (L, s) => { s = clamp(s) * L.len; for (let i = 0; i < L.seg.length; i++) { if (s <= L.seg[i] || i === L.seg.length - 1) { const f = clamp(s / L.seg[i]); return [lerp(L.P[i][0], L.P[i + 1][0], f), lerp(L.P[i][1], L.P[i + 1][1], f), Math.atan2(L.P[i + 1][1] - L.P[i][1], L.P[i + 1][0] - L.P[i][0])]; } s -= L.seg[i]; } };
+function path(L, u, from = 0) { if (u <= from) return; g.beginPath(); const a = at(L, from); g.moveTo(a[0], a[1]);
+  let s = 0; for (let i = 0; i < L.seg.length; i++) { s += L.seg[i]; if (s / L.len > from && s / L.len < u) g.lineTo(L.P[i + 1][0], L.P[i + 1][1]); }
+  const b = at(L, u); g.lineTo(b[0], b[1]); g.stroke(); }
+const KEYS = [[0, 430, 800, 1.24], [S2 - .4, 430, 800, 1.24], [S2 + .5, 540, 960, 1.0], [DUR, 540, 960, 1.0]];
+function cam(t) { let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++; const a = KEYS[i], b = KEYS[i + 1], u = eio(seg(t, a[0], b[0]));
+  const z = lerp(a[3], b[3], u); return { x: clamp(lerp(a[1], b[1], u), W / (2 * z), W - W / (2 * z)), y: clamp(lerp(a[2], b[2], u), H / (2 * z), H - H / (2 * z)), z }; }
+let K; const SX = x => (x - K.x) * K.z + W / 2, SY = y => (y - K.y) * K.z + H / 2;
+function text(str, x, y, f, col, a, id, align = 'left') { if (a <= 0) return; g.globalAlpha = a; g.font = f; g.fillStyle = col; g.textAlign = align; g.fillText(str, x, y); g.globalAlpha = 1;
+  if (id && a > .8) { const m = g.measureText(str).width, x0 = align === 'center' ? x - m / 2 : align === 'right' ? x - m : x, sz = parseFloat(f.split(' ')[1]); reg(id, str, SX(x0), SY(y - sz * .8), SX(x0 + m), SY(y + sz * .25)); } g.textAlign = 'left'; }
+const fade = (t, a, b = 99) => Math.min(eo(seg(t, a, a + .35)), 1 - seg(t, b, b + .3));
+function roundel(x, y, r, col, n, s = 1) { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = col; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = F(800, r * 1.15); g.textAlign = 'center'; g.fillText(String(n), 0, r * .42); g.restore(); g.textAlign = 'left'; }
+function render(t) {
+  K = cam(t); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  g.setTransform(K.z, 0, 0, K.z, W / 2 - K.x * K.z, H / 2 - K.y * K.z);
+  // faint street grid
+  g.strokeStyle = 'rgba(0,0,0,.035)'; g.lineWidth = 2; for (let x = 0; x <= W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y <= H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = 'rgba(150,190,220,.25)'; g.beginPath(); g.moveTo(0, 1180); g.bezierCurveTo(300, 1150, 600, 1230, 1080, 1170); g.lineTo(1080, 1215); g.bezierCurveTo(600, 1270, 300, 1195, 0, 1225); g.fill();   // the river
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // ghost lines: the rules are already there, unseen
+  LINES.forEach((L, i) => { g.strokeStyle = GHOST; g.lineWidth = 20; path(L, eio(seg(t, .4 + i * .15, 2.2 + i * .15))); });
+  // lines colour in, one per theme, from the terminus to the manager
+  LINES.forEach((L, i) => { const t0 = S2 + .2 + i * .95, u = eio(seg(t, t0, t0 + .8)); g.strokeStyle = L.col; g.lineWidth = 22; path(L, u);
+    // stations along the line
+    for (const s of [.22, .5, .75]) if (u > s) { const p = at(L, s); g.save(); g.translate(p[0], p[1]); g.rotate(p[2] + Math.PI / 2); g.fillStyle = L.col; g.fillRect(-4, -26, 8, 20); g.restore(); }
+    if (t > t0) { const s = back(seg(t, t0, t0 + .35)); roundel(L.P[0][0], L.P[0][1], 30, L.col, L.n, s);
+      text(L.name, L.lab[0], L.lab[1], F(700, 40), INK, fade(t, t0 + .2), 'l' + i, L.lab[2]); if (L.name2) text(L.name2, L.lab[0], L.lab[1] + 44, F(700, 40), INK, fade(t, t0 + .3), 'l' + i + 'b', L.lab[2]); } });
+  // trains: from the course on, the network runs
+  if (t > S3) LINES.forEach((L, i) => { for (let k = 0; k < 2; k++) { const s = ((t - S3) * 160 / L.len + k * .5 + i * .13) % 1, p = at(L, s);
+    g.save(); g.translate(p[0], p[1]); g.rotate(p[2]); g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.roundRect(-17, -8, 34, 16, 6); g.fill(); g.stroke(); g.restore(); } });
+  // the interchange
+  { const s = back(seg(t, 1.0, 1.4)); if (s > 0) { g.save(); g.translate(CX, CYc); g.scale(s, s); g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.roundRect(-110, -44, 220, 88, 44); g.fill(); g.stroke(); g.restore();
+    text('MANAGER', CX, CYc + 12, F(800, 34), INK, s > .9 ? 1 : 0, 'mg', 'center'); } }
+  // header: the question, then the brand
+  text(fr('manager ?'), 70, 170, F(800, 104), INK, fade(t, .3, S5), 'h1');
+  text('inspiratech', 70, 160, F(800, 96), INK, fade(t, S5 + .3), 'e1');
+  text(fr('on vous forme, vous performez.'), 72, 222, F(500, 42), '#555', fade(t, S5 + 1.3), 'e2');
+  // S1 copy sits where the legend will be
+  text('vous appliquez le droit du travail', 70, 1370, F(600, 48), INK, fade(t, 1.7, S2 + 4.5), 'c1');
+  text('tous les jours.', 70, 1432, F(600, 48), INK, fade(t, 2.6, S2 + 4.5), 'c2');
+  text(fr('souvent sans le savoir.'), 70, 1540, F(800, 62), '#D7263D', fade(t, 4.3, S2 + 4.5), 'c3');
+  // the legend box (cartouche)
+  const lb = fade(t, S3 - .3); if (lb > 0) { g.globalAlpha = lb;
+    g.fillStyle = '#fff'; g.fillRect(50, 1280, 980, 560); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(50, 1280, 980, 560);
+    g.fillStyle = INK; g.fillRect(50, 1280, 980, 74); LINES.forEach((L, i) => { g.fillStyle = L.col; g.fillRect(860 + i * 30, 1300, 22, 34); });
+    g.globalAlpha = 1; text(t < S5 ? 'FORMATION' : 'INSPIRATECH', 80, 1330, F(800, 34), '#fff', lb, 'lb');
+    const row = (y, t0, col, l1, l2, id, b) => { const a = fade(t, t0); if (a <= 0) return; g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(102, y - 14, 18, 0, 7); g.fill(); g.globalAlpha = 1;
+      text(l1, 140, y, F(b ? 800 : 700, 40), INK, a, id + 'a'); if (l2) text(l2, 140, y + 50, F(500, 38), '#444', fade(t, t0 + .5), id + 'b');
+      if (y > 1400) { g.globalAlpha = a; g.fillStyle = '#E2DED5'; g.fillRect(80, y - 70, 920, 2); g.globalAlpha = 1; } };
+    row(1420, S3 + .3, INK, 'les fondamentaux du droit du travail', 'pour managers', 'r1', 1);
+    row(1556, S3 + 4.9, '#7B4FA6', 'votre formateur :', fr("un ancien juge des prud'hommes"), 'r2');
+    row(1690, S4 + .3, '#2E9D5B', 'intra ou inter', fr('en présentiel ou à distance'), 'r3');
+    row(1800, S4 + 3.9, '#F08A24', fr('finançable via votre OPCO'), null, 'r4', 1);
+  }
+}
+LINES.forEach((L, i) => { ev(S2 + .2 + i * .95, 'chime', { m: [76, 79, 83, 86, 88][i], g: .35 }); ev(S2 + .2 + i * .95 + .05, 'slide', { d: .7, g: .25 }); });
+ev(1.0, 'pop', { g: .6 }); [S3 + .3, S3 + 4.9, S4 + .3, S4 + 3.9].forEach(t => ev(t, 'tick', { g: .5 }));
+ev(S3, 'notif', { p: 1.0, g: .35 }); ev(S5 + .3, 'chime', { m: 84, g: .45 }); ev(S5 + .55, 'chime', { m: 88, g: .4 }); ev(S5 + .8, 'chime', { m: 91, g: .4 });
+install(render, DUR, EV.sort((a, b) => a.t - b.t));
+</script></body></html>

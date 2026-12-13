@@ -1,0 +1,8 @@
+{"bpm":84,"inst":"rhodes","lead_inst":"pluck","stop_len":0.6,"room":true,
+ "chords":[[45,[64,67,71]],[41,[64,69,72]],[43,[62,67,71]],[40,[62,64,67,71]]],
+ "sections":[{"t0":0,"t1":6.4,"layers":["pad","bass"]},
+  {"t0":6.4,"t1":12.0,"layers":["kick","hat","bass","pad"]},
+  {"t0":12.0,"t1":20.3,"layers":["kick","hat","snare","bass","pad","arp"]},
+  {"t0":20.3,"t1":27.1,"layers":["kick","hat","snare","bass","pad","arp","lead"]},
+  {"t0":27.1,"t1":33.0,"layers":["pad","lead"]}],
+ "fg":{"clack":0.4,"tss":0.3,"tick":0.3},"music_gain":0.62}

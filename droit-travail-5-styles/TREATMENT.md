@@ -53,3 +53,32 @@ Structures : (a) une checklist ; (b) côte à côte ; (c) **tempête → gel →
 **Choix : (c)** — les sujets RH arrivent en notifications rouges de plus en plus vite ; tout gèle ; puis tout s’aligne d’un coup en cinq tuiles ; une seule s’allume en jaune doré, l’accent Inspiratech.
 - Accent unique : jaune doré #E8B84A (la charte, mais réservé à l’élément clé, pas tout en or). Polices : Inter, JetBrains Mono.
 - Son : verre de notification désaccordé et dispersé (désordre), puis une seule famille accordée (marimba, glockenspiel) ; zéro numérique au gel.
+
+---
+
+# Deuxième série (films 6 à 10) et voix off
+
+Voix off commune aux 10 films (vouvoiement), 5 répliques ElevenLabs :
+1. « Manager ? Vous appliquez le droit du travail tous les jours. Souvent sans le savoir. »
+2. « Temps de travail, congés, entretiens, discipline, prévention du harcèlement. »
+3. « Avec Inspiratech, maîtrisez les fondamentaux du droit du travail pour managers. Votre formateur : un ancien juge des prud’hommes. »
+4. « En intra ou en inter, en présentiel ou à distance. Finançable par votre OPCO. »
+5. « Inspiratech. On vous forme, vous performez. »
+
+Films 1 à 5 : le temps de l’image est étiré par segments pour laisser la place à la voix (vo/plan.py → warp.js) ; les entrées gardent leur vitesse, seules les tenues s’allongent. Films 6 à 10 : minutés directement sur la voix (33 s).
+Sous-titres : `subtitles_fr.srt` dans chaque dossier (non incrustés).
+
+## 6. plan technique — « le schéma du manager »
+Feuille de cyanotype, plume lumineuse qui trace : un engrenage « manager » au centre, cinq engrenages-sujets qui tournent au temps, puis le cartouche (formation, formateur, modalités, financement) et un unique tampon rouge « validé ».
+
+## 7. néons — « la façade de nuit »
+Mur de briques sous la pluie ; chaque phrase est une enseigne qui s’allume en grésillant, une couleur de gaz par sujet ; reflet sur la chaussée mouillée ; « inspiratech » en blanc chaud pour finir.
+
+## 8. pop art — « la planche »
+Trames Ben-Day, repérage décalé cyan/magenta ; bulle, explosion « souvent sans le savoir », cinq bandeaux claqués, deux cases de BD (le marteau du juge frappe), étiquettes, affiche finale. Transitions en vague de points.
+
+## 9. plan de métro — « le réseau »
+Les cinq lignes existent déjà en gris (« sans le savoir »), puis se colorent une à une jusqu’à la correspondance « manager » ; les rames circulent quand la formation arrive ; la légende du plan devient le cartouche de la formation.
+
+## 10. lanterne de papier — « l’immeuble »
+Boîte lumineuse en papier découpé : ciel, lune, deux skylines, l’immeuble ; une fenêtre (le manager) s’allume, puis les cinq sujets, puis tout l’immeuble avec la formation ; bandes de papier suspendues pour le texte, sceau rouge « inspiratech », recul final sur le cadre en bois.

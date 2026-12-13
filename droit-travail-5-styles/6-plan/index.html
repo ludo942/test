@@ -1,0 +1,121 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>plan — droit du travail</title></head><body><script src="warp.js"></script>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, vnoise, reg, install, fr, eio, back, eo } from './common.js';
+await fonts([['Architects Daughter', 'ArchitectsDaughter-Regular.ttf', '400'], ['JetBrains Mono', 'JetBrainsMono.ttf'], ['Caveat', 'Caveat.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const LINE = '#E7F0F9', STAMP = '#D8332B', TABLE = '#0D1116';
+const DUR = 33, BPM = 96, B = 60 / BPM, EV = [];
+const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const S1 = 0, S2 = 6.4, S3 = 12.0, S4 = 20.3, S5 = 27.1;
+
+// ---------- the sheet: cyanotype blues, streaks, folds, bleached edges (painted once)
+const SH = new OffscreenCanvas(W, H), s = SH.getContext('2d');
+{ const R = mulberry(3); s.fillStyle = '#1F4488'; s.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { const x = R() * W, y = R() * H, r = 30 + R() * 160; const gr = s.createRadialGradient(x, y, 0, x, y, r);
+    const dark = R() < .5; gr.addColorStop(0, dark ? 'rgba(20,45,100,.10)' : 'rgba(60,105,175,.09)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = gr; s.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 70; i++) { s.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,30,70'},${.012 + R() * .02})`; s.fillRect(0, R() * H, W, 2 + R() * 10); }
+  // folds: one vertical, two horizontal
+  for (const [x0, y0, x1, y1] of [[W / 2, 0, W / 2, H], [0, H / 3, W, H / 3], [0, 2 * H / 3, W, 2 * H / 3]]) { s.strokeStyle = 'rgba(255,255,255,.07)'; s.lineWidth = 3; s.beginPath(); s.moveTo(x0 + 1, y0 + 1); s.lineTo(x1 + 1, y1 + 1); s.stroke(); s.strokeStyle = 'rgba(0,10,40,.18)'; s.lineWidth = 2; s.beginPath(); s.moveTo(x0 - 1, y0 - 1); s.lineTo(x1 - 1, y1 - 1); s.stroke(); }
+  const e = s.createLinearGradient(0, 0, 60, 0); e.addColorStop(0, 'rgba(150,180,220,.35)'); e.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = e; s.fillRect(0, 0, 60, H);
+  for (let i = 0; i < 400; i++) { s.fillStyle = `rgba(230,240,250,${R() * .25})`; s.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 2); }
+}
+// ---------- camera keys [t, cx, cy, zoom]
+const KEYS = [[0, 540, 600, 1.18], [S2 - .3, 540, 640, 1.18], [S2 + .5, 540, 900, 1.12], [S3 - .3, 540, 920, 1.12], [S3 + .6, 540, 1400, 1.15],
+  [S4 - .3, 540, 1400, 1.15], [S4 + .5, 540, 1400, 1.15], [S5 - .3, 540, 1400, 1.15], [S5 + .9, 540, 960, .92], [DUR, 540, 960, .88]];
+function cam(t) { let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++; const a = KEYS[i], b = KEYS[i + 1], u = eio(seg(t, a[0], b[0]));
+  const z = 1 / lerp(1 / a[3], 1 / b[3], u); let x = lerp(a[1], b[1], u), y = lerp(a[2], b[2], u);
+  if (z >= 1) { x = clamp(x, W / (2 * z), W - W / (2 * z)); y = clamp(y, H / (2 * z), H - H / (2 * z)); } return { x, y, z }; }
+let K; const SX = x => (x - K.x) * K.z + W / 2, SY = y => (y - K.y) * K.z + H / 2;
+const lw = w => w * Math.pow(K.z, .65) / K.z;          // screen width = sheet width × zoom^0.65
+let nib = null;
+// draw-on of a polyline by arc length, glowing nib at the head
+function poly(P, u, w = 2, dash) {
+  if (u <= 0) return; let L = 0; const seglen = []; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seglen.push(d); L += d; }
+  let rem = L * clamp(u); g.lineWidth = lw(w); g.setLineDash(dash ? dash.map(d => d / K.z * Math.pow(K.z, .65)) : []); g.beginPath(); g.moveTo(...P[0]); let hx = P[0][0], hy = P[0][1];
+  for (let i = 1; i < P.length && rem > 0; i++) { const f = Math.min(1, rem / seglen[i - 1]); hx = lerp(P[i - 1][0], P[i][0], f); hy = lerp(P[i - 1][1], P[i][1], f); g.lineTo(hx, hy); rem -= seglen[i - 1]; }
+  g.stroke(); g.setLineDash([]); if (u < 1) nib = [hx, hy];
+}
+const circ = (x, y, r, a0 = -Math.PI / 2) => { const P = []; for (let a = 0; a <= 6.30; a += .04) P.push([x + r * Math.cos(a0 + a), y + r * Math.sin(a0 + a)]); return P; };
+function gearPts(x, y, r, n, rot) { const P = [], th = r * .16; for (let i = 0; i <= n * 4; i++) { const a = rot + i / (n * 4) * 6.2832, k = i % 4, rr = k === 1 || k === 2 ? r + th : r - th * .2; P.push([x + rr * Math.cos(a), y + rr * Math.sin(a)]); } return P; }
+// text lettered on, left to right
+function letter(str, x, y, size, t, t0, dur, id, fam = 'Architects Daughter', align = 'left', col = LINE) {
+  if (t < t0) return; g.font = `${fam === 'JetBrains Mono' ? 500 : 400} ${size}px "${fam}", "Caveat"`; g.textAlign = align; const w = g.measureText(str).width, x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  const u = clamp((t - t0) / dur); g.save(); g.beginPath(); g.rect(x0 - 4, y - size * 1.1, (w + 8) * u, size * 1.5); g.clip(); g.fillStyle = col; g.fillText(str, x, y); g.restore(); g.textAlign = 'left';
+  if (u < 1) nib = [x0 + w * u, y - size * .3];
+  if (id) reg(id, str, SX(x0), SY(y - size), SX(x0 + w), SY(y + size * .3));
+}
+const CY = 900, GEARS = [-162, -90, -18, 54, 126].map((d, i) => { const a = d * Math.PI / 180; return { x: 540 + Math.cos(a) * 222, y: CY + Math.sin(a) * 222, a }; });
+const LAB = [['temps de', 'travail'], ['congés'], ['entretiens'], ['discipline'], ['prévention du', 'harcèlement']];
+function render(t) {
+  K = cam(t); nib = null;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = TABLE; g.fillRect(0, 0, W, H);
+  g.setTransform(K.z, 0, 0, K.z, W / 2 - K.x * K.z, H / 2 - K.y * K.z);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore();
+  g.drawImage(SH, 0, 0);
+  g.strokeStyle = LINE; g.fillStyle = LINE; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.shadowColor = 'rgba(231,240,249,.55)'; g.shadowBlur = 2;
+  // border and header (always on the sheet)
+  poly([[30, 30], [W - 30, 30], [W - 30, H - 30], [30, H - 30], [30, 30]], seg(t, 0, .8), 3);
+  letter(fr('FIG. 1 — LE MANAGER ET LE DROIT DU TRAVAIL'), 60, 96, 34, t, .3, 1.2, 'hd');
+  poly([[60, 116], [W - 60, 116]], seg(t, .9, 1.4), 1.2);
+  // S1: the note that opens the film
+  letter(fr('manager ?'), 110, 270, 112, t, .7, .9, 'm1');
+  letter(fr('vous appliquez le droit du travail'), 114, 340, 42, t, 1.7, 1.3, 'm2');
+  letter(fr('tous les jours — souvent sans le savoir.'), 114, 394, 42, t, 3.6, 1.3, 'm3');
+  // centre lines then the central gear (drafting order)
+  poly([[540, 560], [540, 1240]], seg(t, 2.0, 2.8), .9, [30, 8, 6, 8]); poly([[200, CY], [880, CY]], seg(t, 2.2, 3.0), .9, [30, 8, 6, 8]);
+  const step = n => { const b = (t - S2) / B; if (b < 0) return 0; const k = Math.floor(b), f = b - k; return (k + eo(clamp(f / .35))) * n; };   // escapement: one tooth per beat
+  const rc = step(-6.2832 / 24);
+  poly(gearPts(540, CY, 122, 24, rc), seg(t, 3.0, 4.6), 2.6); poly(circ(540, CY, 34), seg(t, 4.4, 4.9), 2); poly(circ(540, CY, 92), seg(t, 4.6, 5.2), .9, [12, 8]);
+  letter('MANAGER', 540, CY + 56, 26, t, 5.0, .6, 'mg', 'JetBrains Mono', 'center');
+  // S2: five gears, balloons and labels, one per beat-pair
+  GEARS.forEach((q, i) => {
+    const t0 = S2 + .3 + i * 2 * B * .55;
+    poly(gearPts(q.x, q.y, 64, 12, -step(-6.2832 / 12) * 2 + i * .2), seg(t, t0, t0 + .6), 2.2); poly(circ(q.x, q.y, 15), seg(t, t0 + .4, t0 + .6), 1.6);
+    const R2 = Math.abs(Math.cos(q.a)) > .9 ? 352 : 330, bx = 540 + Math.cos(q.a) * R2, by = CY + Math.sin(q.a) * R2;
+    poly([[q.x + Math.cos(q.a) * 80, q.y + Math.sin(q.a) * 80], [bx - Math.cos(q.a) * 22, by - Math.sin(q.a) * 22]], seg(t, t0 + .5, t0 + .8), 1);
+    poly(circ(bx, by, 20), seg(t, t0 + .7, t0 + .9), 1.6); letter(String(i + 1), bx, by + 9, 24, t, t0 + .85, .1, null, 'JetBrains Mono', 'center');
+    const L = LAB[i], up = Math.sin(q.a) < -.1, ly0 = up ? by - 36 - 40 * (L.length - 1) : by + 62;
+    L.forEach((ln, k) => letter(fr(ln), bx, ly0 + k * 40, 36, t, t0 + .9 + k * .2, .45, null, 'Architects Daughter', 'center'));
+    if (t > t0 + 1.5) { g.font = '400 36px "Architects Daughter", "Caveat"'; const w = Math.max(...L.map(l => g.measureText(l).width)); reg('g' + i, L.join(' '), SX(bx - w / 2), SY(ly0 - 36), SX(bx + w / 2), SY(ly0 + 40 * (L.length - 1) + 10)); }
+  });
+  // hatching inside the central gear hub after the five arrive
+  if (t > S2 + 4.5) { g.save(); g.beginPath(); g.arc(540, CY, 34, 0, 7); g.clip(); g.lineWidth = lw(.9); for (let k = -60; k < 60; k += 10) { const u = seg(t, S2 + 4.5 + (k + 60) / 400, S2 + 4.8 + (k + 60) / 400); if (u > 0) { g.beginPath(); g.moveTo(500 + k, CY - 40); g.lineTo(500 + k + 80 * u, CY - 40 + 80 * u); g.stroke(); } } g.restore(); }
+  // S3–S4: title block
+  const TB = { x: 84, y: 1395, w: W - 168 }, rows = [
+    ['FORMATION', fr('les fondamentaux du droit du travail'), fr('pour managers'), S3 + .3],
+    ['FORMATEUR', fr("un ancien juge des prud'hommes"), null, S3 + 5.0],
+    ['MODALITÉS', fr('intra ou inter · présentiel ou distanciel'), null, S4 + .2],
+    ['FINANCEMENT', fr('finançable via votre OPCO'), null, S4 + 4.0],
+    ['ÉTABLI PAR', '', null, S5 + .3]];
+  let y = TB.y;
+  rows.forEach((r, i) => {
+    const h = r[2] ? 140 : 84;
+    poly([[TB.x, y], [TB.x + TB.w, y]], seg(t, r[3] - .4, r[3]), 2); if (i === rows.length - 1) poly([[TB.x, y + h], [TB.x + TB.w, y + h]], seg(t, r[3] - .2, r[3] + .2), 2);
+    poly([[TB.x, y], [TB.x, y + h]], seg(t, r[3] - .3, r[3]), 2); poly([[TB.x + TB.w, y], [TB.x + TB.w, y + h]], seg(t, r[3] - .3, r[3]), 2); poly([[TB.x + 220, y], [TB.x + 220, y + h]], seg(t, r[3] - .2, r[3]), 1.2);
+    letter(r[0], TB.x + 16, y + 36, 19, t, r[3], .3, null, 'JetBrains Mono');
+    if (r[1]) letter(r[1], TB.x + 236, y + 54, 36, t, r[3] + .2, .9, 'tb' + i);
+    if (r[2]) letter(r[2], TB.x + 236, y + 104, 36, t, r[3] + 1.0, .5, 'tb' + i + 'b');
+    y += h;
+  });
+  // S5: signature, slogan and the one non-blue colour: the stamp
+  if (t > S5 + .5) {
+    g.shadowBlur = 0; letter('Inspiratech', TB.x + 236, 1395 + 140 + 3 * 84 + 62, 58, t, S5 + .5, .9, 'sig', 'Caveat');
+  }
+  letter(fr('on vous forme, vous performez.'), 540, 1356, 42, t, S5 + 1.5, 1.1, 'sl', 'Architects Daughter', 'center');
+  const st = clamp((t - (S5 + 2.6)) / .18);
+  if (st > 0) { g.save(); g.shadowBlur = 0; g.translate(820, 1395 + 140 + 3 * 84 + 42); g.rotate(-.12); g.scale(lerp(1.4, 1, back(st)), lerp(1.4, 1, back(st))); g.globalAlpha = .88 * Math.min(1, st * 2);
+    g.strokeStyle = STAMP; g.lineWidth = 7; g.beginPath(); g.roundRect(-120, -36, 240, 72, 10); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.roundRect(-112, -28, 224, 56, 7); g.stroke();
+    g.fillStyle = STAMP; g.font = '700 38px "JetBrains Mono"'; g.textAlign = 'center'; g.fillText('VALIDÉ', 0, 13); g.textAlign = 'left'; g.restore(); }
+  // the glowing nib
+  if (nib) { g.shadowBlur = 0; const gr = g.createRadialGradient(nib[0], nib[1], 0, nib[0], nib[1], 22 / K.z); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.25, 'rgba(200,225,255,.5)'); gr.addColorStop(1, 'rgba(200,225,255,0)'); g.fillStyle = gr; g.fillRect(nib[0] - 30, nib[1] - 30, 60, 60); }
+  g.shadowBlur = 0;
+}
+// sound: pen scratches, gear clicks on the beat, a paper slap and the stamp
+[.3, .7, 1.7, 3.6, 5.0].forEach(t => ev(t, 'write', { d: 1.0, g: .35 }));
+for (let k = 0; k < Math.floor((S5 - S2) / B); k++) ev(S2 + k * B + .05, 'click', { p: 1.6, v: .35, g: .4 });
+GEARS.forEach((_, i) => ev(S2 + .3 + i * 2 * B * .55, 'write', { d: .6, g: .3 }));
+[S3 + .3, S3 + 5.0, S4 + .2, S4 + 4.0, S5 + .5, S5 + 1.5].forEach(t => ev(t, 'write', { d: .9, g: .35 }));
+ev(S3, 'whoosh', { v: .4, g: .4 }); ev(S4, 'whoosh', { v: .3, g: .3 }); ev(S5, 'whoosh', { v: .5, g: .4 }); ev(S5 + 2.6, 'stamp', { g: 1.0 });
+install(render, DUR, EV.filter(e => e.type !== 'x').sort((a, b) => a.t - b.t));
+</script></body></html>

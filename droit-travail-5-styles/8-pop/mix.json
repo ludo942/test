@@ -1,0 +1,8 @@
+{"bpm":118,"inst":"pluck","lead_inst":"glock","stop_len":0.4,
+ "chords":[[48,[64,67,72]],[45,[64,69,72]],[41,[65,69,72]],[43,[62,67,71]]],
+ "sections":[{"t0":0,"t1":6.4,"layers":["kick","bass","lead"]},
+  {"t0":6.4,"t1":12.0,"layers":["kick","snare","hat","bass","arp"]},
+  {"t0":12.0,"t1":20.3,"layers":["kick","snare","hat","bass","arp","pad"]},
+  {"t0":20.3,"t1":27.1,"layers":["kick","snare","hat","bass","arp","pad","lead"]},
+  {"t0":27.1,"t1":33.0,"layers":["pad","lead","bass"]}],
+ "fg":{"thump":0.55,"whoosh":0.5,"slide":0.5,"drum":1.0},"music_gain":0.6}

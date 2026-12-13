@@ -1,0 +1,8 @@
+{"bpm":96,"inst":"rhodes","lead_inst":"kalimba","stop_len":0.6,
+ "chords":[[50,[62,65,69]],[46,[62,65,70]],[53,[60,65,69]],[48,[60,64,67]]],
+ "sections":[{"t0":0,"t1":6.4,"layers":["pad","lead"]},
+  {"t0":6.4,"t1":12.0,"layers":["pad","bass","rim","shaker"]},
+  {"t0":12.0,"t1":20.3,"layers":["kick","hat","bass","arp","pad"]},
+  {"t0":20.3,"t1":27.1,"layers":["kick","hat","bass","arp","pad","lead"]},
+  {"t0":27.1,"t1":33.0,"layers":["pad","lead"]}],
+ "fg":{"write":0.6,"click":0.5,"whoosh":0.5,"stamp":1.0},"music_gain":0.6}
