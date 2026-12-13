@@ -1,0 +1,137 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>tableau — droit du travail</title></head><body>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, eio, mulberry, vnoise, reg, install, fr } from './common.js';
+await fonts([['Caveat', 'Caveat.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const BLK = '#23262c', BLU = '#2a5cb3', ORA = '#d97757';
+const DUR = 27.5, EV = [];
+const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const hand = u => { u = clamp(u); return u - Math.sin(2 * Math.PI * u) / (2 * Math.PI) * .8; };   // slow-fast-slow
+
+// ---------- camera keys: [t, x, y, zoom]; eased between keys, zoom in 1/z
+const KEYS = [[0, 700, 760, 1.2], [4.8, 700, 900, .95], [5.2, 700, 1050, .95], [6.4, 700, 2050, .85], [7.0, 700, 2330, .72],
+  [11.2, 700, 2360, .74], [13.4, 700, 2360, .76], [14.1, 700, 3960, .86], [19.6, 700, 4000, .88], [20.5, 700, 4940, .98], [27.5, 700, 4970, 1.07]];
+function cam(t) {
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const a = KEYS[i], b = KEYS[i + 1], u = eio(seg(t, a[0], b[0]));
+  return { x: lerp(a[1], b[1], u), y: lerp(a[2], b[2], u), z: 1 / lerp(1 / a[3], 1 / b[3], u) };
+}
+let K; const sx = x => (x - K.x) * K.z + W / 2, sy = y => (y - K.y) * K.z + H / 2;
+
+// ---------- hand-drawn strokes: wobble along the normal, pressure ramp, overshoot
+function wobbly(pts, seed, amp = 3) {
+  const out = [], R = mulberry(seed); let L = 0;
+  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const n = Math.max(2, Math.floor(L / 5)); const ph = R() * 100;
+  // resample
+  const seglen = []; for (let i = 1; i < pts.length; i++) seglen.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  for (let k = 0; k <= n; k++) {
+    let d = k / n * L, j = 0; while (j < seglen.length - 1 && d > seglen[j]) { d -= seglen[j]; j++; }
+    const p = pts[j], q = pts[j + 1], u = seglen[j] ? d / seglen[j] : 0, tx = (q[0] - p[0]) / (seglen[j] || 1), ty = (q[1] - p[1]) / (seglen[j] || 1);
+    const w = (vnoise(ph + k * .02) - .5) * amp * 2 + (vnoise(ph + 50 + k * .3) - .5) * .8;
+    out.push([lerp(p[0], q[0], u) - ty * w, lerp(p[1], q[1], u) + tx * w]);
+  }
+  return out;
+}
+function drawStroke(P, u, col, w) {
+  const n = Math.floor(P.length * clamp(u)); if (n < 2) return null;
+  g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 1; i < n; i++) {
+    const pr = Math.min(1, i / 6) * (1 - .25 * Math.max(0, (i - P.length + 8) / 8));
+    g.lineWidth = w * K.z * (.75 + .25 * pr); g.beginPath(); g.moveTo(sx(P[i - 1][0]), sy(P[i - 1][1])); g.lineTo(sx(P[i][0]), sy(P[i][1])); g.stroke();
+  }
+  if (n > 4) { g.fillStyle = col; g.beginPath(); g.arc(sx(P[2][0]), sy(P[2][1]), w * K.z * .45, 0, 7); g.fill(); }   // pooled ink inside the start
+  return P[n - 1];
+}
+const ellipse = (cx, cy, rx, ry, a0 = -2.4, over = .35) => { const p = []; for (let a = a0; a <= a0 + Math.PI * 2 + over; a += .05) p.push([cx + rx * Math.cos(a) * (1 + .03 * Math.sin(a * 3)), cy + ry * Math.sin(a)]); return p; };
+const arrowPts = (x0, y0, x1, y1) => { const mx = (x0 + x1) / 2 + (y1 - y0) * .12, my = (y0 + y1) / 2 - (x1 - x0) * .12, p = []; for (let u = 0; u <= 1; u += .05) p.push([(1 - u) ** 2 * x0 + 2 * u * (1 - u) * mx + u * u * x1, (1 - u) ** 2 * y0 + 2 * u * (1 - u) * my + u * u * y1]); return p; };
+function arrowHead(x0, y0, x1, y1) { const a = Math.atan2(y1 - y0, x1 - x0), L = 34; return [[x1 + Math.cos(a + 2.6) * L, y1 + Math.sin(a + 2.6) * L], [x1, y1], [x1 + Math.cos(a - 2.6) * L, y1 + Math.sin(a - 2.6) * L]]; }
+
+// ---------- jobs: everything the pens write, each in its own time window
+const JOBS = [];
+function text(s, x, y, size, col, t0, t1, id, align = 'center') { JOBS.push({ k: 'text', s: fr(s), x, y, size, col, t0, t1, id, align }); ev(t0, 'write', { d: t1 - t0, g: .55 }); }
+function path(pts, col, w, t0, t1, seed) { JOBS.push({ k: 'path', P: wobbly(pts, seed), col, w, t0, t1 }); ev(t0, 'write', { d: t1 - t0, g: .5 }); }
+// R1: the question
+path((() => { const p = []; for (let a = -3.3; a <= .9; a += .06) p.push([700 + 190 * Math.cos(a), 470 + 170 * Math.sin(a)]); p.push([760, 700], [700, 760], [700, 860]); return p; })(), BLK, 22, .3, 1.5, 1);
+path(ellipse(700, 960, 12, 12, 0, 0), BLK, 26, 1.55, 1.7, 2);
+text('et si votre manager', 700, 1160, 104, BLK, 1.9, 3.0, 'q1');
+text('se trompait ?', 700, 1290, 104, BLK, 3.0, 3.8, 'q2');
+// the pen leads the camera down to the map
+path([[700, 1360], [690, 1600], [705, 1820], [700, 2075]], BLU, 9, 5.2, 6.4, 3);
+// R2: the map around "manager"
+text('manager', 700, 2290, 140, BLK, 6.5, 7.3, 'mgr');
+path(ellipse(700, 2250, 300, 120), ORA, 10, 7.3, 7.9, 4);
+const LAB = [['temps de travail', 330, 1930, 560, 2150, 440, 1980], ['congés', 1110, 1930, 860, 2150, 1030, 1985],
+  ['entretiens', 230, 2620, 450, 2330, 300, 2540], ['discipline', 1180, 2620, 960, 2330, 1110, 2540], ['harcèlement', 700, 2760, 700, 2380, 700, 2650]];
+LAB.forEach((l, i) => {
+  const t0 = 8.0 + i * .7;
+  path(arrowPts(l[3], l[4], l[5], l[6]), BLU, 8, t0, t0 + .3, 10 + i);
+  path(arrowHead(l[3], l[4], l[5], l[6]), BLU, 8, t0 + .3, t0 + .4, 20 + i);
+  text(l[0], l[1], l[2], 76, BLK, t0 + .4, t0 + .95, 'l' + i);
+});
+// R3: the training
+text('la formation :', 700, 3630, 72, BLU, 14.3, 14.9, 'f0');
+text('les fondamentaux', 700, 3780, 116, BLK, 14.9, 15.7, 'f1');
+text('du droit du travail', 700, 3910, 116, BLK, 15.7, 16.5, 'f2');
+text('pour managers', 700, 4040, 116, BLU, 16.5, 17.2, 'f3');
+path([[420, 4075], [700, 4070], [985, 4078]], BLU, 8, 17.2, 17.5, 30);
+text('intra ou inter · présentiel ou distanciel', 700, 4200, 54, BLK, 17.6, 18.5, 'f4');
+text('finançable via votre OPCO', 700, 4285, 54, BLK, 18.5, 19.1, 'f5');
+// R4: the answer, circled twice
+text('Inspiratech', 700, 4900, 170, BLK, 20.6, 21.4, 'b');
+path(ellipse(700, 4845, 430, 150, -2.6, .5), ORA, 12, 21.5, 22.1, 40);
+path(ellipse(705, 4850, 450, 160, -2.2, .6), ORA, 10, 22.1, 22.6, 41);
+text('on vous forme, vous performez.', 700, 5100, 66, BLK, 22.7, 23.4, 's');
+text('certifié Qualiopi · inspiratech.fr', 700, 5190, 44, BLU, 23.4, 23.9, 'u');
+ev(24.2, 'click', { p: .8, v: 1 });   // cap on
+ev(20.2, 'stop'); ev(7.9, 'chime', { m: 88 }); ev(22.6, 'chime', { m: 84 });
+
+// ---------- board
+const R = mulberry(9), GHOST = [];
+for (let i = 0; i < 26; i++) { const x = R() * 1400, y = R() * 5200, pts = []; const r = 40 + R() * 140, k = R() < .5; for (let a = 0; a < 6.3; a += .2) pts.push(k ? [x + r * Math.cos(a), y + r * .6 * Math.sin(a)] : [x + a * r * .4, y + Math.sin(a * 1.7) * 20]); GHOST.push({ P: wobbly(pts, 100 + i, 4), c: R() < .5 ? '#9aa3b0' : '#9fb3d6' }); }
+function board(t) {
+  const grd = g.createLinearGradient(0, 0, W, H); grd.addColorStop(0, '#fbfaf6'); grd.addColorStop(1, '#efede6');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  g.globalAlpha = .07; GHOST.forEach(o => drawStroke(o.P, 1, o.c, 7)); g.globalAlpha = 1;
+  // window sheen, moving at 0.35× the camera
+  const off = -K.y * .35 * K.z % (H * 2);
+  g.save(); g.translate(W * .6, off + H); g.rotate(-.5);
+  const sh = g.createLinearGradient(-260, 0, 260, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.14)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sh; g.fillRect(-260, -3000, 520, 6000); g.restore();
+}
+function pen(p, col, lift) {
+  const x = sx(p[0]) + 6, y = sy(p[1]) - 6;
+  g.save(); g.fillStyle = 'rgba(0,0,0,.18)'; g.translate(x + 26 + lift * 30, y + 30 + lift * 30); g.rotate(-.75); g.filter = 'blur(6px)'; g.fillRect(0, -16, 300, 32); g.restore();
+  g.save(); g.translate(x, y); g.rotate(-.75);
+  g.fillStyle = '#4a4a4a'; g.beginPath(); g.moveTo(0, 0); g.lineTo(24, -10); g.lineTo(24, 10); g.fill();
+  g.fillStyle = col; g.fillRect(24, -19, 30, 38);
+  g.fillStyle = '#f4f4f1'; g.fillRect(54, -19, 230, 38); g.fillStyle = col; g.fillRect(150, -19, 18, 38);
+  g.fillStyle = '#d9d9d4'; g.beginPath(); g.arc(284, 0, 19, -Math.PI / 2, Math.PI / 2); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; g.strokeRect(24, -19, 260, 38); g.restore();
+}
+function render(t) {
+  K = cam(t); board(t);
+  g.globalCompositeOperation = 'multiply'; g.globalAlpha = .94;
+  let head = null;
+  for (const j of JOBS) {
+    if (t < j.t0) continue;
+    const u = hand(seg(t, j.t0, j.t1));
+    if (j.k === 'path') { const p = drawStroke(j.P, u, j.col, j.w); if (u < 1 && p) head = [p, j.col]; }
+    else {
+      g.font = `600 ${j.size * K.z}px Caveat`; const w = g.measureText(j.s).width, x0 = sx(j.x) - w / 2, y = sy(j.y);
+      const R2 = mulberry(j.t0 * 1000 | 0);
+      g.save(); g.beginPath(); g.rect(x0 - 20, y - j.size * K.z, (w + 40) * u, j.size * K.z * 1.4); g.clip();
+      // per-glyph jitter: draw glyph by glyph
+      let xx = x0; g.fillStyle = j.col;
+      for (const ch of j.s) { const cw = g.measureText(ch).width; g.save(); g.translate(xx, y + (R2() - .5) * 4 * K.z); g.rotate((R2() - .5) * .05); g.fillText(ch, 0, 0); g.restore(); xx += cw; }
+      g.restore();
+      if (u < 1) head = [[j.x + ((x0 + (w + 40) * u - 20) - sx(j.x)) / K.z, j.y - j.size * .25], j.col];
+      if (j.id) reg(j.id, j.s, x0, y - j.size * K.z * .8, x0 + w, y + j.size * K.z * .3);
+    }
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  if (head) pen(head[0], head[1], 0);
+}
+EV.sort((a, b) => a.t - b.t);
+install(render, DUR, EV);
+</script></body></html>

@@ -1,0 +1,170 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>riso — droit du travail</title></head><body>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, hash, reg, install, fr, expo, eio } from './common.js';
+await fonts([['Bricolage Grotesque', 'BricolageGrotesque.ttf'], ['Jost', 'Jost.ttf']]);
+const view = canvas(), V = view.getContext('2d');
+const plate = new OffscreenCanvas(W, H), g = plate.getContext('2d', { willReadFrequently: true });
+const print = new OffscreenCanvas(W, H), P = print.getContext('2d');
+const PAPER = [244, 238, 226], INKS = [[61, 85, 136], [255, 102, 94], [255, 181, 17]];   // federal blue, red, sunflower
+const DUR = 27, EV = [];
+const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const T_RED = 5.0, T_YEL = 11.5, T_TITLE = 11.8, T_MOD = 16.5, T_END = 21.5;
+const SHOTS = [0, T_RED, T_YEL, T_MOD, T_END];
+
+// ---------- static screens (dots anchored to the paper) and grain
+const PER = 7.5, ANG = [15, 75, 45].map(a => a * Math.PI / 180), SPOT = ANG.map(a => {
+  const s = new Float32Array(W * H), ca = Math.cos(a), sa = Math.sin(a), k = 2 * Math.PI / PER;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x * ca + y * sa) * k, v = (-x * sa + y * ca) * k; s[y * W + x] = .5 + .25 * (Math.cos(u) + Math.cos(v)); }
+  return s;
+});
+const GRAIN = [0, 1, 2].map(n => { const a = new Float32Array(W * H), R = mulberry(77 + n); for (let i = 0; i < a.length; i++) a[i] = R(); return a; });
+const STREAK = new Float32Array(H); { const R = mulberry(5); let v = 0; for (let y = 0; y < H; y++) { v = v * .995 + (R() - .5) * .02; STREAK[y] = v; } }
+
+// ---------- plate drawing: each channel = one plate's density
+const ink = (b, r, y, a = 1) => `rgba(${Math.round(b * 255)},${Math.round(r * 255)},${Math.round(y * 255)},${a})`;
+function over(fn) { g.globalCompositeOperation = 'lighter'; fn(); g.globalCompositeOperation = 'source-over'; }
+function text(s, x, y, size, wt, fam, col, align = 'left', id, t, extra) {
+  g.font = `${wt} ${size}px "${fam}"`; g.textAlign = align; g.fillStyle = col; g.fillText(s, x, y); g.textAlign = 'left';
+  const w = g.measureText(s).width, x0 = align === 'center' ? x - w / 2 : x;
+  if (id) REGQ.push([id, s, x0, y - size * .85, x0 + w, y + size * .25]);
+}
+let REGQ = [];
+// the figure: a small manager with a briefcase, posed on twos
+function figure(x, y, ph, mode) {
+  const s = 1.0, leg = 44, step = mode === 'walk' ? Math.sin(ph) * .5 : mode === 'climb' ? Math.sin(ph) * .7 : 0;
+  const bob = mode === 'walk' ? Math.abs(Math.cos(ph)) * 5 : 0;
+  const hip = [x, y - leg * 2 - bob];
+  const draw = col => {
+    g.strokeStyle = col; g.fillStyle = col; g.lineCap = 'round'; g.lineWidth = 15;
+    for (const sg of [step, -step]) { g.beginPath(); g.moveTo(...hip); const k = [hip[0] + Math.sin(sg) * leg, hip[1] + Math.cos(sg) * leg]; g.lineTo(...k); g.lineTo(k[0] + Math.sin(sg * .4) * leg, k[1] + leg); g.stroke(); }
+    g.lineWidth = 34; g.beginPath(); g.moveTo(hip[0], hip[1] - 6); g.lineTo(hip[0] + 2, hip[1] - 70); g.stroke();
+    g.beginPath(); g.arc(hip[0] + 4, hip[1] - 112, 22, 0, 7); g.fill();
+    g.lineWidth = 12; g.beginPath(); g.moveTo(hip[0] + 6, hip[1] - 70); g.lineTo(hip[0] + 26 + step * 8, hip[1] - 30); g.stroke();
+    g.fillRect(hip[0] + 14 + step * 8, hip[1] - 32, 40, 30);
+  };
+  g.save(); g.lineJoin = 'round';
+  // paper halo: zero ink in a ring, then the figure
+  g.shadowColor = 'black'; g.shadowBlur = 0;
+  g.globalCompositeOperation = 'source-over'; g.save(); g.lineWidth = 0; g.filter = 'none';
+  for (const [dx, dy] of [[-5, 0], [5, 0], [0, -5], [0, 5], [-4, -4], [4, 4], [4, -4], [-4, 4]]) { g.save(); g.translate(dx, dy); draw('rgb(0,0,0)'); g.restore(); }
+  g.restore();
+  draw(ink(1, mode === 'climb' ? .0 : 0, 0)); g.restore();
+}
+// ---------- the scene, in plate space
+const HOR = 1290;
+const SIGNS = [['heures sup', 140, 250], ['congés', 360, 330], ['sanction', 590, 280], ['entretien', 830, 360]].map(s => [fr(s[0]), s[1], s[2]]);
+function scene(t) {
+  g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, W, H);
+  const tf = Math.floor(t * 12) / 12;                       // figure on twos
+  const pan = t < T_RED ? lerp(-260, 0, eio(seg(t, 0, T_RED))) : 0;   // lateral track at the start
+  const push = 1 + .12 * eio(seg(t, T_YEL, T_MOD));
+  g.save(); g.translate(W / 2, HOR); g.scale(push, push); g.translate(-W / 2 + pan, -HOR);
+  // sky: stepped blue tint bands near the horizon
+  [[HOR - 260, .12], [HOR - 140, .22], [HOR - 60, .34]].forEach(([y, d]) => { g.fillStyle = ink(d, 0, 0); g.fillRect(-400, y, W + 800, HOR - y); });
+  // the sun: yellow plate only, blank paper until its plate arrives (a knockout reveal)
+  const sunY = lerp(HOR + 80, 900, expo(seg(t, T_YEL, T_YEL + 2.5)));
+  over(() => { g.fillStyle = ink(0, 0, 1); g.beginPath(); g.arc(760, sunY, 250, 0, 7); g.fill(); });
+  // ground: solid blue with a lighter band
+  g.fillStyle = ink(1, 0, 0); g.fillRect(-400, HOR, W + 800, H);
+  g.fillStyle = ink(.62, 0, 0); g.fillRect(-400, HOR + 120, W + 800, 90);
+  over(() => { g.fillStyle = ink(0, 0, .35); g.fillRect(-400, HOR + 230, W + 800, 60); });
+  // signs (red plate) that become steps (red + yellow overprint) — a match cut on the flat shape
+  const morph = eio(seg(t, T_YEL + .3, T_YEL + 1.3));
+  SIGNS.forEach(([w, x, h], i) => {
+    const pop = expo(seg(t, T_RED + .15 + i * .3, T_RED + .5 + i * .3)); if (pop <= 0) return;
+    const sh = lerp(h, 70 + i * 70, morph) * pop, sw = lerp(170, 230, morph), sx = lerp(x - 85, 60 + i * 230, morph);
+    over(() => { g.fillStyle = ink(0, 1, morph); g.fillRect(sx, HOR - sh, sw, sh); });
+    if (morph < .5) { g.save(); g.globalAlpha = 1 - morph * 2; g.translate(sx + sw / 2, HOR - sh / 2); g.rotate(-Math.PI / 2);
+      text(w, 0, 14, 40, 800, 'Bricolage Grotesque', 'rgb(0,0,0)', 'center'); g.restore();
+      if (morph === 0 && pop >= 1) REGQ.push(['sg' + i, w, sx, HOR - sh, sx + sw, HOR, true]); }
+  });
+  // the figure: walks in, stops at the signs, climbs the steps
+  let fx, fy = HOR, mode = 'walk', ph = tf * 9;
+  if (t < T_RED + .3) fx = lerp(-80, 470, seg(tf, 0, T_RED + .3));
+  else if (t < T_YEL + 1.4) { fx = 470 + Math.sin(tf * 2) * 4; mode = 'stand'; }
+  else {
+    const u = seg(tf, T_YEL + 1.4, T_MOD - .2), k = Math.min(3, Math.floor(u * 4)), fr0 = u * 4 - k, hop = Math.sin(clamp(fr0 / .45) * Math.PI);
+    const stepX = i => 60 + i * 230 + 115, stepH = i => 70 + i * 70;
+    fx = u <= 0 ? 470 : lerp(k === 0 ? 470 : stepX(k - 1), stepX(k), clamp(fr0 / .45)); fy = HOR - lerp(k === 0 ? 0 : stepH(k - 1), stepH(k), clamp(fr0 / .45)) - hop * 40; mode = u >= 1 ? 'stand' : 'climb';
+  }
+  figure(fx, fy, ph, mode);
+  g.restore();
+  // captions printed on plates
+  if (t < T_RED) {
+    text('manager,', 72, 300, 170, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'h1');
+    text(fr("le droit du travail, c'est aussi vous."), 76, 400, 50, 600, 'Jost', ink(1, 0, 0), 'left', 'h2');
+  } else if (t < T_YEL) {
+    text(fr('chaque décision'), 72, 300, 120, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'd1');
+    text(fr('a un cadre.'), 72, 420, 120, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'd2');
+  } else if (t < T_END) {
+    if (t >= T_TITLE) {
+      text('formation', 76, 200, 44, 600, 'Jost', ink(1, 0, 0), 'left', 'f0');
+      text('les fondamentaux', 72, 310, 104, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f1');
+      text('du droit du travail', 72, 415, 104, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'f2');
+      text('pour managers', 72, 520, 104, 800, 'Bricolage Grotesque', ink(0, 1, 0), 'left', 'f3');
+    }
+    if (t >= T_MOD) strip([fr('intra ou inter · présentiel ou distanciel'), fr('finançable via votre OPCO')], t, T_MOD, 'm');
+  } else {
+    // the riso double-hit: the name on two plates, offset
+    text('inspiratech', 72, 360, 190, 800, 'Bricolage Grotesque', ink(1, 0, 0), 'left', 'b');
+    over(() => text('inspiratech', 80, 366, 190, 800, 'Bricolage Grotesque', ink(0, 1, 0)));
+    text(fr('on vous forme, vous performez.'), 76, 470, 54, 600, 'Jost', ink(1, 0, 0), 'left', 'sl');
+    strip([fr('certifié Qualiopi · inspiratech.fr')], t, T_END + .3, 'e');
+  }
+}
+// knockout strip (zero ink) with text on one plate
+function strip(lines, t, t0, id) {
+  const u = expo(seg(t, t0, t0 + .35)), y0 = 1560, h = 90 * lines.length + 40;
+  g.fillStyle = 'rgb(0,0,0)'; g.beginPath(); g.roundRect(56, y0, (W - 112) * u, h, 14); g.fill();
+  if (u > .98) lines.forEach((l, i) => text(l, 88, y0 + 82 + i * 90, 46, 600, 'Jost', ink(1, 0, 0), 'left', id + i));
+}
+// ---------- print: misregistration, gates, roller sweep, halftone, grain
+function regOffsets(t) {
+  let s = 0; while (s < SHOTS.length - 1 && t >= SHOTS[s + 1]) s++;
+  const R = mulberry(31 + s * 7), off = [0, 1, 2].map(() => [(R() - .5) * 5, (R() - .5) * 5]);
+  // kick on plate arrivals, drift through the held bar before the yellow plate
+  for (const [tk, amp] of [[T_RED, 12], [T_YEL, 14], [T_END, 9]]) { const d = t - tk; if (d >= 0 && d < .4) { const k = amp * Math.exp(-d / .09) * Math.cos(d * 40); off[1][0] += k; off[2][1] -= k * .7; } }
+  const dr = seg(t, T_YEL - 1.0, T_YEL - .02) * (t < T_YEL ? 1 : 0); off[1][0] += dr * 22; off[0][1] -= dr * 10;
+  return off;
+}
+function gate(t, t0) { return t < t0 ? -1 : t > t0 + .6 ? H + 10 : (t - t0) / .6 * H; }   // roller sweep: printed above this y
+function printFrame(t) {
+  const src = g.getImageData(0, 0, W, H).data, out = P.createImageData(W, H), o = out.data;
+  const off = regOffsets(t), gy = [H + 10, gate(t, T_RED), gate(t, T_YEL)], gr = GRAIN[Math.floor(t * 8) % 3];
+  const dx = off.map(v => Math.round(v[0])), dy = off.map(v => Math.round(v[1]));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let r = PAPER[0], gg = PAPER[1], b = PAPER[2];
+    const fib = (gr[i] - .5) * 6; r += fib; gg += fib; b += fib;
+    for (let p = 0; p < 3; p++) {
+      if (y > gy[p]) continue;
+      const sx = x - dx[p], sy = y - dy[p]; if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      let d = src[(sy * W + sx) * 4 + p] / 255; if (d < .02) continue;
+      d *= 1 + STREAK[y] * 3 + (p === 1 ? .04 : 0); if (Math.abs(y - gy[p]) < 18) d *= 1.12;   // heavier band at the roller edge
+      const n = gr[(i * 7 + p * 911) % gr.length];
+      let cov = d >= .9 ? (n < .012 ? 0 : 1) : clamp((d - SPOT[p][i] + (n - .5) * .12) * 9 + .5);
+      if (cov <= 0) continue;
+      const ik = INKS[p]; r *= 1 - cov * (1 - ik[0] / 255); gg *= 1 - cov * (1 - ik[1] / 255); b *= 1 - cov * (1 - ik[2] / 255);
+    }
+    const j = i * 4; o[j] = r; o[j + 1] = gg; o[j + 2] = b; o[j + 3] = 255;
+  }
+  P.putImageData(out, 0, 0);
+}
+function render(t) {
+  REGQ = [];
+  scene(t); printFrame(t);
+  // ending: pull back to reveal the sheet on a table
+  const s = 1 - .14 * eio(seg(t, T_END + 1.2, DUR - .5)), ox = W * (1 - s) / 2, oy = H * (1 - s) / 2;
+  V.fillStyle = '#2b2a2e'; V.fillRect(0, 0, W, H);
+  if (s < 1) { V.fillStyle = 'rgba(0,0,0,.35)'; V.fillRect(ox + 14, oy + 18, W * s, H * s); }
+  V.drawImage(print, ox, oy, W * s, H * s);
+  for (const q of REGQ) reg(q[0], q[1], ox + q[2] * s, oy + q[3] * s, ox + q[4] * s, oy + q[5] * s, q[6]);
+}
+// sound events
+ev(0.0, 'feed'); ev(T_RED, 'drum'); ev(T_RED + .05, 'feed');
+SIGNS.forEach((_, i) => ev(T_RED + .4 + i * .3, 'thump', { g: .5 }));
+ev(T_YEL - 1.0, 'stop'); ev(T_YEL, 'drum'); ev(T_YEL + .05, 'feed'); ev(T_YEL + .3, 'chime', { m: 79 });
+for (let k = 0; k < 4; k++) ev(T_YEL + 1.4 + (T_MOD - .2 - T_YEL - 1.4) * k / 4 + .3, 'click', { p: .7, v: .8 });
+ev(T_MOD, 'pop'); ev(T_END, 'drum'); ev(T_END + .05, 'feed'); ev(T_END + .3, 'pop'); ev(T_END + 1.2, 'slide', { d: 2.5, g: .4 });
+EV.sort((a, b) => a.t - b.t);
+install(render, DUR, EV);
+</script></body></html>

@@ -1,0 +1,219 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>pictogrammes — droit du travail</title></head><body>
+<script type="module">
+import { W, H, canvas, fonts, seg, clamp, lerp, mulberry, reg, install, fr, expo, expoIO } from './common.js';
+await fonts([['Inter Tight', 'InterTight.ttf'], ['DM Mono', 'DMMono-Medium.ttf', '500']]);
+const c = canvas(), g = c.getContext('2d');
+const CREAM = '#F6F1E6', INK = '#14161c';
+const HUE = {
+  marine: ['#0f1d3a', '#1c2f5c', '#2b4580', '#6f87b8', '#b9c7e3'],
+  sarcelle: ['#06352f', '#0b5c52', '#12857a', '#5fb3a8', '#b5ddd6'],
+  corail: ['#5c1d14', '#a3392a', '#e0604a', '#f0998a', '#f8d3cb'],
+  sable: ['#5a4520', '#9a7a3a', '#d4ab5c', '#e6cc94', '#f4e8cc'],
+  ciel: ['#123a52', '#1f6a91', '#3d9bd0', '#8cc6e6', '#d2ebf7'],
+};
+const LIGHT = { sable: 1 };
+const BPM = 120, B = .5, DUR = 30, EV = [];
+const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+const CELL = W / 4;
+
+// ---------- pattern: discs, half-discs and motifs on a square grid, five tones of one hue, cached
+const CACHE = new Map();
+function pattern(hue, low, seed) {
+  const key = hue + low + seed; if (CACHE.has(key)) return CACHE.get(key);
+  const T = HUE[hue], cv = new OffscreenCanvas(W + CELL * 2, H + CELL), p = cv.getContext('2d'), R = mulberry(seed);
+  p.fillStyle = T[1]; p.fillRect(0, 0, cv.width, cv.height);
+  const cols = Math.ceil(cv.width / CELL), rows = Math.ceil(cv.height / CELL);
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const x = q * CELL, y = r * CELL, k = R(), tone = T[Math.floor(R() * 4)];
+    p.fillStyle = tone;
+    if (k < .3) { p.beginPath(); p.arc(x + CELL / 2, y + CELL / 2, CELL / 2, 0, 7); p.fill(); if (R() < .5) { p.fillStyle = T[Math.floor(R() * 5)]; p.beginPath(); p.arc(x + CELL / 2, y + CELL / 2, CELL / 4, 0, 7); p.fill(); } }
+    else if (k < .55) { const a = Math.floor(R() * 4) * Math.PI / 2; p.beginPath(); p.moveTo(x + CELL / 2 + Math.cos(a) * CELL / 2, y + CELL / 2 + Math.sin(a) * CELL / 2); p.arc(x + CELL / 2, y + CELL / 2, CELL / 2, a, a + Math.PI); p.fill(); }
+    else if (k < .75) { // motif: quarter disc / concentric arcs / dots
+      const m = Math.floor(R() * 3); p.save(); p.translate(x + CELL / 2, y + CELL / 2); p.rotate(Math.floor(R() * 4) * Math.PI / 2); p.translate(-CELL / 2, -CELL / 2);
+      if (m === 0) { p.beginPath(); p.moveTo(0, 0); p.arc(0, 0, CELL, 0, Math.PI / 2); p.fill(); }
+      else if (m === 1) { p.lineWidth = CELL / 14; p.strokeStyle = tone; for (let i = 1; i <= 4; i++) { p.beginPath(); p.arc(0, CELL, i * CELL / 4.4, -Math.PI / 2, 0); p.stroke(); } }
+      else { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { p.beginPath(); p.arc(CELL / 8 + i * CELL / 4, CELL / 8 + j * CELL / 4, CELL / 16, 0, 7); p.fill(); } }
+      p.restore();
+    }
+  }
+  if (low) { p.fillStyle = T[low === 'dark' ? 0 : 1]; p.globalAlpha = .72; p.fillRect(0, 0, cv.width, cv.height); p.globalAlpha = 1; }
+  CACHE.set(key, cv); return cv;
+}
+// draw a pattern with whole rows offset; rowOff(r) in px
+function drawPattern(pc, rowOff) {
+  const rows = Math.ceil(H / CELL);
+  for (let r = 0; r < rows; r++) g.drawImage(pc, CELL + rowOff(r), r * CELL, W, CELL, 0, r * CELL, W, CELL);
+}
+// ---------- type
+function fit(s, maxW, max, wt = 900) { let sz = max; g.font = `${wt} ${sz}px "Inter Tight"`; while (g.measureText(s).width > maxW && sz > 40) { sz -= 4; g.font = `${wt} ${sz}px "Inter Tight"`; } return sz; }
+function mask(s, x, y, sz, wt, col, t, t0, id, family = '"Inter Tight"', track = -.03) {
+  g.font = `${wt} ${sz}px ${family}`; g.letterSpacing = `${track * sz}px`; const w = g.measureText(s).width;
+  const u = expo(seg(t, t0, t0 + .45));
+  if (u <= 0) return w;
+  g.save(); g.beginPath(); g.rect(x - 10, y - sz * 1.0, w + 20, sz * 1.3); g.clip();
+  g.fillStyle = col; g.fillText(s, x, y + (1 - u) * sz * 1.3); g.restore(); g.letterSpacing = '0px';
+  if (id) reg(id, s, x, y - sz * .9, x + w, y + sz * .25);
+  return w;
+}
+function mono(s, x, y, col, sz = 24, align = 'left') { g.font = `500 ${sz}px "DM Mono"`; g.letterSpacing = '3px'; g.textAlign = align; g.fillStyle = col; g.fillText(s, x, y); g.textAlign = 'left'; g.letterSpacing = '0px'; }
+
+// ---------- pictograms (round-capped bars, discs, capsules)
+function bar(x0, y0, x1, y1, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+function disc(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function rrect(x, y, w, h, r, col) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+const PICTO = [
+  (x, y, s, k, col, far) => { // clock: hands tick on beats
+    g.strokeStyle = col; g.lineWidth = s * .09; g.beginPath(); g.arc(x, y, s * .62, 0, 7); g.stroke();
+    for (let i = 0; i < 12; i += 3) { const a = i / 12 * 6.283; bar(x + Math.cos(a) * s * .48, y + Math.sin(a) * s * .48, x + Math.cos(a) * s * .5, y + Math.sin(a) * s * .5, s * .07, col); }
+    const step = Math.floor(k * 4) + expo(clamp((k * 4 % 1) / .3)); const a = -Math.PI / 2 + step * Math.PI / 2;
+    bar(x, y, x + Math.cos(a) * s * .42, y + Math.sin(a) * s * .42, s * .075, col); bar(x, y, x + Math.cos(a / 12 - 1.4) * s * .28, y + Math.sin(a / 12 - 1.4) * s * .28, s * .09, far); disc(x, y, s * .07, col);
+  },
+  (x, y, s, k, col, far) => { // holidays: a sun rises behind a suitcase
+    const sy = lerp(y + s * .1, y - s * .55, expo(seg(k, 0, .5)));
+    disc(x + s * .32, sy, s * .26, far);
+    rrect(x - s * .55, y - s * .2, s * 1.1, s * .72, s * .1, col);
+    g.strokeStyle = col; g.lineWidth = s * .08; g.beginPath(); g.roundRect(x - s * .2, y - s * .38, s * .4, s * .26, s * .08); g.stroke();
+    bar(x - s * .3, y - s * .1, x - s * .3, y + s * .42, s * .05, far); bar(x + s * .3, y - s * .1, x + s * .3, y + s * .42, s * .05, far);
+  },
+  (x, y, s, k, col, far) => { // interviews: two bubbles answer each other
+    const a = expo(seg(k, .05, .3)), b = expo(seg(k, .4, .65));
+    if (a > 0) { g.save(); g.translate(x - s * .22, y - s * .22); g.scale(a, a); rrect(-s * .42, -s * .26, s * .84, s * .52, s * .26, col); g.fillStyle = col; g.beginPath(); g.moveTo(-s * .2, s * .2); g.lineTo(-s * .32, s * .46); g.lineTo(0, s * .22); g.fill(); g.restore(); }
+    if (b > 0) { g.save(); g.translate(x + s * .26, y + s * .3); g.scale(b, b); rrect(-s * .38, -s * .24, s * .76, s * .48, s * .24, far); g.fillStyle = far; g.beginPath(); g.moveTo(s * .14, s * .18); g.lineTo(s * .3, s * .42); g.lineTo(s * .02, s * .2); g.fill(); g.restore(); }
+  },
+  (x, y, s, k, col, far) => { // discipline: a card raised
+    const up = expo(seg(k, .05, .35)), rot = lerp(.4, -.12, up);
+    g.save(); g.translate(x + s * .05, y + lerp(s * .5, 0, up)); g.rotate(rot); rrect(-s * .3, -s * .42, s * .6, s * .84, s * .06, col); g.restore();
+    bar(x - s * .5, y + s * .58, x + s * .5, y + s * .58, s * .07, far);
+  },
+  (x, y, s, k, col, far) => { // prevention: a shield, a check drawn in it
+    g.fillStyle = col; g.beginPath(); g.moveTo(x, y - s * .62); g.quadraticCurveTo(x + s * .3, y - s * .45, x + s * .52, y - s * .48);
+    g.quadraticCurveTo(x + s * .55, y + s * .35, x, y + s * .66); g.quadraticCurveTo(x - s * .55, y + s * .35, x - s * .52, y - s * .48); g.quadraticCurveTo(x - s * .3, y - s * .45, x, y - s * .62); g.fill();
+    const u = seg(k, .2, .5); g.strokeStyle = far; g.lineWidth = s * .1; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+    const P = [[x - s * .22, y], [x - s * .05, y + s * .18], [x + s * .26, y - s * .18]]; g.moveTo(...P[0]);
+    if (u > 0) g.lineTo(lerp(P[0][0], P[1][0], clamp(u * 2)), lerp(P[0][1], P[1][1], clamp(u * 2)));
+    if (u > .5) g.lineTo(lerp(P[1][0], P[2][0], clamp(u * 2 - 1)), lerp(P[1][1], P[2][1], clamp(u * 2 - 1))); g.stroke();
+  },
+];
+const ITEMS = [
+  ['temps de travail', 'durées, repos, heures sup', 'marine'],
+  ['congés', 'absences et soldes', 'sarcelle'],
+  ['entretiens', 'annuel et professionnel', 'corail'],
+  ['discipline', 'procédure et sanctions', 'sable'],
+  ['prévention', 'harcèlement et RPS', 'ciel'],
+].map(i => [fr(i[0]), fr(i[1]), i[2]]);
+const OPEN = 1.0, C0 = 4.75, CD = 3.25, WALL = C0 + 5 * CD, END = WALL + 4.5;
+// scenes in film time
+function scene(t) {
+  if (t < OPEN) return { k: 'grid' };
+  if (t < C0) return { k: 'open', t0: OPEN };
+  if (t < WALL) { const i = Math.floor((t - C0) / CD); return { k: 'card', i, t0: C0 + i * CD }; }
+  if (t < END) return { k: 'wall', t0: WALL };
+  return { k: 'end', t0: END };
+}
+function hud(t, i, onDark) {
+  const col = onDark ? 'rgba(246,241,230,.75)' : 'rgba(20,22,28,.7)';
+  mono('DROIT DU TRAVAIL · MANAGERS', 72, 110, col, 22); reg('hud', 'hud', 72, 85, 600, 115, true);
+  mono(i >= 0 ? `${String(Math.min(i, 4) + 1).padStart(2, '0')} / 05` : '— / 05', W - 72, 110, col, 22, 'right');
+  for (let k = 0; k < 5; k++) { g.fillStyle = col; g.globalAlpha = k === i ? 1 : k < i ? .45 : .18; g.fillRect(72 + k * 36, 140, 24, k === i ? 14 : 6); } g.globalAlpha = 1;
+}
+function card(t, i, t0) {
+  const [title, sub, hue] = ITEMS[i], T = HUE[hue], light = !!LIGHT[hue];
+  const drift = r => ((t - t0) * 14 * (r % 2 ? 1 : -1)) % CELL;
+  drawPattern(pattern(hue, 'dark', 11 + i), drift);
+  // stage disc + pictogram, assembled as bands sliding in from alternating sides
+  const cy = 760, R0 = 400; const k = seg(t, t0, t0 + CD);
+  for (let b = 0; b < 4; b++) {
+    const off = (1 - expo(seg(t, t0 + b * .05, t0 + .4 + b * .05))) * W * (b % 2 ? 1 : -1);
+    g.save(); g.beginPath(); g.rect(0, cy - R0 + b * R0 / 2, W, R0 / 2 + 1); g.clip(); g.translate(off, 0);
+    disc(W / 2, cy, R0, light ? T[3] : T[2]);
+    // light sweep
+    const sw = g.createLinearGradient(W / 2 - R0, cy - R0, W / 2 + R0, cy + R0); const p = clamp(k * 1.4);
+    sw.addColorStop(clamp(p - .15), 'rgba(255,255,255,0)'); sw.addColorStop(clamp(p), 'rgba(255,255,255,.12)'); sw.addColorStop(clamp(p + .15), 'rgba(255,255,255,0)');
+    g.fillStyle = sw; g.beginPath(); g.arc(W / 2, cy, R0, 0, 7); g.fill();
+    PICTO[i](W / 2, cy, 470, k, light ? T[0] : CREAM, light ? T[1] : T[4]);
+    g.restore();
+  }
+  const tc = light ? INK : CREAM;
+  if (light) { g.fillStyle = T[4]; g.globalAlpha = .9; g.fillRect(0, 1240, W, 420); g.globalAlpha = 1; }
+  const sz = fit(title, W - 144, 190);
+  mask(title, 72, 1420, sz, 900, tc, t, t0 + .05, 't' + i);
+  mask(sub, 72, 1510, 54, 800, tc, t, t0 + .13, 's' + i);
+  if (t > t0 + .25) { mono(`${String(i + 1).padStart(2, '0')} / 05`, 72, 1600, tc, 26); }
+  hud(t, i, !light);
+}
+function wall(t, t0) {
+  g.fillStyle = HUE.sable[4]; g.fillRect(0, 0, W, H);
+  const cols = 3, s = 300, gx = (W - cols * s) / 2, gy = 260;
+  for (let i = 0; i < 6; i++) {
+    const q = i % cols, r = Math.floor(i / cols), x = gx + q * s, y = gy + r * s, a = expo(seg(t, t0 + i * .08, t0 + .35 + i * .08));
+    const one = expo(seg(t, t0 + 1.0, t0 + 1.4));   // all tiles turn one colour
+    const hue = i < 5 ? ITEMS[i][2] : 'sable';
+    g.save(); g.translate(x + s / 2, y + s / 2); g.scale(a, a);
+    g.fillStyle = one > .5 ? HUE.sable[2] : HUE[hue][2]; g.fillRect(-s / 2 + 6, -s / 2 + 6, s - 12, s - 12);
+    if (i < 5) PICTO[i](0, 0, 170, 1, INK, HUE.sable[0]);
+    else { g.font = '900 120px "Inter Tight"'; g.fillStyle = INK; g.textAlign = 'center'; g.fillText('5', 0, 44); g.textAlign = 'left'; }
+    g.restore();
+  }
+  mask(fr('formation'), 72, 1060, 44, 800, INK, t, t0 + .3, 'w0');
+  mask(fr('les fondamentaux'), 72, 1200, 108, 900, INK, t, t0 + .4, 'w1');
+  mask(fr('du droit du travail'), 72, 1320, 108, 900, INK, t, t0 + .48, 'w2');
+  mask(fr('pour managers'), 72, 1440, 108, 900, HUE.corail[2], t, t0 + .56, 'w3');
+  hud(t, 5, false);
+}
+function endCard(t, t0) {
+  g.fillStyle = CREAM; g.fillRect(0, 0, W, H);
+  // reverse assembly remnant: one row of pattern slides off
+  const off = expo(seg(t, t0, t0 + .6)) * W;
+  g.drawImage(pattern('marine', null, 3), CELL + off, 0, W, CELL, 0, 0, W, CELL);
+  mask('inspiratech', 72, 760, 190, 900, INK, t, t0 + .2, 'b');
+  mask(fr('on vous forme, vous performez.'), 72, 860, 54, 800, HUE.corail[2], t, t0 + .35, 'sl');
+  const chips = [fr('intra · inter'), fr('présentiel · distanciel'), fr('finançable via votre OPCO'), fr('certifié Qualiopi')];
+  chips.forEach((ch, i) => {
+    const y = 1080 + i * 110, a = expo(seg(t, t0 + .6 + i * .12, t0 + 1 + i * .12)); if (a <= 0) return;
+    g.font = '500 34px "DM Mono"'; g.letterSpacing = '2px'; const w = g.measureText(ch).width; g.letterSpacing = '0px';
+    g.save(); g.beginPath(); g.rect(60, y - 60, W, 90); g.clip(); g.translate(0, (1 - a) * 90);
+    g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.roundRect(72, y - 50, w + 56, 76, 38); g.stroke(); mono(ch, 100, y + 2, INK, 34); g.restore();
+    if (a > .99) reg('c' + i, ch, 72, y - 50, 128 + w, y + 26);
+  });
+  mono('INSPIRATECH.FR', 72, H - 140, INK, 30); reg('url', 'inspiratech.fr', 72, H - 170, 500, H - 130);
+}
+function render(t) {
+  const sc = scene(t);
+  g.fillStyle = CREAM; g.fillRect(0, 0, W, H);
+  if (sc.k === 'grid' || sc.k === 'open') {
+    // hairlines draw the grid on the beat, then the full-contrast chapter card
+    g.strokeStyle = INK; g.lineWidth = 2;
+    for (let q = 1; q < 4; q++) { const u = expo(seg(t, q * .12, q * .12 + .4)); g.beginPath(); g.moveTo(q * CELL, 0); g.lineTo(q * CELL, H * u); g.stroke(); }
+    for (let r = 1; r < 8; r++) { const u = expo(seg(t, .3 + r * .05, .7 + r * .05)); g.beginPath(); g.moveTo(0, r * CELL); g.lineTo(W * u, r * CELL); g.stroke(); }
+    if (sc.k === 'open') {
+      const pc = pattern('marine', null, 1);
+      drawPattern(pc, r => (1 - expoIO(seg(t, OPEN + r * .04, OPEN + .5 + r * .04))) * W * (r % 2 ? 1 : -1) + (Math.floor((t - OPEN) / B) % 2) * CELL / 4 * (r % 2 ? 1 : -1));
+      g.fillStyle = HUE.marine[0]; g.globalAlpha = .9; g.fillRect(0, 1180, W, 460); g.globalAlpha = 1;
+      mask(fr('droit du travail'), 72, 1380, fit('droit du travail', W - 144, 170), 900, CREAM, t, OPEN + .35, 'o1');
+      mask(fr('5 fondamentaux pour managers'), 72, 1480, 58, 800, CREAM, t, OPEN + .45, 'o2');
+      hud(t, -1, true);
+    }
+  } else if (sc.k === 'card') {
+    // transition: the new card's rows slide in over the previous one
+    const i = sc.i, t0 = sc.t0;
+    card(t, i, t0);
+  } else if (sc.k === 'wall') wall(t, sc.t0);
+  else endCard(t, sc.t0);
+  // sliding-rows transition overlay at every cut
+  const cuts = [C0, ...ITEMS.map((_, i) => C0 + i * CD).slice(1), WALL, END];
+  for (const ct of cuts) {
+    const u = seg(t, ct - .25, ct + .25); if (u <= 0 || u >= 1) continue;
+    const pc = pattern('marine', null, 5);
+    const rows = Math.ceil(H / CELL);
+    for (let r = 0; r < rows; r++) { const v = expoIO(clamp(u * 1.6 - r * .08)); const x = (r % 2 ? 1 : -1) * W * (v < .5 ? 1 - v * 2 : -(v - .5) * 2); g.drawImage(pc, CELL, r * CELL, W, CELL, x, r * CELL, W, CELL); }
+  }
+}
+// sound events
+for (let q = 1; q < 4; q++) ev(q * .12 + .1, 'tss', { g: .3 });
+ev(OPEN, 'drum'); ev(OPEN + .5, 'pop');
+ITEMS.forEach((_, i) => { const t0 = C0 + i * CD; ev(t0, 'drum'); ev(t0 + .05, 'whoosh', { v: .5, g: .4 }); ev(t0 + 1.0, 'mallet', { m: [72, 74, 76, 79, 81][i] }); });
+ev(WALL - .25, 'stop'); ev(WALL, 'drum'); ev(WALL + 1.0, 'chime', { m: 84 }); ev(END, 'drum'); ev(END + .2, 'pop');
+[0, 1, 2, 3].forEach(i => ev(END + .6 + i * .12, 'click', { p: 1.2, v: .7 }));
+EV.sort((a, b) => a.t - b.t);
+install(render, DUR, EV);
+</script></body></html>

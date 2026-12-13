@@ -1,0 +1,8 @@
+{"bpm":100,"inst":"kalimba","lead_inst":"glock","stop_len":0.6,"room":true,
+ "chords":[[50,[62,66,69]],[55,[62,67,71]],[52,[64,67,71]],[57,[64,69,73]]],
+ "arp":[0,2,1,2,0,2,1,3],
+ "sections":[{"t0":0,"t1":5.2,"layers":["arp"]},
+  {"t0":5.2,"t1":14.1,"layers":["arp","bass","rim"]},
+  {"t0":14.1,"t1":20.2,"layers":["arp","bass","rim","pad"]},
+  {"t0":20.8,"t1":27.5,"layers":["arp","pad","lead"]}],
+ "fg":{"write":0.5},"music_gain":0.55}

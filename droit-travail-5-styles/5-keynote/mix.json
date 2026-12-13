@@ -1,0 +1,7 @@
+{"bpm":120,"inst":"marimba","lead_inst":"glock","stop_len":1.1,
+ "chords":[[45,[69,72,76]],[41,[69,72,77]],[48,[67,72,76]],[43,[67,71,74]]],
+ "sections":[{"t0":0,"t1":6.5,"layers":["pad","kick"]},
+  {"t0":7.6,"t1":15.6,"layers":["pad","arp","bass","shaker"]},
+  {"t0":15.6,"t1":20.0,"layers":["pad","arp","bass"]},
+  {"t0":20.0,"t1":26.5,"layers":["pad","lead","arp"]}],
+ "four":false,"fg":{"notif":0.5},"music_gain":0.65}

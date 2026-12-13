@@ -1,0 +1,161 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>swiss — droit du travail</title></head><body>
+<script type="module">
+import { W, H, canvas, fonts, snapE, seg, clamp, lerp, reg, install, fr } from './common.js';
+await fonts([['Archivo', 'Archivo.ttf']]);
+const c = canvas(), g = c.getContext('2d');
+const PAGE = '#EAE9E5', INK = '#111111', SIG = '#1F3FFF', G1 = '#D6D4CE', G2 = '#9C9A94';
+const M = 72, GUT = 24, COL = (W - 2 * M - 5 * GUT) / 6, cx = i => M + i * (COL + GUT);
+const BPM = 120, B = 60 / BPM, DUR = 26;
+const EV = [];
+const ev = (t, type, o = {}) => EV.push({ t: +t.toFixed(3), type, ...o });
+
+function font(sz, wt) { g.font = `${wt} ${sz}px Archivo`; g.letterSpacing = sz >= 90 ? `${-0.02 * sz}px` : '0px'; }
+// clip-reveal of one line, word by word, rising from below the baseline; exits upward
+function line(str, x, y, sz, wt, col, t, t0, t1 = 1e9, stag = .07) {
+  font(sz, wt); const words = str.split(' '); let xx = x; const asc = sz * .95, desc = sz * .28;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i], ww = g.measureText(w).width, sp = g.measureText(' ').width;
+    const a = snapE(seg(t, t0 + i * stag, t0 + i * stag + .3)), b = snapE(seg(t, t1 + i * .03, t1 + i * .03 + .3));
+    if (a > 0 && b < 1) {
+      g.save(); g.beginPath(); g.rect(xx - 4, y - asc, ww + 8, asc + desc); g.clip();
+      g.fillStyle = col; g.fillText(w, xx, y + (1 - a) * (asc + desc) - b * (asc + desc)); g.restore();
+    }
+    xx += ww + sp;
+  }
+  return xx;
+}
+function regLine(id, str, x, y, sz, wt, t, t0, t1) {
+  font(sz, wt); const w = g.measureText(str).width;
+  if (t >= t0 && t < t1) reg(id, str, x, y - sz, x + w, y + sz * .3);
+}
+// camera: one 2D matrix for everything
+function cam(t) {
+  const pull = snapE(seg(t, .5, 1.5));                     // pull out from the dot
+  const pan = snapE(seg(t, 6.75, 7.25));                   // hard pan by one page (down)
+  const s = lerp(5, 1, pull) ;
+  return { s, fx: cx(1), fy: 300, ty: -pan * H };
+}
+const ROWS = [
+  ['01', 'temps de travail', 'durées · repos · heures supplémentaires', 4],
+  ['02', 'congés et absences', 'acquisition · prise · justificatifs', 3],
+  ['03', 'entretiens', 'annuel · professionnel · recadrage', 5],
+  ['04', 'discipline', 'procédure · sanction · délais', 2],
+  ['05', 'prévention du harcèlement', 'repérer · alerter · agir', 4],
+].map(r => [r[0], fr(r[1]), fr(r[2]), r[3]]);
+const T0 = 7.25; const rowT = i => T0 + i * 1.5 * B;    // rows land every dotted beat
+ROWS.forEach((r, i) => { ev(rowT(i), 'thunk', { i }); ev(rowT(i) + B * .5, 'tss', { i }); });
+
+function render(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAGE; g.fillRect(0, 0, W, H);
+  const k = cam(t);
+  g.setTransform(k.s, 0, 0, k.s, k.fx - k.fx * k.s, k.fy - k.fy * k.s + k.ty);
+  // grid grows from the dot
+  const gr = seg(t, .5, 1.5);
+  g.lineWidth = 1; g.strokeStyle = G1;
+  for (let i = 0; i <= 6; i++) for (const x of [cx(i) - (i ? GUT : 0), i < 6 ? cx(i) : null]) {
+    if (x == null) continue; const L = snapE(seg(gr, i * .08, i * .08 + .5)) * H * 2;
+    g.beginPath(); g.moveTo(x, 300 - L / 2); g.lineTo(x, 300 + L / 2); g.stroke();
+  }
+  for (let y = 96; y < H * 2; y += 96) { const L = snapE(seg(gr, .3, 1)) * W; g.beginPath(); g.moveTo(cx(1) - L, y); g.lineTo(cx(1) + L, y); g.stroke(); }
+
+  // ----- page 1: the dot and the headline
+  if (t < 7.4) {
+    const d = snapE(seg(t, .1, .35));
+    if (d > 0) { g.fillStyle = SIG; g.beginPath(); g.arc(cx(1), 300, 18 * d, 0, 7); g.fill(); }
+    line(fr('tous les jours,'), cx(1), 470, 30, 500, G2, t, 1.5);
+    regLine('lead', fr('tous les jours,'), cx(1), 470, 30, 500, t, 1.5, 6.75);
+    const L = ['manager,', 'vous faites', 'du droit', 'du travail.'];
+    L.forEach((s, i) => line(s, cx(1) - 6, 640 + i * 156, 150, 800, INK, t, 1.75 + i * .25));
+    if (t >= 1.75 && t < 6.75) { font(150, 800); reg('head', 'manager, vous faites du droit du travail.', cx(1), 500, W - M, 1170); }
+    font(22, 500); g.fillStyle = G2; if (t > 2.5) g.fillText('L. — code du travail, partie législative', cx(1), 1420);
+    if (t > 2.5 && t < 6.75) reg('note1', 'L. — code du travail, partie législative', cx(1), 1400, cx(5), 1430, true);
+  }
+  // ----- page 2 (y + H): programme, exception, formation
+  g.save(); g.translate(0, H);
+  if (t > 6.9) {
+    font(22, 500); g.fillStyle = G2;
+    if (t < 14.6) { g.fillText('programme · 5 règles', cx(0), 170); }
+    ROWS.forEach((r, i) => {
+      const y = 330 + i * 230, t0 = rowT(i), out = 14.5 + (4 - i) * .06;
+      if (t < t0 - .3) return;
+      // numeral climbs in one module at a time
+      const nst = Math.floor(snapE(seg(t, t0 - .25, t0)) * 4) / 4, ex = snapE(seg(t, out, out + .3));
+      if (ex < 1) {
+        g.save(); g.beginPath(); g.rect(cx(0) - 6, y - 130 - ex * 300, COL + 40, 160); g.clip();
+        font(132, 800); g.fillStyle = INK; g.fillText(r[0], cx(0) - 6, y + (1 - nst) * 150 - ex * 200); g.restore();
+        // bar: grows along its length (linear), merged cells, overdrawn
+        const bl = seg(t, t0 + B * .5, t0 + B * 1.5) * (r[3] * (COL + GUT) - GUT) * (1 - ex);
+        g.fillStyle = INK; g.fillRect(cx(2), y + 18, bl + 1, 14);
+      }
+      line(r[1], cx(2), y - 50, 46, 750, INK, t, t0, out);
+      line(r[2], cx(2), y - 2, 26, 500, G2, t, t0 + .12, out);
+      regLine('r' + i, r[1], cx(2), y - 50, 46, 750, t, t0 + .4, out);
+      regLine('n' + i, r[2], cx(2), y - 2, 26, 500, t, t0 + .5, out);
+    });
+    // the exception: off-grid, linear, the only signal-colour element
+    const e0 = 10.75, ek = 14.0;
+    if (t > e0 && t < ek + .5) {
+      const u = seg(t, e0, ek), x = lerp(cx(2) + 61, cx(1) + 23, u), y = lerp(1340, 1530, u), rot = lerp(-.06, .05, u);
+      const col = snapE(seg(t, ek + .2, ek + .45));         // collapse to midline after the knife
+      const appear = seg(t, e0, e0 + .25);
+      g.save(); g.translate(x + 330, y + 60); g.rotate(rot); g.scale(1, Math.max(.001, 1 - col));
+      g.beginPath(); g.rect(-330, -60, 660 * appear, 120); g.clip();
+      g.fillStyle = SIG; g.fillRect(-330, -60, 660, 120);
+      font(44, 750); g.fillStyle = INK; g.fillText(fr('une erreur de procédure ?'), -305, 14);
+      g.restore();
+      if (t < ek + .2) reg('exc', fr('une erreur de procédure ?'), x, y + H, x + 660, y + 120 + H);
+      font(20, 500); g.fillStyle = SIG;
+      if (col === 0) g.fillText(`x ${x.toFixed(1)} · y ${y.toFixed(1)} · hors grille`, x, y + 160);
+      if (col === 0) reg('xy', 'readout', x, y + H + 140, x + 400, y + H + 170, true);
+      // knife: a thin line crosses the block
+      const kn = seg(t, ek, ek + .2);
+      if (kn > 0 && col < 1) { g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 60, y + 60); g.lineTo(x - 60 + kn * 800, y + 60); g.stroke(); }
+    }
+    // formation (re-flow after the cut)
+    if (t > 14.8 && t < 21.4) {
+      const o = 21.0;
+      line('formation', cx(0), 260, 30, 500, G2, t, 14.9, o);
+      ['les fondamentaux', 'du droit du travail', 'pour managers'].forEach((s, i) => line(s, cx(0) - 4, 420 + i * 108, 98, 800, INK, t, 15.0 + i * .25, o));
+      regLine('fT', 'formation', cx(0), 260, 30, 500, t, 15, o);
+      if (t >= 15.6 && t < o) reg('fH', 'les fondamentaux du droit du travail pour managers', cx(0), 320, W - M, 700);
+      const rule = (y, t0) => { const l = seg(t, t0, t0 + .35) * (W - 2 * M) * (1 - snapE(seg(t, o, o + .3))); g.fillStyle = INK; g.fillRect(cx(0), y, l, 2); };
+      rule(980, 15.9); rule(1100, 16.4); rule(1220, 16.9);
+      const m1 = fr('intra ou inter · présentiel ou distanciel'), m2 = fr('finançable via votre OPCO'), m3 = fr('certifié Qualiopi');
+      line(m1, cx(0), 1040, 34, 600, INK, t, 16.0, o); regLine('m1', m1, cx(0), 1040, 34, 600, t, 16.3, o);
+      line(m2, cx(0), 1160, 34, 600, INK, t, 16.5, o); regLine('m2', m2, cx(0), 1160, 34, 600, t, 16.8, o);
+      line(m3, cx(0), 1280, 34, 600, INK, t, 17.0, o); regLine('m3', m3, cx(0), 1280, 34, 600, t, 17.3, o);
+      // big grey numeral as secondary voice
+      font(520, 800); g.fillStyle = '#DCDAD4'; g.globalCompositeOperation = 'multiply';
+      const nb = snapE(seg(t, 15, 15.6)) * (1 - snapE(seg(t, o, o + .3)));
+      g.save(); g.beginPath(); g.rect(cx(3), 1330, W, 520 * nb); g.clip(); g.fillText('5', cx(3) - 20, 1790); g.restore();
+      g.globalCompositeOperation = 'source-over';
+    }
+    // ending: a single word flush left; the dot returns to the grid
+    if (t > 21.2) {
+      const sl = fr('on vous forme, vous performez.');
+      line(sl, cx(0), 1380, 46, 650, INK, t, 21.5); regLine('sl', sl, cx(0), 1380, 46, 650, t, 21.8, 99);
+      line('inspiratech', cx(0) - 8, 1620, 176, 800, INK, t, 21.75); regLine('brand', 'inspiratech', cx(0) - 8, 1620, 176, 800, t, 22, 99);
+      line('inspiratech.fr', cx(0), 1730, 26, 500, G2, t, 22.25); regLine('url', 'inspiratech.fr', cx(0), 1730, 26, 500, t, 22.5, 99);
+      // the dot glides in linear, then snaps onto its grid point on the downbeat
+      const u = seg(t, 22.5, 24.5), dx = lerp(W + 40, cx(5) + 40, u), dy = lerp(1100, 1500, u);
+      const sn = snapE(seg(t, 24.5, 25));
+      font(176, 800); const ex = cx(0) - 8 + g.measureText('inspiratech').width + 30;
+      g.fillStyle = SIG; g.beginPath(); g.arc(lerp(dx, ex, sn), lerp(dy, 1602, sn), 18, 0, 7); g.fill();
+    }
+  }
+  g.restore();
+  // corner technical notes (screen space)
+  g.setTransform(1, 0, 0, 1, 0, 0); font(18, 500); g.fillStyle = G2;
+  if (t > 1.5 && t < 21) { g.fillText(`6 col · ${Math.round(COL)} px · ${BPM} bpm`, cx(0), H - 60); reg('tech', 'tech', cx(0), H - 80, cx(3), H - 50, true); }
+}
+// sound events
+ev(.25, 'tick'); ev(.5, 'tss'); ev(1.5, 'clack', { v: .5 });
+[1.75, 2.0, 2.25, 2.5].forEach(t => ev(t + .3, 'clack'));
+ev(6.75, 'whoosh'); ev(7.25, 'thump');
+ev(10.75, "slide"); ev(13.5, 'stop'); ev(14.0, 'knife'); ev(14.45, 'thump');
+ev(14.5, 'whoosh', { v: .5 }); [15, 15.25, 15.5].forEach(t => ev(t + .3, 'clack'));
+[15.9, 16.4, 16.9].forEach(t => ev(t, 'tss'));
+ev(21.0, 'whoosh', { v: .5 }); ev(21.75 + .3, 'clack', { v: 1.2 }); ev(25.0, 'stamp');
+EV.sort((a, b) => a.t - b.t);
+install(render, DUR, EV);
+</script></body></html>

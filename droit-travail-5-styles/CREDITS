@@ -1,0 +1,6 @@
+Polices (SIL Open Font License 1.1, Google Fonts — github.com/google/fonts) :
+  Archivo, Caveat, Inter, Inter Tight, DM Mono, Bricolage Grotesque, Jost, JetBrains Mono.
+  (Architects Daughter téléchargée mais non utilisée.)
+Musique et bruitages : entièrement synthétisés en code (numpy, outils core/audio/sfx.py de la bibliothèque Lemo-Opuscar, licence de la bibliothèque) ; aucun échantillon tiers.
+Images : aucune image externe ; tout est dessiné en code.
+Marques : « Inspiratech » et « Qualiopi » apparaissent en texte seul, sans logo.
