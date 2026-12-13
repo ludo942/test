@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspiratech – 10 styles d’animation</title>
+<meta name="claude:search" content="Galerie de dix courtes vidéos verticales pour une formation en droit du travail destinée aux managers, chacune dans un style d’animation différent. On fait défiler les vidéos et on les lit directement dans la page. Fond anthracite, accents dorés, comme un showreel de studio.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1C1C1E;--card:#26262A;--ink:#F4F1EA;--mut:#B9B4AA;--gold:#F2C52A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:auto;padding:36px 20px 8px}
+header img{width:min(360px,70vw);display:block}
+h1{font-size:clamp(26px,4.2vw,42px);line-height:1.1;margin:22px 0 8px;font-weight:800}
+h1 span{color:var(--gold)}
+p.lead{color:var(--mut);max-width:68ch;margin:0}
+main{max-width:1240px;margin:auto;padding:24px 20px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:22px}
+figure{margin:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid #34343A}
+figure.top{border-color:var(--gold)}
+video{display:block;width:100%;aspect-ratio:9/16;background:#000}
+figcaption{padding:12px 14px 14px}
+figcaption b{display:block;font-weight:800}
+figcaption small{color:var(--mut);font-size:13px}
+.tag{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:#1C1C1E;background:var(--gold);border-radius:20px;padding:2px 10px}
+footer{max-width:1240px;margin:auto;padding:0 20px 40px;color:var(--mut);font-size:13px}
+</style></head><body>
+<header><img src="logo-sombre.png" alt="Inspiratech">
+<h1>Les fondamentaux du droit du travail pour managers — <span>10 styles</span></h1>
+<p class="lead">Dix versions de la même pub de 35 secondes (9:16, voix off et musique), aux couleurs d’Inspiratech. Appuyez sur lecture : le son est inclus.</p></header>
+<main id="g"></main>
+<footer>Première sélection conseillée : néons, pop art et keynote (cadre doré). Sous-titres disponibles en fichier .srt, non incrustés.</footer>
+<script>{
+const F=[['1-swiss','1. Épuré','typographie suisse'],['2-tableau','2. Tableau blanc','feutre et carton aimanté'],['3-pictogrammes','3. Pictogrammes','infographie animée'],['4-riso','4. Risographe','impression deux couleurs'],['5-keynote','5. Keynote','présentation sombre',1],['6-plan','6. Plan technique','schéma d’ingénieur'],['7-neons','7. Néons','enseignes sous la pluie',1],['8-pop','8. Pop art','bande dessinée',1],['9-metro','9. Plan de métro','réseau des cinq sujets'],['10-lanterne','10. Lanterne','papier découpé rétroéclairé']];
+document.getElementById('g').innerHTML=F.map(([f,t,s,top])=>`<figure class="${top?'top':''}"><video controls playsinline preload="none" poster="posters/${f}.jpg" src="videos/${f}.mp4"></video><figcaption><b>${t}</b><small>${s}</small>${top?'<br><span class="tag">coup de cœur</span>':''}</figcaption></figure>`).join('');
+document.addEventListener('play',e=>{for(const v of document.querySelectorAll('video'))if(v!==e.target)v.pause()},true);
+}</script></body></html>
