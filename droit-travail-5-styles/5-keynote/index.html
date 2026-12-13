@@ -66,7 +66,7 @@ function toast(s, t, t0, t1, id) {
 function render(t) {
   // camera: pull back in log space during the storm, dutch angle for disorder, push-in at the freeze, whip out at the snap
   const ft = frozen(t);
-  let z = Math.exp(lerp(Math.log(1.18), 0, eio(seg(ft, 0, T_FREEZE)))), rot = lerp(0, .02, seg(ft, 2.5, T_FREEZE));
+  let z = Math.exp(lerp(Math.log(1.07), 0, eio(seg(ft, 0, T_FREEZE)))), rot = lerp(0, .02, seg(ft, 2.5, T_FREEZE));
   z *= 1 + .05 * eio(seg(t, T_FREEZE, T_SNAP)) * (1 - eio(seg(t, T_SNAP, T_SNAP + .5))); rot *= 1 - eio(seg(t, T_SNAP, T_SNAP + .5));
   z *= lerp(1, 1, 0); const endPush = 1 + .06 * eio(seg(t, T_END + 1.5, DUR));
   const K = () => { g.translate(W / 2, H / 2); g.scale(z * endPush, z * endPush); g.rotate(rot); g.translate(-W / 2, -H / 2); };
