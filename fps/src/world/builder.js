@@ -146,7 +146,7 @@ export class Builder {
     else if (pf === 'L') g = prismPrim([[-W, -H], [W, -H], [W, -H + t], [-W + t, -H + t], [-W + t, H], [-W, H]], len);
     else if (pf === 'C') g = prismPrim([[-W, -H], [W, -H], [W, -H + t], [-W + t, -H + t], [-W + t, H - t], [W, H - t], [W, H], [-W, H]], len);
     else if (pf === 'tube') { g = lathePrim(o.open ? [[W, -len / 2], [W, len / 2]] : [[0, -len / 2], [W, -len / 2], [W, len / 2], [0, len / 2]], o.seg ?? 8); M.multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)); }
-    else g = boxPrim(w, h, len, o.c ?? (this.flat ? 0 : Math.min(.015, Math.min(w, h) * .15)));
+    else g = boxPrim(w, h, len, o.c ?? (this.flat ? 0 : Math.min(.015, Math.min(w, h) * .15))); if (pf === 'box' && WOOD.test(name)) grain(g);
     return this.add(g, name, M, o);
   }
   // Collision box in the current frame. walk: its top is a nav floor; otherwise nav treats it as an unwalkable block.

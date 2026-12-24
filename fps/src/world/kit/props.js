@@ -12,25 +12,26 @@ export function jersey(b, A, x, z, ry, { len = 2.4, mat = 'concrete_barrier', st
     b.solid(len, .88, .34, 0, 0, 0, { surf: 'concrete', cover }); b.solid(len, .3, .56, 0, 0, 0, { surf: 'concrete', nav: false });
   });
 }
-const bagPrim = (() => { let g; return () => g ||= surfPrim(12, 7, (u, v) => { const a = u * 2 * PI, t = (v - .5) * PI, ct = Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** .55, st = Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** .8, ca = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .6, sa = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** .75, pinch = 1 - .35 * Math.max(0, Math.abs(ca) - .8) * 5 * .6; return [ca * ct * .27, st * .078 * pinch - .012 * Math.cos(a * 2) * ct, sa * ct * .16]; }, { w: 1.1, h: .5, flip: true }); })();
+// Three slumped bag shapes: pillow section, gathered seams at both ends, flattened where they bear.
+const BAGS = []; const bagPrim = (k) => BAGS[k] ||= surfPrim(16, 8, (u, v) => { const a = u * 2 * PI, t = (v - .5) * PI, sg = (x, p) => Math.sign(x) * Math.abs(x) ** p, ct = Math.cos(t), ca = Math.cos(a), sa = Math.sin(a), X = sg(ca, .72) * ct ** .62, end = Math.max(0, Math.abs(X) - .72) / .28, w = sg(sa, .8) * ct ** .62 * (1 - .28 * end * end), th = .073 * (1 - .62 * end ** 1.6), y = sg(Math.sin(t), .62) * th, n = .006 * Math.sin(X * 9 + k * 2 + w * 4) + .005 * Math.sin(w * 13 + k * 3 + X * 5) + .004 * Math.sin(X * 23 + k) * end; return [X * .275, y + n - .012 * X * X + (y > 0 ? .008 * Math.cos(X * 3) : 0), w * (.155 + n)]; }, { w: 1.05, h: .42, flip: true });
 export function sandbags(b, x, z, ry, { len = 3, rows = 5, curve = 0, y = 0, cover = true } = {}) {
-  const n = Math.round(len / .5), g = bagPrim();
+  const n = Math.round(len / .5);
   b.at(x, y, z, ry, () => {
-    for (let r = 0; r < rows; r++) for (const lane of r < 2 ? [-.15, .15] : [0]) { const off = r % 2 ? .25 : 0, m = n - (r % 2) - (r === rows - 1 && b.rng() < .6 ? 1 : 0); for (let i = 0; i < m; i++) { const X = -len / 2 + .25 + off + i * .5, Z = lane + curve * (X / len) ** 2 * 4; b.at(X + b.rng.range(-.02, .02), .07 + r * .137, Z + b.rng.range(-.02, .02), b.rng.range(-.09, .09) - Math.atan(curve * 8 * X / len / len), () => b.add(g, 'sandbag', b.xf([0, 0, 0], { rz: b.rng.range(-.07, .07), rx: b.rng.range(-.06, .06) }))); } }
-    if (curve) for (const s of [-1, 1]) b.solid(len / 2, rows * .137 + .05, .42, s * len / 4, 0, curve * .3, { ry: -s * curve * 1.1 / len * 2, surf: 'dirt', cover }); else b.solid(len, rows * .137 + .05, .46, 0, 0, 0, { surf: 'dirt', cover });
+    for (let r = 0; r < rows; r++) for (const lane of r < 2 ? [-.15, .15] : [0]) { const off = r % 2 ? .25 : 0, m = n - (r % 2) - (r === rows - 1 && b.rng() < .6 ? 1 : 0); for (let i = 0; i < m; i++) { const X = -len / 2 + .25 + off + i * .5, Z = lane + curve * (X / len) ** 2 * 4; b.at(X + b.rng.range(-.02, .02), .07 + r * .128, Z + b.rng.range(-.02, .02), b.rng.range(-.09, .09) - Math.atan(curve * 8 * X / len / len), () => b.add(bagPrim(b.rng.int(0, 2)), 'sandbag', b.xf([0, 0, 0], { rz: b.rng.range(-.07, .07), rx: b.rng.range(-.06, .06) }))); } }
+    if (curve) for (const s of [-1, 1]) b.solid(len / 2, rows * .128 + .03, .42, s * len / 4, 0, curve * .3, { ry: -s * curve * 1.1 / len * 2, surf: 'dirt', cover }); else b.solid(len, rows * .128 + .03, .46, 0, 0, 0, { surf: 'dirt', cover });
   });
 }
 export function pallet(b, x, y, z, ry = 0, o = {}) {
-  b.at(x, y, z, ry, () => { const j = () => b.rng.range(-.012, .012); for (let i = 0; i < 7; i++) if (!(o.broken && b.rng() < .3)) b.box('pallet_wood', [1.2, .021, .098], [j(), .123, -.45 + i * .15], { c: .004, ry: j() }); for (const X of [-.55, 0, .55]) { b.box('pallet_wood', [.1, .021, 1], [X, .101, 0], { c: .004, rot: true }); b.box('pallet_wood', [.1, .021, 1], [X, 0, 0], { c: .004, rot: true }); for (const Z of [-.44, 0, .44]) b.box('pallet_wood', [.1, .08, .12], [X, .021, Z], { c: .005 }); } }, o.rx || 0, o.rz || 0);
+  b.at(x, y, z, ry, () => { const j = () => b.rng.range(-.012, .012); for (let i = 0; i < 7; i++) if (!(o.broken && b.rng() < .3)) b.box('pallet_wood', [1.2, .021, .098], [j(), .123, -.45 + i * .15], { c: .004, ry: j() }); for (const X of [-.55, 0, .55]) { b.box('pallet_wood', [.1, .021, 1], [X, .101, 0], { c: 0 }); b.box('pallet_wood', [.1, .021, 1], [X, 0, 0], { c: 0 }); for (const Z of [-.44, 0, .44]) b.box('pallet_wood', [.1, .08, .12], [X, .021, Z], { c: 0 }); } }, o.rx || 0, o.rz || 0);
 }
 export function palletStack(b, x, z, ry, n = 8, { cover = true, y = 0 } = {}) { for (let i = 0; i < n; i++) pallet(b, x + b.rng.range(-.03, .03), y + i * .146, z + b.rng.range(-.03, .03), ry + b.rng.range(-.05, .05)); b.at(x, y, z, ry, () => b.solid(1.22, n * .146, 1.02, 0, 0, 0, { surf: 'wood', cover })); }
 export function crate(b, A, x, y, z, ry, [w, h, d] = [1.2, 1, 1], { mat = 'wood', cover = true, solid = true } = {}) {
   b.at(x, y, z, ry, () => {
     for (const X of [-1, 0, 1]) b.box('pallet_wood', [.1, .09, d], [X * (w / 2 - .06), 0, 0], { c: .006, rot: true }); const H = h - .09, y0 = .09, n = Math.max(3, Math.round(H / .16)), pw = H / n;
     b.box(mat, [w - .06, H - .02, d - .06], [0, y0 + .01, 0], { c: 0 });
-    for (let i = 0; i < n; i++) { const Y = y0 + i * pw; for (const s of [-1, 1]) { b.box(mat, [w - .04, pw - .008, .018], [b.rng.range(-.004, .004), Y, s * (d / 2 - .02)], { c: .004 }); b.box(mat, [.018, pw - .008, d - .04], [s * (w / 2 - .02), Y, 0], { c: .004, rot: false }); } }
+    for (let i = 0; i < n; i++) { const Y = y0 + i * pw; for (const s of [-1, 1]) { b.box(mat, [w - .04, pw - .008, .018], [b.rng.range(-.004, .004), Y, s * (d / 2 - .02)], { c: 0 }); b.box(mat, [.018, pw - .008, d - .04], [s * (w / 2 - .02), Y, 0], { c: 0 }); } }
     for (const s of [-1, 1]) { for (const X of [-1, 1]) { b.box(mat, [.1, H, .022], [X * (w / 2 - .05), y0, s * (d / 2 - .001)], { c: .005, rot: true }); b.box(mat, [.022, H, .1], [s * (w / 2 - .001), y0, X * (d / 2 - .05)], { c: .005, rot: true }); } for (const Y of [y0, h - .1]) { b.box(mat, [w - .2, .1, .022], [0, Y, s * (d / 2 - .001)], { c: .005 }); b.box(mat, [.022, .1, d - .2], [s * (w / 2 - .001), Y, 0], { c: .005 }); } }
-    const m = Math.round(d / .15); for (let i = 0; i < m; i++) b.box(mat, [w + .02, .02, d / m - .008], [0, h - .012, -d / 2 + (i + .5) * d / m], { c: .004 });
+    const m = Math.round(d / .15); for (let i = 0; i < m; i++) b.box(mat, [w + .02, .02, d / m - .008], [0, h - .012, -d / 2 + (i + .5) * d / m], { c: 0 });
     if (solid) b.solid(w, h, d, 0, 0, 0, { surf: 'wood', cover });
   });
 }

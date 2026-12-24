@@ -3,7 +3,7 @@ import { container } from './containers.js';
 const PI = Math.PI;
 
 // Ship-to-shore gantry. Legs at x0/x1 and z0/z1; the boom runs along X at height H.
-export function gantry(b, A, { x0 = 29, x1 = 45, z0 = -12, z1 = 0, H = 25, back = 12, out = 76, col = 'container_orange' } = {}) {
+export function gantry(b, A, { x0 = 29, x1 = 45, z0 = -12, z1 = 0, H = 25, back = 12, out = 76, col = 'metal_painted_red' } = {}) {
   const D = 'metal_dark', cz = (z0 + z1) / 2, B = (a, c, w, h, o) => b.beam(col, a, c, w, h, o);
   for (const x of [x0, x1]) {
     for (const z of [z0, z1]) {
