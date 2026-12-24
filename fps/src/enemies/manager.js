@@ -1,23 +1,85 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { G } from '../core/physics.js';
+import { loadSoldiers } from './soldier.js';
+import { Rig, prepare, clamp, ss } from './rig.js';
+import { Ragdoll, boneOwners } from './ragdoll.js';
+import { Brain, Squad, KINDS } from './brain.js';
+import { buildCover } from './cover.js';
+const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: 'regular', aim: 1, react: 1 }, hardened: { id: 'hardened', aim: 1.25, react: .8 }, blacktide: { id: 'blacktide', aim: 1.5, react: .6 } };
+// [part, bone, end bone, radius, extension past the end bone]
+const CAPS = [['head', 'Head', null, .118, 0], ['torso', 'Spine1', 'Neck', .185, -.06], ['torso', 'Hips', 'Spine1', .17, 0], ['arms', 'LeftArm', 'LeftForeArm', .068, 0], ['arms', 'LeftForeArm', 'LeftHand', .055, .1], ['arms', 'RightArm', 'RightForeArm', .068, 0], ['arms', 'RightForeArm', 'RightHand', .055, .1], ['legs', 'LeftUpLeg', 'LeftLeg', .098, 0], ['legs', 'LeftLeg', 'LeftFoot', .075, .05], ['legs', 'RightUpLeg', 'RightLeg', .098, 0], ['legs', 'RightLeg', 'RightFoot', .075, .05]];
+const LOD = { low: [9, 22], medium: [13, 30], high: [17, 40], ultra: [24, 60] };
 export async function createEnemies(ctx) {
-  const { scene, events, player, physics, nav } = ctx, gltf = await new GLTFLoader().loadAsync('./assets/models/Soldier.glb'), list = []; let id = 0;
-  const A = new THREE.Vector3(), B = new THREE.Vector3();
-  const m = { list, get alive() { return list.filter((e) => e.alive); },
+  const { scene, events, player, physics, nav } = ctx, { RAPIER } = physics, models = await loadSoldiers(ctx), kinds = Object.keys(models), list = [], pool = {}, blasts = []; let ids = 0, cover = null, squad = null;
+  for (const k of kinds) { const md = models[k]; md.shared = prepare(md); md.shared.owners = boneOwners(md.shared); pool[k] = []; md.shared.caps = CAPS.map(([part, a, b, r, x]) => ({ part, a: md.shared.ix[a], b: b ? md.shared.ix[b] : -1, r, x })); }
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), P0 = new THREE.Vector3(), Q0 = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), I4 = new THREE.Matrix4(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); let nadeGeo = null, nadeMat = null;
+  const ground = (x, z, y) => { A.set(x, y + .55, z); const h = physics.raycast(A, down, 1.5, G.STATIC); return h && h.normal.y > .6 ? h.point.y : y; };
+
+  function body(kind) {
+    const b = pool[kind].pop(); if (b) { b.rig.reset(); return b; } const md = models[kind], rig = new Rig(md.shared), root = new THREE.Group(); root.name = `enemy_${kind}`;
+    const meshes = md.lods.map((g, i) => { const m = new THREE.SkinnedMesh(g, md.material); m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.visible = i === 0; m.onBeforeRender = () => { const u = md.material.userData.uni.uFade; if (u.value !== root.userData.fade) { u.value = root.userData.fade; md.material.uniformsNeedUpdate = true; } }; return m; });
+    return { rig, root, meshes };
+  }
+  function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); for (const m of e.meshes) scene.remove(m); if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, meshes: e.meshes }); }
+  function newSquad() { cover ||= buildCover(ctx); squad = new Squad(ctx, cover); for (const c of cover) { c.owner = null; c.bad = 0; } }
+  const api = { list, models, usesDifficulty: false, difficulty: DIFF.regular, get alive() { return list.filter((e) => e.alive); }, get squad() { return squad; }, get cover() { return (cover ||= buildCover(ctx)); },
+    // opts: { frozen, yaw, kind: 'rifle' | 'breach' | 'marks', difficulty, pose: { aim, crouch, carry, lean, velocity } }
     spawn(pos, opts = {}) {
-      const root = clone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); root.position.copy(pos); scene.add(root); const mixer = new THREE.AnimationMixer(root), act = Object.fromEntries(gltf.animations.map((a) => [a.name, mixer.clipAction(a)])); act.Idle.play();
-      const e = { id: ++id, root, mixer, act, cur: 'Idle', health: 100, alive: true, position: root.position, yaw: 0, path: [], repath: 0, nextShot: ctx.time + 1.5, frozen: !!opts.frozen, deadAt: 0,
-        damage(n, hit) { if (!e.alive) return; e.health -= n; events.emit('enemy:hit', { enemy: e, amount: n, part: hit?.part, point: hit?.point, direction: hit?.direction }); if (e.health <= 0) { e.alive = false; e.deadAt = ctx.time; mixer.stopAllAction(); events.emit('enemy:death', { enemy: e, part: hit?.part, point: hit?.point, direction: hit?.direction, weapon: hit?.weapon }); } } };
-      if (opts.yaw != null) root.rotation.y = e.yaw = opts.yaw; list.push(e); return e; },
-    clear() { for (const e of list) scene.remove(e.root); list.length = 0; },
-    raycast(o, d, max) { let best = null; for (const e of list) { if (!e.alive) continue; for (const [part, y, r] of [['head', 1.62, .16], ['torso', 1.2, .3], ['torso', .9, .28], ['legs', .45, .25]]) { A.copy(e.position); A.y += y; B.subVectors(A, o); const t = B.dot(d); if (t < 0 || t > max) continue; const q = B.lengthSq() - t * t; if (q < r * r) { const dist = t - Math.sqrt(r * r - q); if (!best || dist < best.distance) best = { enemy: e, part, distance: dist, point: o.clone().addScaledVector(d, dist), normal: d.clone().negate() }; } } } return best; },
+      const n = ids++, w = opts.wave || ctx.match?.wave || 1, kind = models[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', diff = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty; if (!squad) newSquad(); squad.diff = diff; const { rig, root, meshes } = body(kind);
+      root.position.copy(pos); root.userData.fade = 1; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; for (const m of meshes) { m.castShadow = true; scene.add(m); }
+      const e = { id: ids, isEnemy: true, kind, root, rig, meshes, health: KINDS[kind].hp, maxHealth: KINDS[kind].hp, weapon: KINDS[kind].weapon, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
+        eye(o) { return rig.local(rig.sh.ix.Head, 0, .09, -.11, o); }, muzzle(o = new THREE.Vector3()) { return rig.point('muzzle', o); },
+        damage(amount, hit) {
+          if (!e.alive || !(amount > 0)) return; e.health -= amount; const dead = e.health <= 0; events.emit('enemy:hit', { enemy: e, amount, part: hit?.part, point: hit?.point, direction: hit?.direction, killed: dead });
+          if (!dead) { if (hit?.direction) rig.flinch(hit.part, hit.direction, clamp(amount / 34, .4, 1.6)); e.brain?.hurt(hit?.direction); return; }
+          e.alive = false; e.deadAt = ctx.time; if (e.brain?.cov) e.brain.cov.owner = null; squad?.release(e.brain); if (rig.toss > 0 && rig.toss < .5) toss(e, true); e.doll = new Ragdoll(ctx, rig, rig.vel, hit); for (const b of squad?.members || []) if (b !== e.brain && b.e.alive && !b.e.frozen && b.e.position.distanceTo(e.position) < 14) { b.aware = 1; if (hit?.direction) squad.report(player.position, false, 4); }
+          events.emit('enemy:death', { enemy: e, part: hit?.part, point: hit?.point, direction: hit?.direction, weapon: hit?.weapon, kind: hit?.kind });
+        } };
+      if (opts.pose) { const p = opts.pose; Object.assign(rig, { aim: p.aim ?? 0, crouch: p.crouch ?? 0, carry: p.carry ?? 0, lean: p.lean ?? 0 }); if (p.velocity) rig.vel.copy(p.velocity); if (p.reload != null) rig.reload = p.reload; if (p.aimYaw != null) rig.aimYaw = p.aimYaw; e.posed = true; } else if (e.frozen) rig.aim = .0;
+      e.brain = new Brain(ctx, squad, e, diff); if (!e.frozen && ctx.time - squad.knownAt > 20) squad.report(player.position, false, 9); list.push(e); rig.update(1 / 60, ground); return e;
+    },
+    clear() { for (const e of list) drop(e); list.length = 0; for (const b of blasts) { scene.remove(b.object); physics.remove(b.rec); } blasts.length = 0; squad = null; },
+    raycast(o, d, max = 500) {
+      let best = null, bt = max; for (const e of list) {
+        if (!e.alive) continue; A.copy(e.position).sub(o); A.y += .95; const t0 = A.dot(d); if (t0 < -1.3 || t0 > bt + 1.3 || A.lengthSq() - t0 * t0 > 1.7) continue; const { P, Q } = e.rig;
+        for (const c of e.rig.sh.caps) {
+          if (c.b < 0) { P0.set(0, .055, -.02).applyQuaternion(Q[c.a]).add(P[c.a]); Q0.set(0, .115, -.02).applyQuaternion(Q[c.a]).add(P[c.a]); } else { P0.copy(P[c.a]); Q0.copy(P[c.b]); if (c.x) { C.subVectors(Q0, P0).normalize(); Q0.addScaledVector(C, c.x); } }
+          const t = rayCapsule(o, d, P0, Q0, c.r); if (t < 0 || t >= bt) continue; bt = t; best ||= { enemy: null, part: '', distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: 'flesh' }; best.enemy = e; best.part = c.part; best.distance = t; best.point.copy(o).addScaledVector(d, t); C.subVectors(Q0, P0); const u = clamp(D.subVectors(best.point, P0).dot(C) / Math.max(C.lengthSq(), 1e-6), 0, 1); best.normal.copy(best.point).sub(P0).addScaledVector(C, -u).normalize();
+        }
+      } return best;
+    },
     update(dt) {
-      for (let i = list.length - 1; i >= 0; i--) { const e = list[i];
-        if (!e.alive) { e.root.rotation.x = -Math.min(1.5, (ctx.time - e.deadAt) * 4); if (ctx.time - e.deadAt > 8) { scene.remove(e.root); list.splice(i, 1); } continue; }
-        let want = 'Idle'; if (!e.frozen) { const eye = A.copy(e.position).setY(e.position.y + 1.55).clone(), pe = player.eyePosition(), see = player.alive && physics.lineOfSight(eye, pe), dist = eye.distanceTo(pe);
-          if (!see || dist > 25) { if ((e.repath -= dt) < 0) { e.repath = .8; e.path = nav.path(e.position, player.position).slice(1); } const n = e.path[0]; if (n) { B.subVectors(n, e.position).setY(0); if (B.length() < .3) e.path.shift(); else { e.yaw = Math.atan2(B.x, B.z) + Math.PI; e.position.addScaledVector(B.normalize(), 3.6 * dt); e.position.y += (n.y - e.position.y) * Math.min(1, dt * 6); want = 'Run'; } } }
-          else { e.yaw = Math.atan2(pe.x - eye.x, pe.z - eye.z) + Math.PI; if (ctx.time > e.nextShot) { e.nextShot = ctx.time + .14 + (Math.random() < .25 ? 1.2 : 0); const hit = Math.random() < .3; events.emit('enemy:fire', { enemy: e, origin: eye, end: pe.clone().add(new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5)), hit }); if (hit) player.damage(8, eye); } } }
-        e.root.rotation.y += Math.atan2(Math.sin(e.yaw - e.root.rotation.y), Math.cos(e.yaw - e.root.rotation.y)) * Math.min(1, dt * 10); if (want !== e.cur) { e.act[want].reset().fadeIn(.2).play(); e.act[e.cur].fadeOut(.2); e.cur = want; } e.mixer.update(dt); } } };
-  return m;
+      ctx.frame & 1 || (pm.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse), frustum.setFromProjectionMatrix(pm)); squad?.update(); const lim = LOD[ctx.settings.quality] || LOD.high, cam = ctx.camera.position, zoom = 65 / ctx.camera.fov;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), lod = dist < lim[0] - (e.lod === 0 ? 0 : 1) ? 0 : dist < lim[1] - (e.lod === 2 ? 2 : 0) ? 1 : 2; if (lod !== e.lod || !e.meshes[lod].visible) { e.lod = lod; e.meshes.forEach((m, k) => { m.visible = k === lod; }); } const mesh = e.meshes[lod]; mesh.boundingSphere.center.copy(sph.center);
+        if (!e.alive) {
+          const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) for (const m of e.meshes) m.castShadow = false; if (age > 13) { drop(e); list.splice(i, 1); } continue;
+        }
+        if (!e.frozen) e.brain.update(dt); else if (!e.posed) { r.vel.set(0, 0, 0); const w = wrapTo(e, player.position); r.aimYaw = e.homeYaw + clamp(w, -.5, .5); r.yaw = e.homeYaw; r.aim += (.0 - r.aim) * .1; }
+        e.position.x += r.vel.x * dt; e.position.z += r.vel.z * dt;
+        if (!e.frozen && (e.snap = (e.snap || 0) - dt) < 0) { e.snap = r.speed > .2 ? .1 : .5; const g = nav.closest(e.position); if (g) { const dx = g.x - e.position.x, dz = g.z - e.position.z; if (dx * dx + dz * dz > .0025) { e.position.x = g.x; e.position.z = g.z; } e.gy = ground(e.position.x, e.position.z, g.y); } }
+        if (e.gy != null) e.position.y += (e.gy - e.position.y) * Math.min(1, dt * 12); r.pos.copy(e.position); e.yaw = r.yaw; e.root.rotation.y = r.yaw;
+        if (r.toss >= 0) { const was = r.toss; r.toss += dt / 1.15; if (was < .56 && r.toss >= .56) toss(e, false); if (r.toss >= 1) r.toss = -1; }
+        // far or unseen soldiers solve their pose less often; the AI above always runs
+        e.acc += dt; const every = !seen ? 6 : dist < 26 ? 1 : dist < 45 ? 2 : 3; if (++e.skip >= every) { e.skip = 0; r.update(e.acc, ground, e.step ||= (p, sp) => { if (sp > .6) events.emit('enemy:footstep', { enemy: e, position: p, surface: under(p), sprinting: sp > 3.5 }); }); e.acc = 0; }
+      }
+      for (let i = blasts.length - 1; i >= 0; i--) { const b = blasts[i]; if ((b.fuse -= dt) > 0) continue; blasts.splice(i, 1); scene.remove(b.object); physics.remove(b.rec); boom(b.object.position.clone()); }
+    } };
+  const wrapTo = (e, p) => { const y = Math.atan2(e.position.x - p.x, e.position.z - p.z) - e.homeYaw; return Math.atan2(Math.sin(y), Math.cos(y)); };
+  const under = (p) => { A.copy(p); A.y += .3; return physics.raycast(A, down, 1, G.STATIC)?.surface || 'concrete'; };
+  function rayCapsule(o, d, p, q, r) {                  // nearest entry distance or -1
+    const bx = q.x - p.x, by = q.y - p.y, bz = q.z - p.z, ox = o.x - p.x, oy = o.y - p.y, oz = o.z - p.z, bb = bx * bx + by * by + bz * bz, bd = bx * d.x + by * d.y + bz * d.z, bo = bx * ox + by * oy + bz * oz, od = d.x * ox + d.y * oy + d.z * oz, oo = ox * ox + oy * oy + oz * oz, a = bb - bd * bd, b = bb * od - bo * bd, c = bb * oo - bo * bo - r * r * bb; let h = b * b - a * c; if (h >= 0 && a > 1e-9) { const t = (-b - Math.sqrt(h)) / a, y = bo + t * bd; if (y > 0 && y < bb) return t >= 0 ? t : -1; const e = y <= 0; const x = e ? ox : o.x - q.x, yy = e ? oy : o.y - q.y, z = e ? oz : o.z - q.z, b2 = d.x * x + d.y * yy + d.z * z, c2 = x * x + yy * yy + z * z - r * r; h = b2 * b2 - c2; return h > 0 ? -b2 - Math.sqrt(h) : -1; } return -1;
+  }
+  function toss(e, dropped) {
+    const r = e.rig; if (!nadeGeo) { nadeGeo = new THREE.LatheGeometry([[0, -.045], [.018, -.043], [.029, -.026], [.032, 0], [.028, .022], [.015, .036], [.012, .05], [.012, .062], [0, .063]].map((p) => new THREE.Vector2(...p)), 16); nadeMat = new THREE.MeshStandardMaterial({ color: 0x3a3f2c, roughness: .6, metalness: .2 }); } const m = new THREE.Mesh(nadeGeo, nadeMat); m.castShadow = true; m.position.copy(r.P[r.sh.ix.LeftHand]); if (!dropped) m.position.y = Math.max(m.position.y, e.position.y + 1.65); scene.add(m); const g = -physics.world.gravity.y, t = clamp(m.position.distanceTo(e.throwAt || m.position) / 13, .75, 1.6);
+    A.copy(e.throwAt || m.position).sub(m.position).multiplyScalar(dropped ? 0 : .93); const rec = physics.dynamic(m, RAPIER.ColliderDesc.ball(.034).setRestitution(.38).setFriction(.8), { surface: 'metal', mass: .4, member: G.DEBRIS, filter: G.STATIC | G.PROP, kind: 'grenade' }); rec.body.setAngularDamping(1.8); rec.body.setLinvel(dropped ? { x: 0, y: 0, z: 0 } : { x: A.x / t, y: A.y / t + .5 * g * t, z: A.z / t }, true); rec.body.setAngvel({ x: 7, y: 2, z: 5 }, true); blasts.push({ object: m, rec, fuse: t + 1.5 }); if (!dropped) events.emit('enemy:grenade', { enemy: e, object: m, position: m.position, fuse: t + 1.5 });
+  }
+  function boom(p) {
+    const R = 6.5; ctx.fx?.explosion?.(p, R); events.emit('explosion', { point: p, radius: R, source: 'enemy', kind: 'frag' }); C.copy(p); C.y += .15; const fall = (d) => 115 * Math.pow(clamp(1 - (d - 1.3) / (R - 1.3), 0, 1), 1.4);
+    player.eyePosition(B); B.y -= .4; const d = B.distanceTo(C); if (player.alive && d < R && physics.lineOfSight(C, B)) player.damage(fall(d), p.clone()); for (const e of [...list]) { if (!e.alive) continue; B.copy(e.position); B.y += 1; const q = B.distanceTo(C); if (q < R && physics.lineOfSight(C, B)) e.damage(fall(q), { part: 'torso', point: B.clone(), direction: N.subVectors(B, C).normalize().clone(), kind: 'explosion' }); }
+  }
+  const hear = (p, r) => { if (squad) for (const b of squad.members) if (b.e.alive && !b.e.frozen) b.hear(p, r); };
+  events.on('weapon:fire', (e) => hear(player.position, e.weapon?.suppressed ? 18 : 60)); events.on('player:footstep', (e) => hear(player.position, player.crouching ? 2 : e.sprinting ? 15 : 7)); events.on('explosion', (e) => { if (e.source !== 'enemy') hear(e.point, 40); }); events.on('player:spawn', () => { if (squad) { squad.knownAt = Math.min(squad.knownAt, ctx.time - 12); squad.stillAt = ctx.time; } });
+  events.on('match:quit', () => api.clear()); // warm every body's shaders and skeleton textures before play
+  for (const k of kinds) { const b = body(k); pool[k].push(b); } return api;
 }

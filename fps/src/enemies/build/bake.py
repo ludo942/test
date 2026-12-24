@@ -61,7 +61,7 @@ def bake(kind, TEX=2048, SS=2):
     for i, p in enumerate(P):
         for o in (p['lo'], p['hi']): setco(o, co(o) + [(i % 10) * 4., (i // 10) * 4., 0]); a = o.data.attributes.new('pid', 'INT', 'POINT'); a.data.foreach_set('value', np.full(len(o.data.vertices), i, np.int32))
     lo = join([p['lo'] for p in P], 'soldier'); hi = join([p['hi'] for p in P], 'dense'); off = np.empty(len(lo.data.vertices), np.int32); lo.data.attributes['pid'].data.foreach_get('value', off)
-    activate(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0022, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(len(lo.data.loops) * 2); lo.data.uv_layers[0].data.foreach_get('uv', uv); aoj.data.uv_layers[0].data.foreach_set('uv', uv); uvv = uv.reshape(-1, 2)
+    activate(lo); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0011, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(len(lo.data.loops) * 2); lo.data.uv_layers[0].data.foreach_get('uv', uv); aoj.data.uv_layers[0].data.foreach_set('uv', uv); uvv = uv.reshape(-1, 2)
     A2 = A3 = 0.
     for f in lo.data.polygons: q = uvv[list(f.loop_indices)]; A2 += abs(sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q)))) / 2; A3 += f.area
     log('packed: use', round(A2, 3), 'area', round(A3, 2), 'px/m', round(math.sqrt(A2 / A3) * TEX)); dens = math.sqrt(A2 / A3)
