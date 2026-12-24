@@ -15,6 +15,13 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
+    ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, 32, 0); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, hold(true)]]; })),
+    vm_hip: () => { pose(0, 0, 32, 0); steps(50); },
+    vm_ads: () => { pose(0, 0, 32, 0); ctx.input.set('ads', true); steps(60); },
+    ...Object.fromEntries([.22, .40, .66, .74].map((k, i) => [`vm_reload${i + 1}`, () => { pose(0, 0, 32, 0); steps(30); ctx.weapons.current.ammo = i === 3 ? 0 : 5; ctx.input.set('reload', true); const d = ctx.weapons.current.def; steps(Math.max(1, Math.round((i === 3 ? d.reloadEmpty : d.reload) * k * 60) - 8)); }])),
+    vm_sprint: () => { pose(0, 0, 32, 0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
+    vm_inspect: () => { pose(0, 0, 32, 0); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
