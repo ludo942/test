@@ -4,6 +4,8 @@ import { createSky, SUN_DIR } from './sky.js';
 import { bakeAmbient, applyAmbient, loadAmbient, sampleAmbient } from './ambient.js';
 import { blit, pass, target } from './fullscreen.js';
 import { shared, enableReflections } from './patch.js';
+import { shadeSurroundings } from './surroundings.js';
+import { ZeroFactor, OneFactor, CustomBlending, NormalBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor } from 'three';
 
 const SUN_INTENSITY = 10;
 export async function createLighting(ctx) {
@@ -23,7 +25,7 @@ export async function createLighting(ctx) {
   const sun = new CascadedSun(sunColor, SUN_INTENSITY); sun.position.copy(dir); sun.name = 'sun'; scene.add(sun);
   shared.btSun.value.set([dir.x, dir.y, dir.z, 1]);
 
-  const vsun = new THREE.DirectionalLight(sunColor, SUN_INTENSITY); vsun.castShadow = true; Object.assign(vsun.shadow.camera, { left: -.62, right: .62, top: .62, bottom: -.62, near: .1, far: 5 }); vsun.shadow.normalBias = .0015; vsun.shadow.bias = -.0002; vsun.shadow.radius = 1.6; viewScene.add(vsun, vsun.target);
+  const vsun = new THREE.DirectionalLight(sunColor, SUN_INTENSITY); vsun.castShadow = true; Object.assign(vsun.shadow.camera, { left: -.62, right: .62, top: .62, bottom: -.62, near: .1, far: 5 }); vsun.shadow.normalBias = .0015; vsun.shadow.bias = -.0002; vsun.shadow.radius = 1.6; vsun.shadow.autoUpdate = false; viewScene.add(vsun, vsun.target);
   // Cheats every shooter uses: a sky rim from beyond the weapon and warm light returned by the ground, both dimmed by the room the player stands in.
   const rim = new THREE.DirectionalLight(0xbcd4ff, 0), fill = new THREE.DirectionalLight(0xffd9b0, 0); rim.position.set(-.55, .75, -.8); viewScene.add(rim, fill, rim.target, fill.target); let openness = 1, bounce = 0;
   // Stamps the world's sun shadow into the viewmodel's own shadow map, so crane and container shadows sweep across the weapon.
@@ -34,7 +36,11 @@ export async function createLighting(ctx) {
   stamp.castShadow = true; stamp.frustumCulled = false; stamp.renderOrder = -1000; stamp.name = 'world-shadow-stamp'; viewScene.add(stamp);
 
   const inv = new THREE.Quaternion(), m = new THREE.Matrix4(); const precomputed = await stored, eye = new THREE.Vector3(); let baked = false, scanned = 0;
-  const scan = () => scene.traverse((o) => { if (!o.isMesh) return; for (const x of Array.isArray(o.material) ? o.material : [o.material]) if (x?.userData && (x.userData.reflective || (x.userData.reflective !== false && /asphalt|puddle|water|wet|ground|tarmac/i.test(x.name)))) enableReflections(x); });
+  const clock = { get value() { return ctx.time || 0; } };
+  // Lit see-through surfaces (glass, decals, tarps) must not count as particles in the temporal mask, so they leave alpha alone; skinned bodies do count.
+  const mark = (o, x) => { if (!x?.isMeshStandardMaterial) return; if (o.isSkinnedMesh && !x.defines?.BT_MOVING) { x.defines = { ...x.defines, BT_MOVING: '' }; x.needsUpdate = true; } if (!x.transparent) return; if (x.blending === NormalBlending) { x.blending = CustomBlending; x.blendSrc = x.premultipliedAlpha ? OneFactor : SrcAlphaFactor; x.blendDst = OneMinusSrcAlphaFactor; } else if (x.blending !== CustomBlending) return; x.blendSrcAlpha = ZeroFactor; x.blendDstAlpha = OneFactor; };
+  const scan = () => { shadeSurroundings(scene, clock); scene.traverse((o) => { if (!o.isMesh) return; for (const x of Array.isArray(o.material) ? o.material : [o.material]) mark(o, x), reflective(x); }); };
+  const reflective = (x) => { if (x?.userData && (x.userData.reflective || (x.userData.reflective !== false && /asphalt|puddle|water|wet|ground|tarmac/i.test(x.name)))) enableReflections(x); };
   const api = { sun, sunDirection: dir, viewSun: vsun, sky: sky.mesh, skyUniforms: sky.uniforms, sunColor, environment: env.texture, viewRim: 2.2, viewFill: 1.8, viewEnv: 1.35,
     // Call after large static geometry changes; costs a few hundred milliseconds.
     rebake(force = true) { const b = ctx.level?.bounds ?? new THREE.Box3(new THREE.Vector3(-50, 0, -40), new THREE.Vector3(50, 20, 40)); sun.shadow.bounds.copy(b).expandByScalar(2); sun.shadow.bounds.max.y = Math.max(b.max.y, 22); sun.shadow.invalidate(); api.ambient = (!force && applyAmbient(ctx, precomputed)) || bakeAmbient(ctx, sun, b, ctx.settings.quality === 'low' && !force ? 12 : undefined); },
@@ -49,7 +55,7 @@ export async function createLighting(ctx) {
     },
     // Runs between the world pass (fresh sun cascades) and the viewmodel pass.
     beforeView() {
-      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
+      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = sun.shadow.mask !== 1 || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
       su.sunMap.value = map.depthTexture; su.casc.value.copy(sun.shadow.getMatrix(0)); su.m.value.copy(ctx.camera.matrixWorld).multiply(c.matrixWorld).multiply(m.copy(c.projectionMatrix).invert());
     } };
   events.on('load:done', () => { if (!baked) { baked = true; scan(); api.rebake(false); } });
