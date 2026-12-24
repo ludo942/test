@@ -157,8 +157,11 @@ export class Builder {
   // Sloped floor from the low edge a to the high edge b, `w` wide; also used under stairs so feet glide.
   ramp(a, b, w, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), th = o.th ?? .2, yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = -Math.asin((b[1] - a[1]) / L); const n = [Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)]; return this.solid(w, th, L, (a[0] + b[0]) / 2 - n[0] * th / 2, (a[1] + b[1]) / 2 - n[1] * th / 2, (a[2] + b[2]) / 2 - n[2] * th / 2, { mid: true, ry: yaw, rx: pitch, walk: true, surf: o.surf }); }
   // resolve(name) -> material
-  bake(resolve, { noShadow = [] } = {}) {
+  bake(resolve, { noShadow = [], split = 14000 } = {}) {
     const group = new THREE.Group(); let tris = 0;
+    // materials with little geometry are not worth splitting by cell
+    const total = new Map(), id = (k) => { const [n, , d] = k.split('|'); return `${n}|all|${d}`; }; for (const [k, b] of this.bufs) total.set(id(k), (total.get(id(k)) || 0) + b.ni / 3);
+    for (const [k, b] of [...this.bufs]) { const t = id(k); if (k === t || total.get(t) > split) continue; let a = this.bufs.get(t); if (!a) this.bufs.set(t, a = new Buf()); a.need(b.nv, b.ni); a.v.set(b.v.subarray(0, b.nv * 8), a.nv * 8); for (let i = 0; i < b.ni; i++) a.i[a.ni + i] = b.i[i] + a.nv; a.nv += b.nv; a.ni += b.ni; this.bufs.delete(k); }
     for (const [key, b] of this.bufs) {
       const [name, , det] = key.split('|'), pos = new Float32Array(b.nv * 3), nor = new Float32Array(b.nv * 3), uv = new Float32Array(b.nv * 2), v = b.v;
       for (let i = 0; i < b.nv; i++) { pos.set([v[i * 8], v[i * 8 + 1], v[i * 8 + 2]], i * 3); nor.set([v[i * 8 + 3], v[i * 8 + 4], v[i * 8 + 5]], i * 3); uv.set([v[i * 8 + 6], v[i * 8 + 7]], i * 2); }

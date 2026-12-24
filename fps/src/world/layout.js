@@ -11,11 +11,11 @@ const ROWS = [
   { x: -11.2, z: 1.4, ry: .03, col: 'green', doors: 'through', logo: 2, code: 2 },
   { x: -11, z: -11.6, len: 40, col: 'red', logo: 1, code: 1 }, { x: -11.05, z: -11.5, y: 2.591, len: 40, col: 'white', logo: 4, code: 0 }, { x: -10.9, z: -14.2, y: 5.182, ry: -.03, col: 'blue', logo: 2, code: 2 },
   // east row
-  { x: 6.6, z: 17.4, ry: HP + .05, col: 'orange', logo: 3, code: 3 }, { x: 8.6, z: 5, len: 40, col: 'grey', logo: 2, code: 2 }, { x: 8.66, z: 1.9, y: 2.591, ry: -.015, col: 'red', logo: 1, code: 1 }, { x: 8.8, z: -7.8, ry: .02, col: 'white', doors: 'open', logo: 4, code: 0 },
+  { x: 6.6, z: 17.4, ry: HP + .05, col: 'orange', logo: 3, code: 3 }, { x: 8.6, z: 5, len: 40, col: 'grey', logo: 2, code: 2 }, { x: 8.8, z: -7.8, ry: .02, col: 'white', doors: 'open', logo: 4, code: 0 },
   // middle blocks
   { x: -1.6, z: 2.2, ry: HP - .04, col: 'red', doors: 'ajar', logo: 1, code: 1 }, { x: -1.2, z: -13.2, ry: .62, col: 'green', logo: 0, code: 2 },
   // office forecourt and crane apron
-  { x: 17.4, z: 2, len: 40, ry: HP, col: 'blue', logo: 0, code: 0 }, { x: 14.8, z: 2.06, y: 2.591, ry: HP + .015, col: 'green', logo: 2, code: 2 }, { x: 18.6, z: -8.6, ry: HP + .08, col: 'orange', doors: 'through', logo: 3, code: 3 },
+  { x: 17.4, z: 2, len: 40, ry: HP, col: 'blue', logo: 0, code: 0 }, { x: 18.6, z: -8.6, ry: HP + .08, col: 'orange', doors: 'through', logo: 3, code: 3 },
   // north yard
   { x: -14.6, z: -27, ry: HP, col: 'blue', logo: 0, code: 0 }, { x: -14.3, z: -26.95, y: 2.591, ry: HP - .02, col: 'white', logo: 4, code: 1 }, { x: -3.4, z: -30.2, len: 40, ry: HP - .03, col: 'orange', logo: 3, code: 3 }, { x: -5.4, z: -30.15, y: 2.591, ry: HP, col: 'grey', logo: 2, code: 2 },
   { x: -39.4, z: -31, ry: HP + .1, col: 'red', doors: 'through', logo: 1, code: 1 }, { x: -46.9, z: -26.4, col: 'green', logo: 2, code: 2 },
@@ -27,7 +27,7 @@ const ROWS = [
 
 export function ground(b, A) {
   const pl = (m, x0, x1, z0, z1) => b.plane(m, x1 - x0, z1 - z0, [(x0 + x1) / 2, 0, (z0 + z1) / 2], { rx: -HP, uv: 'world', chunk: 'ground' }), so = (x0, x1, z0, z1) => b.solid(x1 - x0, 1, z1 - z0, (x0 + x1) / 2, -1, (z0 + z1) / 2, { walk: true });
-  pl('asphalt_wet', -51, 7.5, -40.6, 40.6); pl('asphalt_wet', 7.5, 26, -12.6, 40.6); pl('quay', 7.5, 50.4, -40.6, -36.5); pl('quay', 7.5, 26, -15.5, -12.6); pl('quay', 26, 50.4, -15.5, 40.6);
+  pl('yard', -51, 7.5, -40.6, 40.6); pl('yard', 7.5, 26, -12.6, 40.6); pl('quay', 7.5, 50.4, -40.6, -36.5); pl('quay', 7.5, 26, -15.5, -12.6); pl('quay', 26, 50.4, -15.5, 40.6);
   so(-51, 7.5, -41, 41); so(7.5, 51, -41, -36.5); so(7.5, 51, -15.5, 41);
   b.noShadow(() => {
     for (let x = 32; x < 50; x += 6) b.box('rubber', [.025, .004, 56], [x, .0, 12.5], { c: 0 }); for (let z = -10; z < 40; z += 6) b.box('rubber', [24, .004, .025], [38, 0, z], { c: 0 });
@@ -76,7 +76,7 @@ export function yard(b, A) {
   jl(-6.2, 24.6, .12, 2); jl(4.4, 23.6, -.1, 2); jl(2.2, 10.6, HP + .1, 2); jl(-6.6, -4.6, .05, 2); jl(3.6, -2.4, -.08, 1); P.sandbags(b, -5.8, 10.2, .1, { len: 3 }); P.sandbags(b, 2.6, -8.6, -.2, { len: 3 }); P.sandbags(b, -3.4, -20.6, PI + .1, { len: 3.5, rows: 6 });
   P.crate(b, A, -7.8, 0, 6.6, .1, [1.3, 1.05, 1.1]); P.crate(b, A, 4.9, 0, -4.9, .5); P.palletStack(b, 3.2, 14.6, .2, 8); P.palletStack(b, -7.4, 17.6, .1, 6); P.reel(b, -4.2, -7.4, .5); P.reel(b, 5.2, 9.4, 1.4, { r: .7 });
   // shed lane
-  jl(-15.6, 17.4, 0, 2); jl(-16.8, -9.4, .06, 1); P.crate(b, A, -13.7, 0, 9.6, .02, [1.2, 1.1, 1.2]); P.palletStack(b, -18.7, 11.6, 0, 7); P.ibc(b, -13.6, 0, -4, .1); P.ibc(b, -13.7, 0, -2.6, -.05); P.dumpster(b, A, -13.6, -20.2, .1); P.sandbags(b, -18.2, 22.4, .05, { len: 3 }); P.tarpLoad(b, -16.6, -24, .1, [2.4, 1.35, 1.8]); P.gasRack(b, -21.9 + .2, 9.2 + 6.6, HP);
+  jl(-15.6, 17.4, 0, 2); jl(-16.8, -9.4, .06, 1); P.crate(b, A, -13.7, 0, 9.6, .02, [1.2, 1.1, 1.2]); P.palletStack(b, -18.7, 11.6, 0, 7); P.ibc(b, -13.6, 0, -4, .1); P.ibc(b, -13.7, 0, -2.6, -.05); P.dumpster(b, A, -13.6, -20.4, .1); P.sandbags(b, -18.2, 22.4, .05, { len: 3 }); P.tarpLoad(b, -16.6, -24, .1, [2.4, 1.35, 1.8]); P.gasRack(b, -21.9 + .2, 9.2 + 6.6, HP);
   // south-west yard
   P.tarpLoad(b, -33, 31, .2, [3, 1.5, 2]); P.palletStack(b, -43, 29.4, .3, 9); jl(-31.4, 24.4, .1, 2); P.pipeStack(b, -45, 33.4, .1, { len: 5 }); P.crate(b, A, -20.2, 0, 34.2, .3); P.crate(b, A, -18.7, 0, 34.6, .1, [1, .8, 1]); P.reel(b, -14.8, 30.6, .3); P.generator(b, A, -11.4, 36.8, .04); jl(-29.6, 36.4, HP, 1);
   // spawn apron
@@ -86,11 +86,11 @@ export function yard(b, A) {
   // crane apron and quay
   jl(13.4, -12.2, .05, 1); jl(24.2, -4.6, HP + .1, 2); jl(34.6, -3.8, .1, 2); P.reel(b, 39.6, -9.4, .2, { r: 1.05, w: 1, cable: 'rubber' }); P.reel(b, 41.4, -8.2, 1.1, { r: .8 }); P.pipeStack(b, 34.6, 3.6, HP + .03, { len: 5.4, r: .24 }); P.sandbags(b, 41.6, 5.6, -.1, { len: 3 }); P.palletStack(b, 32.6, 15.6, .1, 9); P.tarpLoad(b, 32, 19, .15, [2.6, 1.3, 1.9]); P.crate(b, A, 40.6, 0, 11.8, .1, [1.4, 1.15, 1.2]); P.crate(b, A, 40.8, 0, 13.2, .4, [1, .9, 1]); jl(42.2, 24.2, .1, 2); P.reel(b, 46.6, 26.6, 0, { r: .9 }); P.ibc(b, 36.4, 0, 28.6, .2); P.crate(b, A, 35.2, 0, 34.4, .1); jl(38, 36.6, .02, 1); P.sandbags(b, 24.6, 30.8, HP, { len: 3 });
   // north yard
-  jl(-6.8, -24.4, .05, 2); jl(-21.2, -29.4, HP, 2); P.crate(b, A, -9.8, 0, -23.2, .3); P.palletStack(b, 3.2, -23.4, .1, 8); P.reel(b, 4.2, -26.8, .4); P.pipeStack(b, -26.4, -36.2, HP, { len: 5 }); P.sandbags(b, -24.8, -29.6, .3, { len: 3 }); P.tarpLoad(b, -33.8, -35.2, .1, [2.6, 1.4, 1.8], { mat: 'tarp_blue' }); P.ibc(b, -20.4, 0, -36.8, 0); P.dumpster(b, A, 3.4, -37.8, 0); jl(12, -38.2, HP, 1); P.crate(b, A, 21, 0, -38.9, .1, [1.2, 1.1, 1]); P.crate(b, A, 33.6, 0, -38.7, .2); jl(40.6, -38.4, HP, 1);
+  boxTruck(b, A, -7.4, -21.4, HP + .34, { cab: 'metal_painted_white', body: 'container_white' }); for (const [x, y, z, r] of [[4.1, 0, -20.6, .1], [4.15, 1.17, -20.6, .16], [2.75, 0, -21, -.08], [2.75, 1.17, -20.96, -.02]]) P.ibc(b, x, y, z, r); jl(-21.2, -29.4, HP, 2); P.palletStack(b, 3.2, -24.6, .1, 8); P.reel(b, 4.2, -26.8, .4); P.pipeStack(b, -26.4, -36.2, HP, { len: 5 }); P.sandbags(b, -24.8, -29.6, .3, { len: 3 }); P.tarpLoad(b, -33.8, -35.2, .1, [2.6, 1.4, 1.8], { mat: 'tarp_blue' }); P.ibc(b, -20.4, 0, -36.8, 0); P.dumpster(b, A, 3.4, -37.8, 0); jl(12, -38.2, HP, 1); P.crate(b, A, 21, 0, -38.9, .1, [1.2, 1.1, 1]); P.crate(b, A, 33.6, 0, -38.7, .2); jl(40.6, -38.4, HP, 1);
   // back alley
   P.dumpster(b, A, -48.9, 13.4, HP, 'metal_painted_blue'); P.palletStack(b, -46, 7.4, .1, 7); P.crate(b, A, -49, 0, -8, .1); P.crate(b, A, -45.9, 0, -13.6, 0, [1, 1, 1]); P.gasRack(b, -45.55, 4, HP); P.ibc(b, -49.1, 0, 2.6, 0); P.reel(b, -48.8, -17.6, HP, { r: .75 });
   // basin floor
-  P.crate(b, A, 13.4, -5.5, -29.6, .3); P.palletStack(b, 13.2, -20.4, .2, 7, { y: -5.5 }); P.at?.(); for (const [x, z, r] of [[33.5, -17.4, .2], [21, -34.3, 1.5], [44.6, -20.6, .4]]) P.crate(b, A, x, -5.5, z, r, [1.1, 1, 1]);
+  P.crate(b, A, 13.4, -5.5, -29.6, .3); P.palletStack(b, 13.2, -20.4, .2, 7, { y: -5.5 }); for (const [x, z, r] of [[33.5, -17.4, .2], [21, -34.3, 1.5], [44.6, -20.6, .4]]) P.crate(b, A, x, -5.5, z, r, [1.1, 1, 1]);
   b.at(0, -5.5, 0, 0, () => { P.gasRack(b, 27.8, -17.0, 0); P.generator(b, A, 41, -34.4 + 1.6, .1); P.reel(b, 17.6, -18.4, .4, { r: .7 }); });
 }
 

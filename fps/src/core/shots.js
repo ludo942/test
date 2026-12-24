@@ -15,6 +15,16 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    yard: () => pose(-3.4, 0, 21.5, -14, 5),
+    warehouse: () => pose(-28.6, 1, 14.6, 38, 4),
+    warehouse_mezz: () => pose(-39.6, 4.7, 15, -38, -5),
+    dock: () => pose(12.4, -5.5, -18.2, -72, 11),
+    dock_bow: () => pose(3.6, 0, -14.2, -58, 9),
+    quay: () => pose(47, 0, 35.5, 14, 5),
+    alley: () => pose(-47.4, 0, 15, 4, 2),
+    lane_shed: () => pose(-17.8, 0, 24.6, 2, 3),
+    overlook: () => pose(15.2, 3.3, 17.3, 38, -5),
+    north: () => pose(-20.6, 0, -36, -148, 3),
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
