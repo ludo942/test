@@ -1,0 +1,41 @@
+// Every sound in the game by name: how many takes, at what rate, at which mix level, and the pure function that renders a take.
+import { SR, hash, makeRand } from './dsp.js';
+import * as G from './guns.js';
+import * as W from './world.js';
+import * as M from './music.js';
+export const BANK = {};
+const def = (name, n, gainDb, f, o = {}) => { BANK[name] = { n, gain: Math.pow(10, gainDb / 20), sr: SR, f, ...o }; };
+
+for (const [id, g] of Object.entries(G.GUNS)) {
+  def(`gun.${id}.shot`, 5, -3, (r) => G.shot(g, r)); def(`gun.${id}.out`, 3, -11 + 3 * Math.log2(g.tail), (r) => G.tail(g, r, 'out'), { sr: G.TSR }); def(`gun.${id}.in`, 3, -8 + 3 * Math.log2(g.tail), (r) => G.tail(g, r, 'in'), { sr: G.TSR });
+  def(`gun.${id}.far`, 4, -3, (r) => G.far(g, r), { sr: G.TSR }); def(`gun.${id}.mech`, 3, -17, (r) => G.mechOnly(g, r));
+  for (const k of Object.keys(G.FOLEY)) def(`foley.${id}.${k}`, k === 'adsIn' || k === 'adsOut' || k === 'dry' ? 3 : 2, { dry: -12, adsIn: -25, adsOut: -26, pouch: -20, grip: -21, equip: -14, tap: -17, magRelease: -15, magOut: -16, magIn: -12.5, boltBack: -14, boltHome: -12, shellIn: -14 }[k], (r) => G.foley(k, g, r));
+}
+export const SURFACES = ['concrete', 'metal', 'wood', 'dirt', 'water', 'glass'];
+for (const s of SURFACES) for (const [g, lv] of [['walk', -15.5], ['sprint', -12], ['crouch', -23]]) def(`step.${s}.${g}`, 6, lv, (r) => W.footstep(s, g, r));
+for (const [k, n, lv] of [['jump', 3, -17], ['land', 3, -12], ['slide', 2, -14], ['mantle', 2, -16], ['hurt', 5, -9], ['death', 2, -8], ['enemyPain', 6, -15], ['enemyDeath', 5, -12], ['breathIn', 3, -23], ['breathOut', 3, -22], ['heart', 2, -10], ['ringing', 1, -24]]) def(`body.${k}`, n, lv, W.BODY[k], k === 'ringing' ? { sr: W.HSR } : {});
+for (const [k, lv] of Object.entries({ concrete: -8, metal: -8, wood: -9, dirt: -11, water: -10, glass: -8, flesh: -9 })) def(`impact.${k}`, 6, lv, W.IMPACT[k]);
+def('bullet.ricochet', 6, -12, W.ricochet); def('bullet.snap', 6, -4, W.snap); def('bullet.whiz', 5, -9, W.whiz);
+for (const s of SURFACES) def(`shell.${s}`, 5, -25, (r) => W.shell(s, r));
+def('shell.shotgun', 4, -23, (r) => W.shell('wood', r, 2.4));
+def('grenade.pin', 2, -14, W.GRENADE.pin); def('grenade.throw', 3, -16, W.GRENADE.throw); def('grenade.bounce', 4, -10, W.GRENADE.bounce); def('grenade.bounce.metal', 4, -9, (r) => W.GRENADE.bounce(r, 'metal'));
+def('explosion.near', 3, 5, (r) => W.explosion(r)); def('explosion.far', 3, -1, (r) => W.explosion(r, 'far'));
+for (const [k, lv] of Object.entries({ hit: -13, head: -10, kill: -10, hover: -27, click: -18, back: -19, deny: -18, pickup: -15 })) def(`ui.${k}`, k === 'hit' ? 4 : k === 'head' || k === 'kill' ? 3 : 2, lv, W.UI[k]);
+def('amb.wind', 1, -19, W.AMB.wind, { sr: W.AR, loop: true }); def('amb.water', 1, -14, W.AMB.water, { sr: W.AR, loop: true }); def('amb.hum', 1, -22, W.AMB.hum, { sr: W.AR, loop: true });
+for (const [k, n, lv] of [['horn', 2, -20], ['gull', 5, -19], ['creak', 4, -17], ['clang', 4, -20], ['drip', 5, -26]]) def(`amb.${k}`, n, lv, W.AMB[k], k === 'drip' ? {} : { sr: W.HSR });
+for (const k of Object.keys(W.ROOMS)) def(`room.${k}`, 1, 0, (r) => W.room(k, r));
+for (const [k, lv] of Object.entries({ drone: -16, pulse: -11, perc: -14, drive: -14, brass: -15 })) def(`music.${k}`, 1, lv, M.STEMS[k], { sr: M.MSR, loop: true });
+def('music.menu', 1, -12, M.menuTheme, { sr: M.MSR, loop: true });
+for (const [k, lv] of Object.entries({ wave: -11, win: -10, lose: -11, death: -11 })) def(`sting.${k}`, 1, lv, M.STINGS[k], { sr: M.MSR });
+
+export function render(name, v = 0) { const d = BANK[name]; return { name, v, sr: d.sr, ch: d.f(makeRand(hash(name) + v * 7919)) }; }
+
+// Load order: what the first seconds of play need comes first, takes interleaved so every sound exists before any has all its variations.
+const takes = (names, from = 0, to = 99) => { const o = []; for (let v = from; v < to; v++) { let any = false; for (const n of names) if (v < BANK[n].n) { o.push([n, v]); any = true; } if (!any) break; } return o; };
+const all = (re) => Object.keys(BANK).filter((k) => re.test(k));
+export const gunNames = (id) => [...all(new RegExp(`^(gun|foley)\\.${id}\\.`))].filter((n) => !/shellIn/.test(n) || id === 'shotgun');
+export function loadPlan(guns = ['rifle', 'pistol'], hostile = 'hostile') {
+  const first = [...guns.flatMap(gunNames), ...all(new RegExp(`^gun\\.${hostile}\\.(shot|far)`)), ...all(/^(step\.concrete|impact|bullet|body|ui|room)\./)], rest = all(/^(step|shell|grenade|explosion)/).filter((n) => !first.includes(n));
+  return [...takes(all(/^(ui\.(hover|click|back)|music\.menu)/)), ...takes(first, 0, 2), ...takes(all(/^(explosion|shell\.concrete|amb\.(wind|water|hum))/), 0, 1), ...takes(all(/^(music\.(?!menu)|sting)/)), ...takes(rest, 0, 2), ...takes(first, 2), ...takes(rest, 2), ...takes(all(/^amb\./))]
+    .filter((e, i, a) => a.findIndex((q) => q[0] === e[0] && q[1] === e[1]) === i);
+}
