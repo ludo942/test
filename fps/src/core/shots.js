@@ -15,6 +15,7 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    ...Object.fromEntries(Object.entries({ materials: 'wide', materials_close: 'close:concrete_wall', materials_graze: 'graze:container_red', materials_mid: 'mid:container_red', materials_ground: 'ground:asphalt_wet', materials_floors: 'floors', materials_puddle: 'puddle', materials_decals: 'decals', materials_signs: 'signs', materials_glass: 'glass' }).map(([k, v]) => [k, () => ctx.materials.gallery(v)])),
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
