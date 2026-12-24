@@ -1,6 +1,6 @@
 """Assembles the three soldiers from body, cloth and hand-built kit. Each piece has a dense and a game version plus skin weights."""
 from forms import *
-import guns, pickle, time
+import guns, pickle, time, folds
 V, F, G, J, NAMES, W = pickle.load(open(f'{WORK}/body.pkl', 'rb'))
 BODY = np.array(sorted({v for i, x in enumerate(G) if x == 'body' for v in F[i]}))
 VEST = {'Spine2': .7, 'Spine1': .3}
@@ -11,7 +11,7 @@ def smooth(o, it, fac=.5, keep_boundary=True):
     bm = bmesh.new(); bm.from_mesh(o.data); vs = [v for v in bm.verts if not (keep_boundary and v.is_boundary)]
     for _ in range(it): bmesh.ops.smooth_vert(bm, verts=vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(o.data); bm.free(); return o
-def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, v, f)
+def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, folds.slim(n, v), f)
 def cutz(o, lo=-9, hi=9):
     bm = bmesh.new(); bm.from_mesh(o.data)
     for z, n in ((lo, -1), (hi, 1)):
@@ -77,15 +77,23 @@ def many(*ms): return lambda hi: [x for m in ms for x in m(hi)]
 def one(m, fn): return lambda hi: [(m, fn(hi))]
 
 # ---- body-derived ---------------------------------------------------------------------------------------------------
-def pants(k, S, mt='camo'):
-    o = loadcloth('pants'); mod(o, 'SUBSURF', levels=1); freeze(o); recalc(o, 0); a = co(o); n = normals(o); setco(o, a + n * (fbm(a * [1, 1, 2], 26, 4) * .0016 + fbm(a, 70, 2, 3) * .0005)[:, None])
+def pants(k, S, mt='camo', pads=True, seed=1):
+    o = loadcloth('pants'); mod(o, 'SUBSURF', levels=2); freeze(o); recalc(o, 0); folds.trousers(o, seed, pads)
     for sx in (-1, 1):                                # cargo pockets become part of the trouser leg
         c = np.array([sx * .235, -.0, .74]); h, nn = S['pants'].ray(c + [sx * .2, 0, 0], (-sx, 0, 0)); ang = 90 * sx
-        k.add(f'cargo{sx}', 'body', at(pouch((.15, .024, .17), .007, (mt, mt), .055, 0, .0035, 11 + sx, n=3), h - [sx * .001, 0, 0], (0, sx * -5, ang)))
-    k.add('pants', 'body', [(mt, o)], 6000, cull=True)
-def shirt(k, mt='camo'):
-    o = cutz(loadcloth('shirt'), 1.0); mod(o, 'SUBSURF', levels=1); freeze(o); recalc(o, 0); a = co(o); n = normals(o); setco(o, a + n * (fbm(a, 30, 4) * .0014 + fbm(a, 80, 2, 3) * .0004)[:, None])
-    k.add('shirt', 'body', [(mt, o)], 5600, cull=True)
+        q = k.add(f'cargo{sx}', 'body', at(pouch((.15, .024, .17), .007, (mt, mt), .055, 0, .0035, 11 + sx, n=3), h - [sx * .001, 0, 0], (0, sx * -5, ang))); folds.tag(q, np.zeros(len(q.data.vertices)), np.full(len(q.data.vertices), 10. + (sx > 0)))
+    k.add('pants', 'body', [(mt, o)], 8200, cull=True)
+def shirt(k, mt='camo', seed=1, S=None, pockets=False):
+    o = cutz(loadcloth('shirt'), 1.0); mod(o, 'SUBSURF', levels=2); freeze(o); recalc(o, 0); folds.combat_shirt(o, seed); k.add('shirt', 'body', [(mt, o)], 8000, cull=True)
+    if pockets:
+        for s, sg in (('Left', 1), ('Right', -1)):
+            a, b = J[s + 'Arm']['head'], J[s + 'ForeArm']['head']; ax = (b - a) / np.linalg.norm(b - a); out = np.array([sg, .0, .0]) - ax * ax[0] * sg; out /= np.linalg.norm(out); c = a + ax * .125; h, nn = S['shirt'].ray(c + out * .2, -out); R = np.stack([np.cross(-ax, out) * -1, -out, -ax], 1)
+            def mk(hi, h=h, R=R, sg=sg):
+                r = pouch((.082, .016, .115), .004, (mt, mt), .038, 0, .0025, 30 + sg, r=.005, n=3)(hi) + [('velcro', softbox((.06, .003, .05), .001, (8, 1, 8) if hi else (2, 1, 1), 2 if hi else 1, lambda P: P + [0, -.0125, -.012]))]
+                if sg > 0: r.append(('patch', softbox((.048, .003, .034), .001, (8, 1, 6) if hi else (2, 1, 1), 2 if hi else 1, lambda P: P + [0, -.0145, -.012])))
+                for m, o in r: a_ = co(o).astype(float); a_[:, 1] += (a_[:, 0] ** 2) * 7; setco(o, a_ @ R.T + h + out * .004)
+                return r
+            k.add(s + 'ArmPocket', 'body', mk)
 def gloves(k, S, m='glove', plate=True):
     hi_ = [NAMES.index(n) for n in NAMES if 'Hand' in n]
     for s, sg in (('Left', 1), ('Right', -1)):
@@ -149,16 +157,16 @@ def strap(k, name, w, S, c, axis, R, width=.03, thick=.0028, off=.003, n=48, m='
     lp, ln = S.loop(c, axis, R, n, 3, off, ref=ref); k.add(name, w, lambda hi: [(m, ribbon(lp[::1 if hi else step], ln[::1 if hi else step], width, thick, True, k=2 if hi else 1, ridges=5))]); return lp, ln
 def kneepads(k, S, shell='plastic'):
     for s, sg in (('Left', 1), ('Right', -1)):
-        kn = J[s + 'Leg']['head']; ax = J[s + 'Foot']['head'] - J[s + 'UpLeg']['head']; ax /= np.linalg.norm(ax); w = {s + 'Leg': .68, s + 'UpLeg': .32}; ss_ = S['pants']; fr, _ = ss_.ray(kn + [0, -.3, 0], (0, 1, 0)); R = np.linalg.norm(fr[:2] - kn[:2]) * .92 + .005
+        kn = J[s + 'Leg']['head']; ax = J[s + 'Foot']['head'] - J[s + 'UpLeg']['head']; ax /= np.linalg.norm(ax); w = {s + 'Leg': .52, s + 'UpLeg': .48}; ss_ = S['pants']; fr, _ = ss_.ray(kn + [0, -.3, 0], (0, 1, 0)); R = np.linalg.norm(fr[:2] - kn[:2]) * .92 + .005
         def bend(P, r0): a = P[:, 0] / r0; r = r0 - P[:, 1]; return np.column_stack([np.sin(a) * r, -np.cos(a) * r, P[:, 2]])
         def pad(hi, R=R):
             sz = np.array((.165, .016, .215)); H = sz / 2
             def h(P, N): f = N[:, 1] < -.5; return f * (seam(P, H, .008, .0014) + .0012 * np.cos(P[:, 0] * 260) * np.cos(P[:, 2] * 260) * (np.abs(P[:, 0]) > .05)) + fbm(P, 30, 3) * .001
-            def d(P): P = P.copy(); P[:, 0] *= 1 - .22 * np.abs(P[:, 2] / H[2]) ** 2.5; P[:, 1] -= .008 * (1 - (P[:, 2] / H[2]) ** 2); P[:, 1] += -.022 * ss(.02, .1, P[:, 2]) ; return bend(P, R + .004)
+            def d(P): P = P.copy(); P[:, 0] *= 1 - .22 * np.abs(P[:, 2] / H[2]) ** 2.5; P[:, 1] -= .008 * (1 - (P[:, 2] / H[2]) ** 2); P[:, 1] += .012 * ss(.05, .107, np.abs(P[:, 2])) + .010 * ss(.045, .082, np.abs(P[:, 0])); return bend(P, R + .001)
             r = [('cordura', softbox(sz, .006, (52, 3, 66) if hi else (5, 1, 3), 4 if hi else 1, d, h if hi else None))]
             sz2 = np.array((.118, .016, .15)); H2 = sz2 / 2
             def h2(P, N): f = (N[:, 1] < -.4); e = (P[:, 0] / H2[0]) ** 2 + (P[:, 2] / H2[2]) ** 2; g = np.abs(((P[:, 2] + np.abs(P[:, 0]) * .45) / .021) % 1 - .5); return f * (-.0022 * ss(.12, .03, g) * (e < .62) * (e > .12) + .0018 * ss(.95, .8, e))
-            def d2(P): P = P.copy(); P[:, 0] *= 1 - .34 * np.abs(P[:, 2] / H2[2]) ** 2.2; P[:, 1] -= .013 + .015 * (1 - (P[:, 2] / H2[2]) ** 2) * (1 - (P[:, 0] / H2[0]) ** 2); P[:, 1] += -.018 * ss(.02, .1, P[:, 2]); return bend(P, R + .006)
+            def d2(P): P = P.copy(); P[:, 0] *= 1 - .34 * np.abs(P[:, 2] / H2[2]) ** 2.2; P[:, 1] -= .013 + .015 * (1 - (P[:, 2] / H2[2]) ** 2) * (1 - (P[:, 0] / H2[0]) ** 2);  return bend(P, R + .006)
             r.append((shell, softbox(sz2, .007, (60, 4, 74) if hi else (4, 1, 4), 4 if hi else 1, d2, h2 if hi else None)))
             for m, o in r:                              # align with the leg
                 q = Vector((0, 0, -1)).rotation_difference(Vector(ax)).to_matrix(); setco(o, co(o) @ np.array(q).T + kn + [0, .0, .0])
@@ -271,18 +279,34 @@ def gaiter(k, seed=1, big=1., m='knit'):
 HC = np.array([0, -.052, 1.735]); HW = {'Head': 1}; EYE = 1.712
 def headmesh(it=10, inf=.003, zlo=1.53): 
     o = bodypart('head', lambda v: V[v][2] > zlo and abs(V[v][0]) < .13 and V[v][1] > -.2); a = co(o); ear = (np.abs(a[:, 0]) > .07) & (np.abs(a[:, 2] - 1.70) < .05); a[ear, 0] = np.sign(a[ear, 0]) * (.07 + (np.abs(a[ear, 0]) - .07) * .25); setco(o, a); smooth(o, it, .5); mod(o, 'SUBSURF', levels=2); freeze(o); recalc(o, 0); a = co(o); n = normals(o); setco(o, a + n * inf); return o
+EYES = np.array([np.mean([V[v] for i, x in enumerate(G) if x == g for v in F[i]], 0) for g in ('helper-l-eye', 'helper-r-eye')])
 def balaclava(k, S, m='knit', skin=False):
     o = headmesh(14, .0035); bm = bmesh.new(); bm.from_mesh(o.data); mv = [v for v in bm.verts if 1.6 < v.co.z < 1.672 and v.co.y < -.1 and abs(v.co.x) < .05 and not v.is_boundary]
     for _ in range(60): bmesh.ops.smooth_vert(bm, verts=mv, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bm.to_mesh(o.data); bm.free(); a = co(o); n = normals(o); e = np.exp(-(((a[:, 2] - EYE) / .02) ** 2)) * (a[:, 1] < -.08); setco(o, a + n * (np.abs(fbm(a * [1, 1, 1.7], 20, 3, 2)) * .003 - .001 + .002 * ss(EYE - .028, EYE - .034, a[:, 2]) * (a[:, 1] < -.05))[:, None])
-    part = (m, o)
-    if skin: part = two(o, m, 'skin', lambda c, nn: (c[:, 2] > EYE - .03) & (c[:, 1] < .02))
-    k.add('balaclava', 'head', [part], 1500, cull=True); S['head'] = Surf([k.p[-1]['hi']])
+    bm.to_mesh(o.data); bm.free()
+    if skin:                                          # bare face in an eye slot, with real lids and eyes behind the knit
+        f = bodypart('face', lambda v: abs(V[v][0]) < .078 and 1.655 < V[v][2] < 1.775 and V[v][1] < -.075); mod(f, 'SUBSURF', levels=3); freeze(f); recalc(f, 0); T = Surf([f]); a = co(o); n = normals(o)
+        for i in np.nonzero((a[:, 1] < -.085) & (np.abs(a[:, 0]) < .074) & (a[:, 2] > 1.66) & (a[:, 2] < 1.77))[0]:
+            h, _ = T.ray(a[i] + [0, -.08, 0], (0, 1, 0), .16)
+            if h is not None: a[i, 1] = min(a[i, 1], h[1] - .0028)
+        setco(o, a); mod(o, 'SMOOTH', iterations=2, factor=.5); mod(o, 'SUBSURF', levels=1); freeze(o)
+        bm = bmesh.new(); bm.from_mesh(o.data); hole = lambda p: (abs(p.x) / .060) ** 3 + (abs(p.z - EYE - .001) / (.0205 - .004 * math.exp(-(p.x / .014) ** 2) * (p.z < EYE))) ** 2.6
+        bmesh.ops.delete(bm, geom=[x for x in bm.faces if x.calc_center_median().y < -.07 and hole(x.calc_center_median()) < 1], context='FACES'); e = [x for x in bm.edges if x.is_boundary and x.verts[0].co.y < -.07 and x.verts[0].co.z > 1.66]; 
+        for it, (dy, sc) in enumerate(((.0, 1.0), (.006, .985))):
+            q = bmesh.ops.extrude_edge_only(bm, edges=e)['geom']; vs = [v for v in q if isinstance(v, bmesh.types.BMVert)]; e = [x for x in q if isinstance(x, bmesh.types.BMEdge)]
+            for v in vs: v.co.y += dy; v.co.x *= sc
+        bm.to_mesh(o.data); bm.free(); recalc(o, 0); mat_eye = [place(e_, tuple(c)) for c in EYES for e_ in (lathe([(-.0117 * math.cos(t), .0117 * math.sin(t) + 1e-5) for t in np.linspace(0, math.pi, 24)], 32, (0, 0, 0), 'y'),)]
+        k.add('face', HW, [('skin', f)], 1300, cull=True)
+        k.add('eyes', HW, lambda hi: [('eye', place(lathe([(-.0117 * math.cos(t), .0117 * math.sin(t) + 1e-5) for t in np.linspace(0, math.pi, 24 if hi else 8)], 40 if hi else 12, (0, 0, 0), 'y'), tuple(c))) for c in EYES]); [bpy.data.objects.remove(x) for x in mat_eye]
+    a = co(o); n = normals(o); h = folds.knit_folds(o, 3); rim = 0
+    if skin: d = (np.abs(a[:, 0]) / .060) ** 3 + (np.abs(a[:, 2] - EYE - .001) / .0205) ** 2.6; rim = .0022 * np.exp(-((d - 1.35) / .3) ** 2) * (a[:, 1] < -.07)
+    setco(o, a + n * (h + fbm(a * [1, 1, 1.7], 34, 3, 2) * .0012 + rim)[:, None])
+    k.add('balaclava', 'head', [(m, o)], 2000, cull=True); S['head'] = Surf([k.p[-1]['hi']])
 RH = np.array([.107, .1345, .118]); E2 = 2 / 2.25
 def hdir(phi, el): ce, se = np.cos(el), np.sin(el); f = lambda x: np.sign(x) * np.abs(x) ** E2; cc = f(ce); return np.column_stack([f(np.sin(phi)) * cc * RH[0], -f(np.cos(phi)) * cc * RH[1], f(se) * RH[2]])
 def hedge(phi): c = np.cos(phi); s = np.abs(np.sin(phi)); return np.interp(np.abs((phi + np.pi) % (2 * np.pi) - np.pi), np.radians([0, 35, 60, 78, 100, 125, 150, 180]), [.13, .14, .16, .25, .24, .02, -.22, -.3])
 def helmpt(phi, el, off=0.): P = hdir(np.atleast_1d(phi), np.atleast_1d(el)); n = P / RH ** 2; n /= np.linalg.norm(n, axis=1, keepdims=True); return HC + P + n * off, n
-def helmet(k, m='camo', cover=True):
+def helmet(k, m='camo', cover=True, shroud=True):
     def mk(hi):
         def fn(U, Vv):
             phi = U * 2 * np.pi; t = Vv; e0 = hedge(phi); out = t < .72; te = np.where(out, 1 - t / .72, np.where(t < .8, 0, (t - .8) / .2 * .7)); el = e0 + (np.pi / 2 - .0005 - e0) * te; P, n = helmpt(phi, el); off = np.where(out, .0, np.where(t < .76, -.004, -.0095)) + .0022 * np.exp(-((te * (np.pi / 2 - e0)) / .035) ** 2) * out
@@ -298,7 +322,7 @@ def helmet(k, m='camo', cover=True):
             if hi: r += [('plastic', ribbon(*[x for x in (lambda q: helmpt(q, np.interp(np.degrees(np.abs(q)), [52, 75, 100, 128], [.27, .36, .35, .16]), .0085))(np.radians(np.linspace(a, a + 7, 4)) * sx)], .015, .0018, k=2)) for a in range(56, 122, 11)]
         return r
     k.add('rails', HW, rails); p, n = helmpt(0., .62, .001); pit = math.degrees(math.atan2(n[0][2], -n[0][1]))
-    k.add('shroud', HW, at(lambda hi: [('gun', softbox((.042, .009, .046), .004, (8, 2, 8) if hi else (1, 1, 1), 3 if hi else 1)), ('gun', box((.022, .008, .03), (0, -.0065, 0), .002, 3 if hi else 1))] + ([('foam', box((.012, .004, .014), (0, -.0108, .0), .001, 1))] if hi else []), p[0] - n[0] * -.003, (-pit, 0, 0)))
+    if shroud: k.add('shroud', HW, at(lambda hi: [('gun', softbox((.042, .009, .046), .004, (8, 2, 8) if hi else (1, 1, 1), 3 if hi else 1)), ('gun', box((.022, .008, .03), (0, -.0065, 0), .002, 3 if hi else 1))] + ([('foam', box((.012, .004, .014), (0, -.0108, .0), .001, 1))] if hi else []), p[0] - n[0] * -.003, (-pit, 0, 0)))
     p, n = helmpt(np.pi, .28, .012); pit = math.degrees(math.atan2(n[0][2], n[0][1])); k.add('battery', HW, at(pouch((.075, .026, .045), .003, seed=70, r=.006), p[0], (-pit, 0, 180)))
     p, n = helmpt(np.pi * .82, 1.0, .006); k.add('strobe', HW, at(lambda hi: [('plastic', softbox((.026, .012, .05), .005, (4, 2, 6) if hi else (1, 1, 1), 3 if hi else 1))], p[0], (-math.degrees(math.atan2(n[0][2], n[0][1])), 0, 180 - 22)))
     if not cover:
@@ -309,7 +333,7 @@ def chinstrap(k, S):
         for i, pts in enumerate(((a, (a + j) / 2, j, (j + c) / 2 + [sx * .012, 0, -.004], c), (b, (b + j) / 2, j))):
             q = spline(pts, 24); s = [S['head'].near(x) for x in q]; q2 = np.array([h + n * .0015 for h, n in s]); nn = np.array([n for _, n in s]); q2[:2] = q[:2] * .5 + q2[:2] * .5
             for _ in range(3): q2[1:-1] = (q2[:-2] + 2 * q2[1:-1] + q2[2:]) / 4
-            k.add(f'chin{sx}{i}', HW, lambda hi, q2=q2, nn=nn: [('webbing', ribbon(q2[::1 if hi else 4], nn[::1 if hi else 4], .017, .0025, k=2 if hi else 1, ridges=3))])
+            k.add(f'chin{sx}{i}', HW, lambda hi, q2=q2, nn=nn: [('webbing', ribbon(q2[::1 if hi else 4], nn[::1 if hi else 4], .018, .0040, k=2 if hi else 1, ridges=3))])
 def headset(k, mic=1, band=False, x=.092):
     for sx in (-1, 1):
         def cup(hi):
@@ -320,7 +344,10 @@ def headset(k, mic=1, band=False, x=.092):
         k.add(f'arm{sx}', HW, lambda hi, sx=sx: [('steel', tube([(sx * (x + .016), -.012, 1.73), (sx * (x + .021), -.014, 1.755), (sx * (x + .012), -.02, 1.79)] if not band else [(sx * (x + .016), -.012, 1.73), (sx * (x + .012), -.012, 1.79), (sx * .06, -.012, 1.846), (0, -.012, 1.862)], .0032 if not band else .006, 16 if hi else 6, 8 if hi else 5))])
     k.add('mic', HW, lambda hi: [('plastic', tube([(mic * (x + .018), -.035, 1.675), (mic * .09, -.09, 1.655), (mic * .062, -.15, 1.64), (mic * .03, -.182, 1.637)], .0026, 24 if hi else 9, 8 if hi else 4)), ('foam', place(softbox((.026, .014, .014), .0065, (4, 2, 2) if hi else (1, 1, 1), 4 if hi else 1), (mic * .024, -.186, 1.636), (0, 0, mic * -18)))])
 def bendface(P, R): a = P[:, 0] / R; r = R - P[:, 1]; return np.column_stack([np.sin(a) * r, -np.cos(a) * r, P[:, 2]])
-def goggles(k, S):
+def goggles(k, S, up=0.):
+    def lift(P):                                      # parked on the front of the helmet
+        if not up: return P
+        q = P - HC + [0, -.011, .024]; c_, s_ = math.cos(up), math.sin(up); return HC + np.column_stack([q[:, 0], q[:, 1] * c_ + q[:, 2] * s_, -q[:, 1] * s_ + q[:, 2] * c_])
     R = .098; c = np.array([0, -.068, EYE - .001])
     def mk(hi):
         sz = np.array((.186, .034, .078)); H = sz / 2; shape = lambda x, z: np.where(z < 0, 1, 1); nose = lambda P: .016 * np.exp(-(P[:, 0] / .017) ** 2) * ss(.0, -.036, P[:, 2])
@@ -329,14 +356,14 @@ def goggles(k, S):
             e = np.maximum(np.abs(P[:, 0]) / .082, np.abs(P[:, 2] - .001) / .0285); f = N[:, 1] < -.5; return f * (-.0045 * ss(1.0, .97, e) + .0006 * (np.abs(e - 1.08) < .03)) + (np.abs(N[:, 2]) > .6) * -.0022 * ss(.3, .15, np.abs((P[:, 0] / .011) % 1 - .5)) * (np.abs(P[:, 0]) < .075)
         o = softbox(sz, .008, (120, 8, 56) if hi else (8, 1, 2), 5 if hi else 1, None, h if hi else None); r = None
         if hi: r = two(o, 'rubber', 'lens', lambda q, n: (n[:, 1] < -.7) & (np.maximum(np.abs(q[:, 0]) / .082, np.abs(q[:, 2] - .001) / .0285) < .97))
-        setco(o, d(co(o).astype(float)) + c); return [r or ('rubber', o)]
+        setco(o, lift(d(co(o).astype(float)) + c)); return [r or ('rubber', o)]
     k.add('goggles', HW, mk)
     pts, nr = [], []
     for a in np.radians(np.linspace(68, 292, 40)): 
-        z = np.interp(math.degrees(a), [68, 100, 180, 260, 292], [EYE + .004, 1.76, 1.768, 1.76, EYE + .004]); el = math.asin(np.clip((z - HC[2]) / RH[2], -.3, .9)); p, n = helmpt(a, el, .0032); q = p[0] + n[0] * (.006 if 75 < math.degrees(a) < 130 or 230 < math.degrees(a) < 285 else 0); pts.append(q); nr.append(n[0])
-    pts = np.array(pts); pts[0] = [math.sin(math.radians(56)) * .112, -.068 - math.cos(math.radians(56)) * .112, EYE]; pts[-1] = pts[0] * [-1, 1, 1]
+        z = np.interp(math.degrees(a), [68, 100, 180, 260, 292], [EYE + .004, 1.76, 1.768, 1.76, EYE + .004] if not up else [1.785, 1.775, 1.765, 1.775, 1.785]); el = math.asin(np.clip((z - HC[2]) / RH[2], -.3, .9)); p, n = helmpt(a, el, .0032); q = p[0] + n[0] * (.006 if 75 < math.degrees(a) < 130 or 230 < math.degrees(a) < 285 else 0); pts.append(q); nr.append(n[0])
+    pts = np.array(pts); pts[0] = [math.sin(math.radians(56)) * .112, -.068 - math.cos(math.radians(56)) * .112, EYE]; pts[0] = lift(pts[:1])[0]; pts[-1] = pts[0] * [-1, 1, 1]
     for _ in range(4): pts[1:-1] = (pts[:-2] + 2 * pts[1:-1] + pts[2:]) / 4
-    nr = np.array(nr); k.add('gstrap', HW, lambda hi: [('elastic', ribbon(pts[::1 if hi else 3], nr[::1 if hi else 3], .032, .0024, k=2 if hi else 1, ridges=7))])
+    nr = np.array(nr); k.add('gstrap', HW, lambda hi: [('elastic', ribbon(pts[::1 if hi else 3], nr[::1 if hi else 3], 0.032, .0042, k=2 if hi else 1, ridges=7))])
 def glasses(k):
     R = .083; c = np.array([0, -.082, EYE + .001])
     def mk(hi):
@@ -407,11 +434,11 @@ def heavy(k, S):
 
 def build(kind):
     reset(); k = Kit(); S = {}; pn, sh = loadcloth('pants'), loadcloth('shirt'); S['pants'] = Surf([pn]); S['shirt'] = Surf([sh]); bm = bmesh.new(); bm.from_mesh(sh.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs(v.co.x) > .19], context='VERTS'); bm.to_mesh(sh.data); bm.free(); S['torso'] = Surf([sh, pn]); bpy.data.objects.remove(pn); bpy.data.objects.remove(sh)
-    pants(k, S, 'camo2' if kind != 'rifle' else 'camo'); shirt(k, 'camo' if kind != 'marks' else 'plain'); gloves(k, S); boots(k); belt(k, S)
+    pants(k, S, 'camo2' if kind != 'rifle' else 'camo', kind != 'marks', {'rifle': 1, 'breach': 5, 'marks': 9}[kind]); sd = {'rifle': 1, 'breach': 5, 'marks': 9}[kind]; shirt(k, 'camo' if kind != 'marks' else 'plain', sd, S, kind == 'rifle'); gloves(k, S); boots(k); belt(k, S)
     if kind != 'marks': kneepads(k, S)
-    balaclava(k, S, skin=kind == 'marks')
+    balaclava(k, S, skin=kind != 'breach')
     if kind == 'rifle':
-        carrier(k, S); frontmags(k); admin(k); r = radio(k, 1); sidepouches(k, 1); sidepouches(k, -1, False, 52); helmet(k); chinstrap(k, S); headset(k); goggles(k, S); gaiter(k); pack(k, (.24, .075, .36), 1.275)
+        carrier(k, S); frontmags(k); admin(k); r = radio(k, 1); sidepouches(k, 1); sidepouches(k, -1, False, 52); helmet(k, shroud=False); chinstrap(k, S); headset(k); goggles(k, S, .47); gaiter(k); pack(k, (.24, .075, .36), 1.275)
         cable(k, 'cableA', [r + [-.03, -.0, .12], (.165, .0, 1.4), (.125, -.13, 1.43), (.112, -.178, 1.4)]); cable(k, 'cableB', [(.1, -.178, 1.395), (.075, -.17, 1.46), (.1, -.08, 1.545), (.106, .012, 1.6), (.106, .0, 1.665)], .0026, {'Spine2': .5, 'Neck': .2, 'Head': .3})
     if kind == 'breach':
         carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S); nvg(k); gaiter(k, 3, .8); pack(k, (.23, .06, .3), 1.29)
@@ -427,7 +454,7 @@ def build(kind):
         if o.name not in keep: bpy.data.objects.remove(o)
     return k, pts
 if __name__ == '__main__':
-    pal = {'camo': (.17, .16, .11), 'camo2': (.12, .12, .085), 'plain': (.16, .15, .12), 'cordura': (.13, .115, .08), 'webbing': (.17, .15, .1), 'knit': (.05, .05, .045), 'leather': (.2, .15, .09), 'rubber': (.02, .02, .02), 'glove': (.06, .055, .045), 'packcloth': (.12, .11, .08), 'skin': (.5, .32, .24), 'lens': (.02, .025, .03), 'shell': (.05, .05, .052), 'velcro': (.1, .09, .07), 'patch': (.3, .28, .2), 'polyt': (.22, .17, .11), 'brass': (.6, .4, .15), 'olive': (.09, .1, .06), 'chem': (.3, .7, .3), 'elastic': (.05, .05, .05), 'lace': (.08, .07, .05), 'foam': (.02, .02, .02), 'bungee': (.05, .05, .04)}
+    pal = {'camo': (.17, .16, .11), 'camo2': (.12, .12, .085), 'plain': (.16, .15, .12), 'cordura': (.13, .115, .08), 'webbing': (.17, .15, .1), 'knit': (.05, .05, .045), 'leather': (.2, .15, .09), 'rubber': (.02, .02, .02), 'glove': (.06, .055, .045), 'packcloth': (.12, .11, .08), 'skin': (.5, .32, .24), 'lens': (.02, .025, .03), 'shell': (.05, .05, .052), 'eye': (.6, .6, .58), 'velcro': (.1, .09, .07), 'patch': (.3, .28, .2), 'polyt': (.22, .17, .11), 'brass': (.6, .4, .15), 'olive': (.09, .1, .06), 'chem': (.3, .7, .3), 'elastic': (.05, .05, .05), 'lace': (.08, .07, .05), 'foam': (.02, .02, .02), 'bungee': (.05, .05, .04)}
     for kind in sys.argv[1:] or ['rifle', 'breach', 'marks']:
         t = time.time(); k, P = build(kind); print(kind, 'built', round(time.time() - t), 'tris', sum(sum(len(p.vertices) - 2 for p in x['lo'].data.polygons) for x in k.p), 'hi', sum(len(x['hi'].data.polygons) for x in k.p)); print(sorted(((x['name'], sum(len(p.vertices) - 2 for p in x['lo'].data.polygons)) for x in k.p), key=lambda x: -x[1])[:24])
         for m in bpy.data.materials: m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*pal.get(m.name, (.03, .03, .033)), 1); b.inputs['Roughness'].default_value = .12 if m.name in ('lens', 'glass') else .45 if m.name in ('gun', 'steel', 'plastic', 'shell') else .85
