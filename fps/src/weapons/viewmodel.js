@@ -7,6 +7,7 @@ import { loadHand, Hand, clothMaterial, CHAIN } from './models/hand.js';
 import { buildWatch, buildGrenade } from './models/props.js';
 import kestrel from './models/kestrel.js';
 import { RIGS } from './viewmodel-rigs.js';
+import GRIPS from './viewmodel-grips.js';
 import { Spring, sampleTrack, wrist, solveGrip, smooth, smoother, clamp01, damp } from './viewmodel-anim.js';
 
 const { Vector3, Quaternion, Matrix4, Euler, MathUtils } = THREE;
@@ -28,8 +29,8 @@ export async function createViewmodel(ctx) {
     const vol = buildVolume(Object.values(geos)), o = { camo: d.camo, seed: d.seed || 0, wear: d.wear }, main = mats.make(vol, o), loose = mats.make(vol, o), dec = buildDecals(d.decals), tri = Object.values(d.parts).reduce((a, b) => a + b.tris, 0);
     for (const k in geos) { const p = parts[k] = new THREE.Group(), m = new THREE.Mesh(geos[k], k === 'mag' ? loose : main); m.castShadow = m.receiveShadow = true; const pv = d.pivots?.[k]; if (pv) { p.position.set(...pv).multiplyScalar(.001); m.position.copy(p.position).negate(); } p.userData.home = p.position.clone(); p.add(m); if (dec[k]) { dec[k].position.copy(m.position); p.add(dec[k]); } group.add(p); }
     const spare = parts.mag.clone(); spare.visible = false; group.add(spare); const glass = d.glass.map((s) => { const q = (s.kind === 'scope' ? scopeGlass : reflexGlass)(s, s.style); (s.part ? parts[s.part] : group).add(q.group); if (s.kind === 'scope') group.add(objectiveGlass({ r: s.rf, y: s.y, uFront: s.uFront })); return q; });
-    // grips are solved once against the rest-pose volume
-    const G = {}; for (const n in K.grips) { const q = K.grips[n], left = n !== 'right', H = left ? L.h : R.h, M = wrist(q.p, q.f, q.d, left); G[n] = { m: M, pose: q.pose ? Float32Array.from(q.pose) : solveGrip(H, M, vol.dist, q.solve) }; }
+    // grips are baked by build/grips.mjs; unbaked ones are solved here
+    const G = {}; for (const n in K.grips) { const q = K.grips[n], left = n !== 'right', H = left ? L.h : R.h, B = GRIPS[id]?.[n], M = B ? new Matrix4().fromArray(B.m) : wrist(q.p, q.f, q.d, left); G[n] = { m: M, pose: B ? Float32Array.from(B.pose) : q.pose ? Float32Array.from(q.pose) : solveGrip(H, M, vol.dist, q.solve) }; }
     group.visible = false; rig.add(group); const s = d.sight, ads = new Vector3(0, -s.y * .001, s.u * .001 - s.eye * .001); return { id, d, K, group, parts, spare, glass, G, vol, main, loose, ads, tri, lastRound: 1 };
   }
   for (const id in MODELS) if (RIGS[id]) guns[id] = build(id);
@@ -42,7 +43,7 @@ export async function createViewmodel(ctx) {
   const mixM = (out, a, b, k) => { a.decompose(v, q1, s1); b.decompose(v2, q2, s1); return out.compose(v.lerp(v2, k), q1.slerp(q2, k), s1.set(1, 1, 1)); };
 
   const vm = {
-    root, guns, eject: { position: new Vector3(), velocity: new Vector3(), length: .045, radius: .0048 }, throwAt: .56,
+    root, guns, hands: { left: L.h, right: R.h }, eject: { position: new Vector3(), velocity: new Vector3(), length: .045, radius: .0048 }, throwAt: .56,
     get weapon() { return gun.id; }, get action() { return act?.name || null; }, get busy() { return !!act; },
     setWeapon(d) { def = d; const g = guns[d.id] || guns.kestrel; if (!root.userData.ready) { root.userData.ready = true; show(g); equipT = 1; return; } if (g === gun && !pending) { equipT = 0; return; } pending = g; holster = Math.max(holster, .001); act = null; },
     fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; vm.ejectWorld(vm.eject); },
@@ -52,12 +53,12 @@ export async function createViewmodel(ctx) {
     toWorld(o) { const c = ctx.camera, k = Math.tan(MathUtils.degToRad(c.fov) / 2) / c.zoom / (Math.tan(MathUtils.degToRad(ctx.viewCamera.fov) / 2) / ctx.viewCamera.zoom); o.x *= k; o.y *= k; return o.applyMatrix4(c.matrixWorld); },
     muzzleWorld(o = new Vector3()) { return vm.toWorld(vm.muzzleView(o)); },
     muzzleView(o = new Vector3()) { return o.set(...gun.d.muzzle).multiplyScalar(.001).applyMatrix4(GM); },
-    ejectWorld(e) { const d = gun.d; vm.toWorld(e.position.set(...d.eject).multiplyScalar(.001).applyMatrix4(GM)); e.velocity.set(...d.ejectDir).normalize().multiplyScalar(2.6 + Math.random() * .9).transformDirectionKeep(GM).transformDirectionKeep(ctx.camera.matrixWorld); e.length = d.caseMm * .001; e.radius = d.caseR * .001; return e; },
+    ejectWorld(e) { const d = gun.d; vm.toWorld(e.position.set(...d.eject).multiplyScalar(.001).applyMatrix4(GM)); e.velocity.set(...d.ejectDir).normalize().multiplyScalar(2.6 + Math.random() * .9); turn(turn(e.velocity, GM), ctx.camera.matrixWorld); e.length = d.caseMm * .001; e.radius = d.caseR * .001; return e; },
     update, dispose() { mats.dispose(); root.removeFromParent(); },
   };
   let lastAds = 0;
   function play(name, dur) { const A = gun.K.actions[name]; if (!A) return; act = { name, t: 0, dur: dur || A.dur, A, ev: 0, stage: 0 }; gun.spare.visible = false; }
-  Vector3.prototype.transformDirectionKeep ||= function (m) { const l = this.length(); return this.transformDirection(m).multiplyScalar(l); };
+  function turn(o, m) { const l = o.length(); return o.transformDirection(m).multiplyScalar(l); }
 
   function update(dt, s = {}) {
     if (!(dt > 0)) return; time += dt; const K = gun.K, ads = s.ads || 0, speed = s.speed || 0, grounded = s.grounded !== false; lastAds = ads;
