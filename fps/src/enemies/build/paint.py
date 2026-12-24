@@ -1,0 +1,70 @@
+"""Turns baked maps into albedo / normal / AO-rough-metal textures. Everything is driven by rest-pose position, so patterns run across seams."""
+import os, sys, pickle, numpy as np
+from PIL import Image
+WORK, OUT = os.environ['WORK_DIR'], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def vnoise(P, seed=0):
+    I = np.floor(P).astype(np.int64); f = (P - I).astype(np.float32); f = f * f * (3 - 2 * f); r = np.zeros(len(P), np.float32)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                h = ((I[:, 0] + dx) * 374761393 + (I[:, 1] + dy) * 668265263 + (I[:, 2] + dz) * 2147483647 + seed * 1274126177) & 0xffffffff; h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff; h = ((h ^ (h >> 16)) & 0xffff) / 65535.
+                r += h.astype(np.float32) * (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+    return r
+def fbm(P, s, o=4, seed=0):
+    r, a, t = 0, 1., 0; P = P * s + 100 + seed * 13.7
+    for i in range(o): r = r + a * vnoise(P * 2 ** i, seed + i); t += a; a *= .5
+    return r / t
+def srgb(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
+def lin(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def unlin(c): c = np.clip(c, 0, 1); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+# hex colour, roughness, metal, weave strength
+COMMON = {'rubber': ('1c1c1c', .78, 0, 0), 'gun': ('2a2b2d', .46, .0, 0), 'steel': ('55565a', .34, 1, 0), 'glass': ('10161a', .06, 0, 0), 'lens': ('0d1012', .08, 0, 0), 'plastic': ('222324', .55, 0, 0), 'poly': ('232324', .6, 0, 0), 'polymag': ('26272a', .58, 0, 0), 'polyt': ('6e604a', .62, 0, 0), 'brass': ('a98446', .3, 1, 0), 'foam': ('151515', .95, 0, .2), 'skin': ('a9775c', .56, 0, 0), 'chem': ('7da35a', .35, 0, 0), 'bungee': ('26241f', .9, 0, .5), 'lace': ('2f2b22', .9, 0, .5), 'elastic': ('1b1b1b', .9, 0, .8)}
+VAR = {
+ 'rifle': {'camo': [('6f684f', 0), ('565841', .52), ('474333', .6), ('7e755b', .7), ('38352a', .76)], 'cordura': ('413f30', .88, 0, 1), 'webbing': ('4c4937', .84, 0, .8), 'packcloth': ('45412f', .88, 0, 1), 'knit': ('292a25', .95, 0, .9), 'glove': ('2b2923', .85, 0, .7), 'leather': ('5c4a35', .82, 0, .3), 'velcro': ('3b3829', .97, 0, .3), 'patch': ('8c8468', .9, 0, .5), 'olive': ('4a4d35', .6, 0, 0)},
+ 'breach': {'camo': [('36383a', 0), ('26282a', .5), ('43464a', .58), ('1c1d1f', .67)], 'camo2': [('323436', 0), ('25272a', .52), ('3e4145', .6), ('1b1c1e', .68)], 'cordura': ('232425', .88, 0, 1), 'webbing': ('36373a', .84, 0, .8), 'packcloth': ('2a2c2b', .88, 0, 1), 'knit': ('232425', .95, 0, .9), 'glove': ('262626', .82, 0, .7), 'leather': ('25231f', .7, 0, .25), 'velcro': ('222324', .97, 0, .3), 'patch': ('6b6d6e', .9, 0, .5), 'olive': ('3f4334', .55, 0, 0), 'shell': ('33363a', .58, 0, 0)},
+ 'marks': {'camo2': [('5d5a41', 0), ('474a35', .48), ('393425', .57), ('74694d', .65), ('28261c', .7)], 'plain': ('77694f', .9, 0, .9), 'cordura': ('3a3b2c', .88, 0, 1), 'webbing': ('474735', .84, 0, .8), 'packcloth': ('423f2d', .88, 0, 1), 'knit': ('5b5039', .95, 0, 1), 'glove': ('4c4433', .85, 0, .7), 'leather': ('5d4a36', .8, 0, .3), 'velcro': ('3f3f2f', .97, 0, .3), 'patch': ('7b745a', .9, 0, .5), 'olive': ('4a4d35', .6, 0, 0)}}
+def camo(P, layers, seed):
+    Q = P * np.array([1, 1, 1.55], np.float32); wx = (fbm(P, 9, 2, seed + 31) - .5) * .16; Q = Q + np.stack([wx, wx, (fbm(P, 11, 2, seed + 37) - .5) * .12], 1); c = np.tile(lin(srgb(layers[0][0])), (len(P), 1))
+    for i, (h, th) in enumerate(layers[1:]):
+        n = fbm(Q, [4.6, 6.5, 9, 14][i], 3, seed + i * 5); hi = np.partition(n[::17], int(len(n[::17]) * min(.99, th)))[int(len(n[::17]) * min(.99, th))]; m = ss(hi - .012, hi + .012, n)[:, None]; c = c * (1 - m) + lin(srgb(h)) * m
+    return c
+def run(kind):
+    d = pickle.load(open(f'{WORK}/{kind}.pkl', 'rb')); R, MATS = d['maps'], d['mats']; T = R['ao'].shape[0]; S = R['pos'].shape[0] // T
+    down = lambda a: a.astype(np.float32).reshape(T, S, T, S, -1).mean((1, 3)); pos = R['pos'][S // 2::S, S // 2::S].reshape(-1, 3); idn = np.round(R['id'][..., 0].astype(np.float32) * 64).astype(np.int16)
+    pt = down(R['id'][..., 1:2]).ravel(); nrm = down(R['nrm']) * 2 - 1; cav = R['cav'].astype(np.float32).ravel(); ao = R['ao'].astype(np.float32).ravel(); bad = np.abs(R['nrm'].reshape(T * S, T * S, 3)[S // 2::S, S // 2::S].astype(np.float32)).sum(2) < .2; col = np.zeros((T * T, 3), np.float32); rough = np.zeros(T * T, np.float32); metal = np.zeros(T * T, np.float32); weave = np.zeros(T * T, np.float32); tab = {**COMMON, **VAR[kind]}; tab.setdefault('camo2', tab.get('camo')); tab.setdefault('camo', tab['camo2']); tab.setdefault('plain', ('77694f', .9, 0, .9)); tab.setdefault('shell', ('33363a', .58, 0, 0)); seed = {'rifle': 1, 'breach': 2, 'marks': 3}[kind]
+    from scipy.ndimage import uniform_filter               # texels straddling two materials bake to a meaningless in-between id: take the local majority
+    best = np.zeros(idn.shape, np.float32); maj = idn.copy()
+    for i in range(len(MATS)):
+        if not (idn == i).any(): continue
+        c = uniform_filter((idn == i).astype(np.float32), 3); w = c > best; best[w] = c[w]; maj[w] = i
+    idn = maj
+    # coverage-weighted blend of sub-texel material ids keeps borders antialiased
+    sub = [idn[i::S, j::S].ravel() for i in range(S) for j in range(S)]
+    nL, nM, nS = fbm(pos, 5, 3, 50), fbm(pos, 22, 3, 60), fbm(pos, 120, 2, 70); edge = np.clip((pt - .515) * 14, 0, 1); groove = np.clip((.49 - pt) * 12, 0, 1)
+    for i, n in enumerate(MATS):
+        w = sum((x == i) for x in sub).astype(np.float32) / len(sub); m = w > 0
+        if not m.any(): continue
+        P = pos[m]; e, g, l, md, sm = edge[m], groove[m], nL[m], nM[m], nS[m]
+        if n.startswith('camo'): c = camo(P, tab[n], seed); r, mt, wv = .88, 0, .9
+        else: h, r, mt, wv = tab[n]; c = np.tile(lin(srgb(h)), (len(P), 1))
+        r = np.full(len(P), r, np.float32); mt = np.full(len(P), mt, np.float32)
+        if wv > .25:                                          # cloth: sun fade on raised folds, grime in the grooves, blotchy dye
+            c *= (.84 + .32 * md + .14 * (sm - .5))[:, None]; f = (e * (.35 + .5 * sm))[:, None]; c = c * (1 - f * .42) + (c * 1.75 + .012) * f * .42; c *= (1 - .6 * g)[:, None]; r = np.clip(r + .06 * (md - .5), 0, 1)
+        elif n in ('gun', 'polymag', 'plastic', 'poly', 'polyt', 'shell', 'olive'):
+            c *= (.88 + .24 * md)[:, None]; f = ss(.32, .75, e + (sm - .5) * .5) * ss(.35, .65, md + e * .3)
+            if n == 'gun': c = c * (1 - f[:, None] * .75) + lin(srgb('8b8a86')) * f[:, None] * .75; mt = f * 1.; r = r - .1 * f + .1 * (md - .5)
+            else: c = c * (1 + f * .7)[:, None]; r = r + .12 * f + .12 * (md - .5)
+        elif n == 'skin': c *= (.86 + .28 * md + .1 * (sm - .5))[:, None] * np.array([1, .97, .95]); rd = np.exp(-((P[:, 1] + .15) / .03) ** 2)[:, None]; c = c * (1 - .15 * rd) + lin(srgb('a35a48')) * .15 * rd
+        elif n in ('lens', 'glass'): r = r + .05 * md
+        elif n in ('steel', 'brass'): c *= (.75 + .4 * md)[:, None]; r = r + .25 * (md - .4)
+        if n == 'patch': c *= (1 - .55 * ((np.abs((P[:, 2] * 1000) % 13 - 6.5) < 2.4) & (np.abs(P[:, 0]) < .024)))[:, None]
+        if n not in ('lens', 'glass'):                        # yard dust and splashes, heaviest at the boots, caught in cavities
+            hgt = P[:, 2]; du = ss(.62, .0, hgt) * (.35 + .9 * md) * ss(.3, .62, l + .25 * sm) + .22 * ss(.55, .75, l) * (.4 + md) + .25 * g * md; du = np.clip(du, 0, .8) * (.75 if n in ('gun', 'plastic', 'steel') else 1) * (.35 if P[:, 0].min() < -.55 and n in ('gun', 'steel', 'poly', 'polyt', 'polymag') else 1); dc = lin(srgb('75695a' if kind != 'breach' else '5f5a53')); c = c * (1 - .4 * du[:, None]) + dc * .4 * du[:, None]; r = r + (.92 - r) * .6 * du; mt = mt * (1 - du)
+        col[m] += c * w[m][:, None]; rough[m] += r * w[m]; metal[m] += mt * w[m]; weave[m] += wv * w[m]
+    occ = np.clip(ao, 0, 1) ** 1.1 * (.35 + .65 * np.clip(cav, 0, 1)); occ = .26 + .74 * occ; col *= (.5 + .5 * ss(.1, .8, cav))[:, None]
+    nrm[bad] = (0, 0, 1); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True) + 1e-6; flip = lambda a: a[::-1]; q = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); os.makedirs(OUT, exist_ok=True)
+    b = np.where(metal > .3, .5 + .5 * metal, .42 * weave * (1 - metal))
+    Image.fromarray(flip(q(unlin(col)).reshape(T, T, 3))).save(f'{OUT}/{kind}_c.webp', quality=90, method=6); Image.fromarray(flip(q(nrm * .5 + .5))).save(f'{OUT}/{kind}_n.webp', quality=93, method=6, use_sharp_yuv=True)
+    o = q(np.stack([occ, np.clip(rough, .04, 1), b], 1)).reshape(T, T, 3); Image.fromarray(flip(o)).save(f'{OUT}/{kind}_m.webp', quality=90, method=6, use_sharp_yuv=True); print(kind, T, [os.path.getsize(f'{OUT}/{kind}_{x}.webp') // 1024 for x in 'cnm'], 'KB')
+for k in sys.argv[1:]: run(k)
