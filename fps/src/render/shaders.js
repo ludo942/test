@@ -29,7 +29,7 @@ export const AO = /* glsl */`${DEPTH}
   }`;
 export const BILATERAL = /* glsl */`
   uniform sampler2D t, g; uniform vec2 dir; void main() { float d = textureLod( g, vUv, 0.0 ).g, w = 0.0; vec4 s = vec4( 0.0 );
-    for ( int i = -3; i <= 3; i ++ ) { vec2 u = vUv + dir * float( i ); float q = textureLod( g, u, 0.0 ).g, k = exp( -float( i * i ) * 0.11 ) * exp( -abs( q - d ) / ( 0.03 * d ) ); s += textureLod( t, u, 0.0 ) * k; w += k; } o = s / w; KEEP }`;
+    for ( int i = -3; i <= 3; i ++ ) { vec2 u = vUv + dir * float( i ); float q = textureLod( g, u, 0.0 ).g, k = exp( -float( i * i ) * 0.07 ) * exp( -abs( q - d ) / ( 0.03 * d ) ); s += textureLod( t, u, 0.0 ) * k; w += k; } o = s / w; KEEP }`;
 // Height fog: raymarched against the sun cascades inside the yard, analytic beyond it. Output: in-scattered light, transmittance.
 export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
   uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform float indoor; uniform vec4 fog; // density, 1 / height, march range, anisotropy
@@ -41,8 +41,8 @@ export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
     float m = dot( rd, sunDir ), ph = mix( hg( m, fog.w ), hg( m, 0.2 ), 0.45 ), end = min( L, fog.z ); float T = 1.0; vec3 S = vec3( 0.0 );
     float j = ign( gl_FragCoord.xy );
     for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) * 0.5 ), 0.0 ).a; }
-      float s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ) * ( 1.0 + indoor * ( 1.0 - smoothstep( 0.15, 0.5, sky ) ) ), tr = exp( -s * dt ); // dust hangs in enclosed spaces
-      S += T * ( 1.0 - tr ) * ( sunColor * ph * sun( p ) + ambient * sky ); T *= tr; }
+      float dust = 1.0 - smoothstep( 0.15, 0.5, sky ), s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ) * ( 1.0 + indoor * dust ), tr = exp( -s * dt ); // dust hangs in enclosed spaces
+      S += T * ( 1.0 - tr ) * ( sunColor * mix( ph, max( ph, 0.16 ) * 1.6, dust ) * sun( p ) + ambient * sky ); T *= tr; }
     if ( L > end ) { float y = max( ro.y + rd.y * end, 0.0 ), len = L - end, a = rd.y * fog.y, od = fog.x * exp( -y * fog.y ) * ( abs( a ) > 1e-5 ? ( 1.0 - exp( -a * len ) ) / a : len ), tr = exp( -clamp( od, 0.0, 30.0 ) ); if ( z >= 1.0 ) tr = mix( 1.0, tr, 0.35 ); S += T * ( 1.0 - tr ) * ( sunColor * ph + ambient ); T *= tr; }
     o = vec4( S, T );
   }`;
@@ -104,8 +104,8 @@ export const GRADE = /* glsl */`
     float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( 1.5 ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, 1.34 );
     c *= mix( vec3( 0.93, 1.0, 1.075 ), vec3( 1.035, 1.0, 0.945 ), smoothstep( 0.05, 0.62, y ) );
     c = clamp( agxOut( c ), 0.0, 1.0 );
-    if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.03, 0.42, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), h * 0.72 + dead * 0.25 ); c = mix( c, c * vec3( 1.05, 0.55, 0.5 ), h * 0.5 );
-      c = mix( c, vec3( 0.30, 0.012, 0.008 ) * ( 0.35 + yy ), edge * clamp( h * 0.85 + pulse * 0.55, 0.0, 0.92 ) ); c *= 1.0 - dead * 0.55; }
+    if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), h * 0.72 + dead * 0.25 ); c = mix( c, c * vec3( 1.0, 0.86, 0.83 ), h * 0.6 );
+      c = mix( c, vec3( 0.34, 0.012, 0.008 ) * ( 0.12 + yy ), edge * clamp( h * 0.85 + pulse * 0.55, 0.0, 0.92 ) ); c *= 1.0 - dead * 0.55; }
     c += flash * vec3( 1.0, 0.96, 0.9 ) * ( 1.0 - c ); o = vec4( c, 1.0 );
   }`;
 export const OUTPUT = /* glsl */`

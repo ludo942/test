@@ -7,7 +7,7 @@ import * as G from './shaders.js';
 export const TIERS = {
   low:    { scale: .75, minScale: .5, msaa: 0, shadow: 1024, soft: 0, interval: 10, ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, smaa: true, bloom: 4 },
   medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, interval: 8, ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, smaa: true, bloom: 5 },
-  high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, interval: 6, ao: [2, 5], fogSteps: 20, ssr: true, viewAO: true, blur: true, dof: true, smaa: true, bloom: 6 },
+  high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, interval: 6, ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, smaa: true, bloom: 6 },
   ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, interval: 3, ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, smaa: true, bloom: 6 },
 };
 const FAR_Z = THREE.NearestFilter;
@@ -76,7 +76,7 @@ export async function createPipeline(ctx) {
 
   const api = { renderer, setQuality, get quality() { return q; }, get tier() { return tier; }, get scale() { return scale; }, get gpuMs() { return timer.ms; }, effects: fx,
     // Tunable at runtime. dof distances are metres in front of the eye: fully soft at near, sharp from focus on.
-    dof: { near: .07, focus: .235, size: 15, amount: 1 }, fog: { density: .0018, height: 13, sun: .5, indoor: 6, anisotropy: .72, ambient: new THREE.Color(.26, .30, .37) },
+    dof: { near: .07, focus: .235, size: 15, amount: 1 }, fog: { density: .0018, height: 13, sun: .5, indoor: 8, anisotropy: .72, ambient: new THREE.Color(.26, .30, .37) },
     flash(a = .5) { fx.flash = Math.max(fx.flash, a); }, snapExposure() { snap = 2; },
     // Screen-space refraction above something hot. life 0 keeps it until the returned handle's stop().
     addHeatShimmer(p, radius = 1, strength = 1, life = 1) { let e = heat[0]; for (const x of heat) if (x.s <= 0) { e = x; break; } else if (!x.hold && x.life < e.life) e = x; e.p.copy(p); e.r = radius; e.s = strength; e.life = e.max = life || 1; e.hold = !life; return { stop() { e.hold = false; } }; },
