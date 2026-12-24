@@ -8,6 +8,8 @@ export function installShots(ctx) {
   const ahead = (dist, side = 0) => { const y = ctx.player.yaw; const p = ctx.player.position; const v = new THREE.Vector3(p.x - Math.sin(y) * dist + Math.cos(y) * side, p.y, p.z - Math.cos(y) * dist - Math.sin(y) * side); return ctx.nav.closest(v) || v; };
   const foe = (dist, side = 0) => ctx.enemies.spawn(ahead(dist, side), { frozen: true, yaw: ctx.player.yaw + Math.PI });
   const k5 = () => { ctx.weapons.reloading = false; ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
+  // yaw is relative to facing the player; velocity moves along `dir` (relative to the same axis)
+  const foeAt = (kind, dist, side, yaw, p = {}, dir = yaw) => { const y = ctx.player.yaw + Math.PI, d = y + dir, v = p.velocity || 0; return ctx.enemies.spawn(ahead(dist, side), { frozen: true, kind, yaw: y + yaw, pose: { ...p, velocity: new THREE.Vector3(-Math.sin(d) * v, 0, -Math.cos(d) * v) } }); };
   const S = {
     spawn: () => pose(0, 0, 32, 0),
     lane: () => pose(-20, 0, 20, 30),
@@ -34,6 +36,14 @@ export function installShots(ctx) {
     vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
+    // enemies
+    foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },
+    foe_close: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 2.5, .1, .55, { aim: 0 }); steps(30); },
+    foe_aim: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 3.4, -.75, -.75, { aim: 1 }); foeAt('breach', 4.6, 1.1, .15, { aim: 1 }); steps(30); },
+    foe_group: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 6, -1.7, -.2, { aim: 1 }); foeAt('breach', 7.4, .6, .2, { aim: 1 }); foeAt('marks', 10, 2.6, .1, { aim: 1, crouch: 1 }); foeAt('rifle', 12, -3.6, .3, { carry: 1, velocity: 4.6 }, 1.2); steps(24); },
+    foe_run: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 5.2, -1.4, 1.1, { carry: 1, velocity: 4.6 }, 1.1); foeAt('breach', 7, 1.2, -.5, { aim: 1, velocity: 2.1 }, -1.4); foeAt('marks', 8.5, -3.2, .5, { velocity: 1.7 }, .5); steps(27); },
+    foe_cover: () => { pose(0, 0, 32, 0, -2); foeAt('marks', 3.9, -1.1, -.9, { crouch: 1, aim: 1 }); foeAt('rifle', 4.6, .9, .9, { crouch: 1, aim: .15 }); foeAt('breach', 6, 2.4, .3, { crouch: .2, aim: .3, reload: .36 }); steps(30); },
+    foe_dead: () => { pose(0, 0, 32, 0, -10); const l = [foeAt('rifle', 4.2, -1.2, .4, { aim: 1 }), foeAt('breach', 5.4, 1.3, -.3, { aim: 1 }), foeAt('marks', 3.6, .4, 1.4, { carry: 1, velocity: 4.6 }, 1.4)]; steps(10); l.forEach((e, i) => e.damage(999, { part: ['head', 'torso', 'legs'][i], point: e.position.clone().setY(e.position.y + [1.7, 1.3, .7][i]), direction: new THREE.Vector3([.1, -.5, .3][i], 0, -1).normalize() })); steps(170); },
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
