@@ -61,7 +61,9 @@ export function installShots(ctx) {
     fx_explosion1: fxBoom(.035), fx_explosion2: fxBoom(.16), fx_explosion3: fxBoom(.55), fx_explosion4: fxBoom(1.9),
     fx_decals: () => { pose(-28, .1, 24, 180, -4); steps(2); ['concrete', 'metal', 'wood', 'dirt', 'glass'].forEach((k, i) => { for (let j = 0; j < 3; j++) { const h = fxHit(-.62 + i * .17, .2 - j * .17); if (h) ctx.fx.decal(k, h.point, h.normal, { concrete: .2, metal: .1, wood: .15, dirt: .28, glass: .32 }[k], { variant: j, depth: .2, roll: k === 'wood' ? 0 : i + j }); } }); fxAt(.02); },
     fx_tracers: () => { pose(0, 0, 32, 0, 1); foe(16, -3); foe(22, 4); steps(4); ctx.enemies.list.forEach((e, i) => { const o = e.position.clone(); o.y += 1.45; ctx.fx.enemyMuzzle({ origin: o, end: new THREE.Vector3(1.4 - i * 2.6, 1.9 - i * .5, 33) }); }); ctx.fx.tracer(new THREE.Vector3(.2, 1.45, 31), new THREE.Vector3(5, 2.4, -20), { speed: 380 }); fxAt(.022); },
-    fx_ambient: () => { pose(-6, 0, 30, -20, 3); const p = ahead(5, 1.4); ctx.fx.addEmitter('fire', p.setY(.88)); ctx.fx.addEmitter('steam', ahead(6, -2.4).setY(.1)); ctx.fx.addEmitter('cable', ahead(6, -.6).setY(2.6)); ctx.fx.addEmitter('mist', ahead(12, 0)); for (let i = 0; i < 260; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
+    fx_ambient: () => { pose(-6, 0, 30, -20, 3); for (let i = 0; i < 260; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
+    fx_ambient_indoor: () => { const e = ctx.fx.emitters.list.find((q) => q.type === 'cable'); if (!e) return; pose(e.x + e.dx * 2.6 + .5, 1, e.z + e.dz * 2.6, Math.atan2(-(e.x - e.x - e.dx * 2.6), e.dz * 2.6) * 180 / Math.PI + 8, -2); for (let i = 0; i < 200; i++) ctx.fx.update(1 / 60); e.a = 0; e.b = 3; for (let i = 0; i < 9; i++) ctx.fx.update(1 / 120); ctx.fx.freeze(); },
+    fx_fire: () => { pose(-4.2, 0, 27, -32, -8); for (let i = 0; i < 240; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
   });
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }

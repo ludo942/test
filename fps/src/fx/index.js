@@ -7,7 +7,7 @@ import { createStreaks } from './streaks.js';
 import { createDebris } from './debris.js';
 import { createDecals } from './decals.js';
 import { createEffects } from './effects.js';
-import { createMotes, createEmitters } from './ambient.js';
+import { createMotes, createEmitters, createFixtures } from './ambient.js';
 
 const Q = {
   low: { atlas: 64, steps: 20, sprites: 260, streaks: 500, motes: 90, scale: .4, decals: 48, budget: 4 },
@@ -46,14 +46,14 @@ export async function createFx(ctx) {
   const muzzleView = () => { const vm = ctx.weapons?.viewmodel; if (vm?.muzzleView) return vm.muzzleView(m); if (!vm) return null; vm.muzzleWorld(m); return camera.worldToLocal(m); };
   const fire = (e) => {
     const c = e.weapon?.class === 'Sidearm', s = (c ? .72 : 1) * rng.range(.86, 1.16), ads = e.ads || 0; camera.updateMatrixWorld(); camera.matrixWorld.extractBasis(right, upv, dir); dir.negate(); const p = muzzleView();
-    if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 - .25 * ads), 1 - .30 * ads); vl.position.copy(p); vl.position.z -= .05; vl.position.y += .03; vpeak = 1.5 * lumK(); vt = .045; }
+    if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 + .35 * ads), 1); vl.position.copy(p); vl.position.z -= .05; vl.position.y += .03; vpeak = 1.5 * lumK(); vt = .045; }
     const w = e.muzzle, sun = 1; fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s, sun, false); fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
-    lights.flash(0, w.x + dir.x * .25, w.y + dir.y * .25 + .05, w.z + dir.z * .25, 1, .62, .30, 26 * s, 12, .05);
+    lights.flash(0, w.x + dir.x * .25, w.y + dir.y * .25 + .05, w.z + dir.z * .25, 1, .62, .30, 11 * s, 11, .05);
     tmp.copy(e.end).sub(w); const d = tmp.length(); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
     const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; fxs.brass(q.x, q.y, q.z, u.x + (v?.x || 0), u.y + 1.1, u.z + (v?.z || 0), ej.length / .045, ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z); }
     heat = Math.min(1, heat + .11); last = sys.time;
   };
-  const enemyFire = (e) => { const o = e.muzzle || e.origin; tmp.copy(e.end).sub(o); const d = tmp.length(); if (d < .5) return; tmp.divideScalar(d); const k = e.muzzle ? 0 : .55, x = o.x + tmp.x * k, y = o.y + tmp.y * k - (e.muzzle ? 0 : .12), z = o.z + tmp.z * k; dir.copy(tmp); fxs.flash(W, x, y, z, dir.x, dir.y, dir.z, rng.range(1.5, 2.1), 1.1); if (e.muzzle) fxs.brass(x - dir.x * .45 - dir.z * .05, y + .03, z - dir.z * .45 + dir.x * .05, -dir.z * 2.6, 1.6, dir.x * 2.6, 1, 1); fxs.gas(x, y, z, dir.x, dir.y, dir.z, 1.3, 1, false); fxs.muzzleSparks(x, y, z, dir.x, dir.y, dir.z, 4); lights.flash(0, x + dir.x * .3, y + .1, z + dir.z * .3, 1, .62, .30, 26, 11, .05); m.set(x, y, z); K.tracer(m, dir, d + 12, { speed: 300, length: 8, width: .026, r: 1, g: .42, b: .16 }); };
+  const enemyFire = (e) => { const o = e.muzzle || e.origin; tmp.copy(e.end).sub(o); const d = tmp.length(); if (d < .5) return; tmp.divideScalar(d); const k = e.muzzle ? 0 : .55, x = o.x + tmp.x * k, y = o.y + tmp.y * k - (e.muzzle ? 0 : .12), z = o.z + tmp.z * k; dir.copy(tmp); fxs.flash(W, x, y, z, dir.x, dir.y, dir.z, rng.range(1.5, 2.1), 1.1); if (e.muzzle) fxs.brass(x - dir.x * .45 - dir.z * .05, y + .03, z - dir.z * .45 + dir.x * .05, -dir.z * 2.6, 1.6, dir.x * 2.6, 1, 1); fxs.gas(x, y, z, dir.x, dir.y, dir.z, 1.3, 1, false); fxs.muzzleSparks(x, y, z, dir.x, dir.y, dir.z, 4); lights.flash(0, x + dir.x * .3, y + .1, z + dir.z * .3, 1, .62, .30, 14, 10, .05); m.set(x, y, z); K.tracer(m, dir, d + 12, { speed: 300, length: 8, width: .026, r: 1, g: .42, b: .16 }); };
 
   events.on('weapon:fire', fire); events.on('enemy:fire', enemyFire); events.on('bullet:impact', (e) => fxs.impact(e.point, e.normal, e.direction, e.surface, e.body)); events.on('explosion', (e) => boom(e.point, e.radius || 6));
   events.on('enemy:hit', (e) => { if (!e.point) return; dir.copy(e.direction || upv.set(0, 0, -1)).negate(); m.copy(dir).negate(); fxs.impact(e.point, dir, m, 'flesh', null, { decal: false }); });
@@ -84,6 +84,7 @@ export async function createFx(ctx) {
 
   // The world module may publish level.fxPoints = [{ type, position, direction?, scale? }].
   for (const p of ctx.level?.fxPoints || []) emitters.add(p.type, p.position, p);
+  const fixtures = createFixtures(ctx, emitters), types = new Set((ctx.level?.fxPoints || []).map((p) => p.type)); if (!types.has('fire')) { fixtures.drum(-3.1, 24.9); fixtures.drum(-46.4, 15.2); } if (!types.has('cable')) { fixtures.cable(new THREE.Vector3(-32, 3.1, 8.6), new THREE.Vector3(-1, 0, 0)); }
   events.on('load:done', () => { const orig = ctx.shot; if (!orig) return; ctx.shot = (...a) => { if (api.frozen) { api.frozen = false; ctx.timeScale = 1; ctx.player.ads = 0; } api.clear(); motes.refresh(motes.cap); return orig(...a); }; });
   return api;
 }

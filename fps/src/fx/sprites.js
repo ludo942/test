@@ -31,7 +31,7 @@ precision highp sampler2DArray; precision highp sampler3D;
 ${SHADE} ${DEPTH}
 uniform sampler2DArray tLit, tAux; uniform float uNear;
 varying vec2 vUv; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ;
-vec3 fire(float t){ vec3 c = mix(vec3(1., .085, .008), vec3(1., .24, .035), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 2.1, t)); return c * t * t * 1.5; }
+vec3 fire(float e, float t){ vec3 c = mix(vec3(1., .085, .008), vec3(1., .24, .035), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 2.1, t)); return c * e * e * 1.5; }
 void main(){
   float fade = 1.;
   #ifndef VIEW
@@ -47,7 +47,8 @@ void main(){
   vec3 lit = vSun * sun + (vTop * A.g + vBot * B.r + vSide * (A.r + A.b + B.g * 2.)) * .25 + vPt * (B.g * .7 + B.b * .3);
   vec3 col = vAlb * lit * a;
   if (vMisc.y > 0.) { float g = B.b; col += (vTop * .5 + vSide * .3 + vSun * (g*g*.5 + pow(max(-vL.z, 0.), 6.) * 1.6)) * a * vMisc.y; }
-  float t = em; col += fire(t * vMix.z) * uLum * fade * step(.0001, em) * 1.0;
+  // Pure light sources carry no opacity, so their density slot holds a colour-temperature floor instead.
+  float t = em; t *= vMix.z; col += fire(t, t + (vMix.x > 0. ? 0. : vMisc.x - 1.)) * uLum * fade * step(.0001, em) * 1.0;
   gl_FragColor = vec4(col, a);
   ${FOG}
 }`;
@@ -57,7 +58,7 @@ export function createSprites(frame, atlas, cap, { view = false } = {}) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * F), F).setUsage(THREE.DynamicDrawUsage); ['iPos', 'iAxis', 'iTex', 'iMix', 'iCol', 'iMisc'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: view ? { VIEW: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, tLit: { value: atlas.lit }, tAux: { value: atlas.aux }, uNear: { value: view ? .02 : .12 } },
-    depthWrite: false, depthTest: true, transparent: true, fog: !view, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
+    depthWrite: false, depthTest: true, transparent: true, side: THREE.DoubleSide, fog: !view, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; mesh.visible = false;
 
   const D = { size0: .2, size1: .4, grow: 2, life: 1, alpha: 1, tin: .04, fall: 1.4, drag: 2, buoy: 0, wind: 0, turb: 0, roll: 0, spin: 0, layer: BOOK.smoke, frames: BOOK.smokeN, f0: 0, f1: null, loop: 0, r: .5, g: .5, b: .5, em: 0, emFall: 0, heat: 1, sun: 1, soft: .4, dens: 1, water: 0, flip: 0, ax: 0, ay: 0, az: 0, len: 0, len1: 0, floor: -1e9, delay: 0, vx: 0, vy: 0, vz: 0, x: 0, y: 0, z: 0 };
