@@ -55,7 +55,7 @@ export async function createLighting(ctx) {
     },
     // Runs between the world pass (fresh sun cascades) and the viewmodel pass.
     beforeView() {
-      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = sun.shadow.mask !== 1 || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
+      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.tier.soft ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
       su.sunMap.value = map.depthTexture; su.casc.value.copy(sun.shadow.getMatrix(0)); su.m.value.copy(ctx.camera.matrixWorld).multiply(c.matrixWorld).multiply(m.copy(c.projectionMatrix).invert());
     } };
   events.on('load:done', () => { if (!baked) { baked = true; scan(); api.rebake(false); } });

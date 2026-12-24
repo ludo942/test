@@ -89,7 +89,7 @@ export const LENS = /* glsl */`${DEPTH}
   void main() {
     vec3 c = pick( vUv ); float z = textureLod( tDepth, vUv, 0.0 ).r; float n = ign( gl_FragCoord.xy );
     if ( dof.z > 0.25 ) { float own = coc( vUv ), wsum = 1.0; vec3 s = c; vec2 px = 1.0 / res;
-      for ( int i = 0; i < 44; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 44.0 ) * dof.z, a = float( i ) * 2.39996323; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.5, r + 1.5, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); s += q * w; wsum += w; }
+      for ( int i = 0; i < TAPS; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / float( TAPS ) ) * dof.z, a = float( i ) * 2.39996323; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.5, r + 1.5, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); s += q * w; wsum += w; }
       c = mix( c, s / wsum, smoothstep( 1.0, 5.0, wsum ) ); }
     if ( shutter > 0.0 && z >= 1.0 ) { float wz = textureLod( tWorldDepth, vUv, 0.0 ).r; vec4 q = reproj * vec4( vec3( vUv, wz ) * 2.0 - 1.0, 1.0 ); vec2 vel = ( vUv - ( q.xy / q.w * 0.5 + 0.5 ) ) * shutter; float l = length( vel ); if ( l > 0.0 ) vel *= min( 1.0, 0.018 / l );
       if ( length( vel * res ) > 0.7 ) { vec3 s = c; float w = 1.0; for ( int i = 0; i < 7; i ++ ) { vec2 u = vUv + vel * ( ( float( i ) + n ) / 7.0 - 0.5 ); if ( textureLod( tDepth, u, 0.0 ).r >= 1.0 ) { s += textureLod( tColor, u, 0.0 ).rgb; w += 1.0; } } c = s / w; } }

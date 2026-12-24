@@ -5,10 +5,10 @@ import { pass, blit, target } from './fullscreen.js';
 import * as G from './shaders.js';
 
 export const TIERS = {
-  low:    { scale: .75, minScale: .45, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, smaa: true, bloom: 4 },
-  medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, plan: [1, 2, 1, 2, 1, 2, 1, 4], ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, smaa: true, bloom: 5 },
-  high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, plan: [1, 2, 1, 2, 1, 4], ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, smaa: true, bloom: 6 },
-  ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, smaa: true, bloom: 6 },
+  low:    { scale: .7, minScale: .45, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: true, bloom: 4 },
+  medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, plan: [1, 2, 1, 2, 1, 2, 1, 4], ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, taps: 24, smaa: true, bloom: 5 },
+  high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, plan: [1, 2, 1, 2, 1, 4], ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
+  ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
 };
 const HALTON = Array.from({ length: 8 }, (_, i) => [2, 3].map((b) => { let f = 1, r = 0, n = i + 1; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }));
 const FAR_Z = THREE.NearestFilter;
@@ -45,7 +45,7 @@ export async function createPipeline(ctx) {
       comp: pass(G.COMPOSITE.replace('layout(location = 1) out vec4 hist;', ''), { tDepth: T(), tColor: T(), tAO: T(), tFog: T(), cam: c, on: T(new THREE.Vector4(1, 1, 0, 0)), camWorld: T(new THREE.Matrix4()), sunMat: T(casc[0]), sunMat1: T(casc[2]), sunMap: T(), lowRes: T(V2()) }),
       taa: pass(G.TEMPORAL, { tColor: T(), tDepth: T(), tPrev: T(), tWorld: T(), reproj: T(new THREE.Matrix4()), res: T(V2()), jitter: T(V2()), blend: T(1) }), copy: pass(G.COPY, { t: T() }),
       hist: pass(G.HISTORY, { tDepth: T(), tColor: T(), cam: c }),
-      lens: pass(G.LENS, { tDepth: T(), tWorldDepth: T(), tColor: T(), tViewAO: T(black), cam: vc, camW: c, reproj: T(reproj), dof: T(new THREE.Vector3(.1, .3, 0)), sight: T(new THREE.Vector4()), res: T(V2()), shutter: T(0), viewAO: T(0) }),
+      lens: pass(G.LENS, { tDepth: T(), tWorldDepth: T(), tColor: T(), tViewAO: T(black), cam: vc, camW: c, reproj: T(reproj), dof: T(new THREE.Vector3(.1, .3, 0)), sight: T(new THREE.Vector4()), res: T(V2()), shutter: T(0), viewAO: T(0) }, { TAPS: tier.taps }),
       down: pass(G.DOWN, { t: T(), px: T(V2()), first: T(0) }), up: pass(G.UP, { t: T(), base: T(), px: T(V2()), mixAmt: T(.6) }),
       exposure: pass(G.EXPOSURE, { t: T(), prev: T(), ev: T(new THREE.Vector4(1.18, .42, .8, 6.5)), rate: T(0), snap: T(1), lod: T(5) }),
       grade: pass(G.GRADE, { t: T(), bloom: T(), tExp: T(), res: T(V2()), time: T(0), bloomAmt: T(.055), aberration: T(.001), vignette: T(.42), hurt: T(0), pulse: T(0), dead: T(0), flash: T(0), heat: T(heatU) }),
@@ -118,7 +118,7 @@ export async function createPipeline(ctx) {
     },
     // Compiles every program the match can need while the loading screen is still up. `begin` lets the driver work in parallel; `finish` draws once with nothing culled so depth variants and textures are resident too.
     warm: { begin() { ctx.lighting.refreshReflections(); renderer.setRenderTarget(rt.world); renderer.compile(ctx.scene, ctx.camera); renderer.setRenderTarget(rt.view); renderer.compile(ctx.viewScene, ctx.viewCamera); renderer.setRenderTarget(null); },
-      finish() { const back = []; for (const s of [ctx.scene, ctx.viewScene]) s.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints)) { o.frustumCulled = false; back.push(o); } }); try { snap = 2; api.render(1 / 60); } finally { for (const o of back) o.frustumCulled = true; } snap = 2; } },
+      finish() { const back = []; for (const s of [ctx.scene, ctx.viewScene]) s.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints)) { o.frustumCulled = false; back.push(o); } }); try { snap = 2; api.render(1 / 60); blit(renderer, mats.lens, rt.lens); } finally { for (const o of back) o.frustumCulled = true; } snap = 2; } },
     readExposure() { const b = new Uint16Array(4); renderer.readRenderTargetPixels(exposureRt[flip], 0, 0, 1, 1, b); return THREE.DataUtils.fromHalfFloat(b[0]); },
     dispose() { freeTargets(); for (const x of Object.values(mats)) x.dispose(); for (const x of exposureRt) x.dispose(); smaa.dispose(); black.dispose(); renderer.dispose(); } };
   const V = new THREE.Vector2(), warm = ctx.params?.has('warm') || !ctx.headless;
