@@ -7,7 +7,7 @@ export function installShots(ctx) {
   const steps = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) ctx.update(dt); };
   const ahead = (dist, side = 0) => { const y = ctx.player.yaw; const p = ctx.player.position; const v = new THREE.Vector3(p.x - Math.sin(y) * dist + Math.cos(y) * side, p.y, p.z - Math.cos(y) * dist - Math.sin(y) * side); return ctx.nav.closest(v) || v; };
   const foe = (dist, side = 0) => ctx.enemies.spawn(ahead(dist, side), { frozen: true, yaw: ctx.player.yaw + Math.PI });
-  const k5 = () => { ctx.input.set('reload', false); for (let i = 0; i < 20 && ctx.weapons.state === 'reload'; i++) steps(12); const i = ctx.weapons.slots.findIndex((q) => q.def.id === 'kestrel'); if (ctx.weapons.index !== i) { ctx.weapons.equip(i); steps(60); } ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
+  const k5 = () => { ctx.input.set('reload', false); for (let i = 0; i < 20 && ctx.weapons.state === 'reload'; i++) steps(12); for (let i = 0; i < 40 && ctx.weapons.viewmodel.busy; i++) steps(12); const i = ctx.weapons.slots.findIndex((q) => q.def.id === 'kestrel'); if (ctx.weapons.index !== i) { ctx.weapons.equip(i); steps(60); } ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
   // yaw is relative to facing the player; velocity moves along `dir` (relative to the same axis)
   const foeAt = (kind, dist, side, yaw, p = {}, dir = yaw) => { const y = ctx.player.yaw + Math.PI, d = y + dir, v = p.velocity || 0; return ctx.enemies.spawn(ahead(dist, side), { frozen: true, kind, yaw: y + yaw, pose: { ...p, velocity: new THREE.Vector3(-Math.sin(d) * v, 0, -Math.cos(d) * v) } }); };
   const S = {
