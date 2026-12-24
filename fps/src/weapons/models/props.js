@@ -1,0 +1,15 @@
+import { Builder, circle, rect, sring } from './geo.js';
+import { M } from './materials.js';
+export function buildWatch() {
+  const b = new Builder(), y = 0; b.at(0, 0, 0, () => {   // axis of the wrist is local Z here
+    const ring = (k, z) => Array.from({ length: 56 }, (_, i) => { const a = i / 56 * Math.PI * 2, el = 1 - .15 * Math.cos(2 * a); return [Math.cos(a) * (34.5 * el + k), Math.sin(a) * (34.5 * el + k), z]; });
+    b.set({ ...M.rubber, type: 1 }); b.loft([ring(0, -10.5), ring(2.3, -10), ring(2.9, -8), ring(2.9, 8), ring(2.3, 10), ring(0, 10.5)], { cap: 0 }); for (let i = 5; i < 52; i += 2) { const a = i / 56 * Math.PI * 2, el = 1 - .15 * Math.cos(2 * a), r = 34.5 * el + 3; b.at(Math.cos(a) * r, Math.sin(a) * r, 0, () => b.box(1.4, 1.5, 12, 0, 0, 0, .4), 0, 0, i / 56 * 360); }
+    b.at(33.2, 0, 0, () => { b.set(M.black); const oct = (r) => circle(r, 8, 0, 0, Math.PI / 8).map((p) => [p[0], p[1], r * .16]); b.prism(oct(22), { plane: 'front', d: 8, w: 4, b: 1.4, bs: 3 }); b.set(M.steel); b.prism(circle(18.4, 56), { plane: 'front', d: 3, w: 9, b: .9, bs: 2, holes: [circle(15, 48)] }); for (let i = 0; i < 24; i++) b.at(Math.cos(i * Math.PI / 12) * 16.8, Math.sin(i * Math.PI / 12) * 16.8, 10.5, () => b.box(.7, i % 6 ? 1.6 : 2.6, .5, 0, 0, 0, .15), 0, 0, i * 15 - 90);
+      b.set({ ...M.dark, rough: .12, type: 7 }); b.prism(circle(15.2, 48), { plane: 'front', d: 1.6, w: 8.6, b: .2 }); b.set(M.lume); for (let i = 0; i < 12; i++) b.at(Math.cos(i * Math.PI / 6) * 12.4, Math.sin(i * Math.PI / 6) * 12.4, 9.45, () => b.box(i % 3 ? .8 : 1.4, i % 3 ? 2 : 3, .2, 0, 0, 0, 0), 0, 0, i * 30 - 90); b.at(0, 0, 9.5, () => { b.box(1.2, 7, .2, 0, 3, 0, 0); }, 0, 0, 40); b.at(0, 0, 9.6, () => b.box(.9, 10, .2, 0, 4.4, 0, 0), 0, 0, -65);
+      b.set(M.steel); for (const a of [-28, 0, 28]) b.at(Math.cos(a * Math.PI / 180) * 23, Math.sin(a * Math.PI / 180) * 23, 4, () => b.prism(circle(a ? 1.9 : 2.8, 18), { plane: 'front', d: 4, b: .5, bs: 2 }), 0, 90, 0); for (const [x, y] of [[13.4, 13.4], [-13.4, 13.4], [13.4, -13.4], [-13.4, -13.4]]) b.at(x * 1.13, y * 1.13, 8.2, () => b.prism(circle(1.4, 14), { plane: 'front', d: .8, b: .2 })); }, 0, 90, 0);
+  }); const g = b.build(); g.rotateX(-Math.PI / 2); return g;
+}
+export function buildGrenade() {
+  const b = new Builder(); b.at(0, 0, 0, () => { b.set({ ...M.olive, type: 6 }); b.lathe([[-31, .1], [-31, 14], [-27, 23], [-12, 27.5], [8, 27.5], [22, 22], [28, 12], [28, .1]], { seg: 44, b: 2.4 }); for (const u of [-14, -3, 8]) { b.set(M.black); b.lathe([[u - 1, 27], [u - .6, 28.1], [u + .6, 28.1], [u + 1, 27]], { seg: 44, b: .2 }); } b.set(M.steel); b.lathe([[27, 11.5], [36, 11.5], [36, 8], [44, 8], [44, .1]], { seg: 28, b: .8 }); b.prism([[44, 4], [44, 13, 3], [30, 22, 5], [-14, 32.5, 6], [-15, 30.5], [28, 19.5, 4], [38, 11, 3], [38, 4]], { d: 11, b: .6 }); b.tube([[9, -2, -40], [19, -8, -40], [22, 4, -41], [13, 11, -40], [8, 2, -40]], 1.1, { closed: true, n: 40, seg: 8 }); }, 90, 0, 0);
+  void rect; void sring; return b.build();
+}
