@@ -3,22 +3,24 @@ import { G, groups } from '../core/physics.js';
 import { colors } from './settings.js';
 import { clamp } from './anim.js';
 // The yard chart is measured from collision geometry: one downward ray per cell. Compass and minimap draw from it.
-const GROUND = 0, LOW = 1, TALL = 2, WATER = 3, ALPHA = [0, 58, 96, 0];
+const GROUND = 0, LOW = 1, TALL = 2, WATER = 3, SUNK = 4, ALPHA = [26, 66, 112, 0, 9];
 export function bakeChart(ctx) {
   const b = ctx.level.bounds, w = b.max.x - b.min.x, d = b.max.z - b.min.z, cell = Math.max(.2, Math.sqrt(w * d / 200000)), nx = Math.ceil(w / cell), nz = Math.ceil(d / cell);
-  const { RAPIER, world, info } = ctx.physics, top = 9, ray = new RAPIER.Ray({ x: 0, y: top, z: 0 }, { x: 0, y: -1, z: 0 }), mask = groups(G.ALL, G.STATIC), k = new Uint8Array(nx * nz);
-  const base = ctx.level.playerSpawns[0]?.position?.y ?? 0;
+  const { RAPIER, world, info } = ctx.physics, ray = new RAPIER.Ray({ x: 0, y: 2.2, z: 0 }, { x: 0, y: -1, z: 0 }), mask = groups(G.ALL, G.STATIC), k = new Uint8Array(nx * nz);
+  // Rays start at head height, inside whatever stands there: walls read as solid while roofs and gantries are ignored.
+  const base = ctx.level.playerSpawns[0]?.position?.y ?? 0, top = base + 2.2;
+  ray.origin.y = top;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     ray.origin.x = b.min.x + (i + .5) * cell; ray.origin.z = b.min.z + (j + .5) * cell;
     const hit = world.castRay(ray, 40, true, undefined, mask); let c = WATER;
-    if (hit) { const y = top - hit.timeOfImpact - base; c = info.get(hit.collider.handle)?.surface === 'water' || y < -.9 ? WATER : y < .45 ? GROUND : y < 1.7 ? LOW : TALL; }
+    if (hit) { const y = top - hit.timeOfImpact - base; c = info.get(hit.collider.handle)?.surface === 'water' || y < -9 ? WATER : y < -.9 ? SUNK : y < .45 ? GROUND : y < 1.7 ? LOW : TALL; }
     k[j * nx + i] = c;
   }
   const cv = document.createElement('canvas'); cv.width = nx; cv.height = nz; const g = cv.getContext('2d'), im = g.createImageData(nx, nz), a = im.data;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const c = k[j * nx + i], o = (j * nx + i) * 4; let edge = false;
-    if (c === TALL || c === LOW) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = k[clamp(j + z, 0, nz - 1) * nx + clamp(i + x, 0, nx - 1)]; if (n !== c && n !== TALL) edge = true; }
-    if (c === WATER) { a[o] = 40; a[o + 1] = 92; a[o + 2] = 104; a[o + 3] = (i + j) % 9 < 2 ? 150 : 96; } else { a[o] = 238; a[o + 1] = 244; a[o + 2] = 240; a[o + 3] = edge ? c === TALL ? 225 : 130 : ALPHA[c]; }
+    if (c !== WATER) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = k[clamp(j + z, 0, nz - 1) * nx + clamp(i + x, 0, nx - 1)]; if (c === TALL ? n !== c : c === LOW ? n < LOW || n === SUNK : n === SUNK && c !== SUNK) edge = true; }
+    if (c === WATER) { a[o] = 40; a[o + 1] = 92; a[o + 2] = 104; a[o + 3] = (i + j) % 9 < 2 ? 150 : 96; } else { a[o] = 238; a[o + 1] = 244; a[o + 2] = 240; a[o + 3] = edge ? c === TALL ? 225 : 135 : ALPHA[c]; }
   }
   g.putImageData(im, 0, 0); return { canvas: cv, cell, min: b.min, max: b.max, nx, nz };
 }
@@ -57,11 +59,11 @@ export function createRadar(mapCv, compCv) {
     const r = sized(compCv); if (!r) return; const b = bearing(s.player.yaw), W = compCv.width, H = compCv.height, span = 130, ppd = W / span, p = s.player;
     let key = `${b.toFixed(1)}|${s.lang}|${s.zone ? s.zone.state + s.zone.x : ''}|${s.crate ? 1 : 0}|${colors.friend}|${(p.position.x + p.position.z).toFixed(1)}`; for (const q of s.contacts) key += `${q.x.toFixed(0)},${q.z.toFixed(0)},${q.a.toFixed(1)};`;
     if (key === compCv._k) return; compCv._k = key; c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    const fade = (x) => clamp(1.25 - Math.abs(x - W / 2) / (W / 2) * 1.25), yTop = 1.15 * em * r;
+    const fade = (x) => clamp(2.2 - Math.abs(x - W / 2) / (W / 2) * 2.2), yTop = 1.15 * em * r;
     c.fillStyle = colors.foam; c.shadowColor = 'rgba(3,8,10,.85)'; c.shadowBlur = 3 * r;
     for (let a = Math.ceil((b - span / 2) / 5) * 5; a <= b + span / 2; a += 5) {
-      const x = W / 2 + (a - b) * ppd, n = ((a % 360) + 360) % 360, card = CARD[n], big = n % 15 === 0; c.globalAlpha = fade(x) * (big ? .95 : .5); c.fillRect(Math.round(x - .6 * r), yTop, Math.max(1, Math.round(1.2 * r)), (card ? .62 : big ? .44 : .26) * em * r);
-      if (card) { c.font = `700 ${1.02 * em * r}px Saira, sans-serif`; c.fillText(card[s.lang === 'fr' ? 1 : 0], x, yTop + 1.62 * em * r); } else if (big) { c.globalAlpha *= .72; c.font = `500 ${.78 * em * r}px Saira, sans-serif`; c.fillText(String(n).padStart(3, '0'), x, yTop + 1.44 * em * r); }
+      const x = W / 2 + (a - b) * ppd, n = ((a % 360) + 360) % 360, card = CARD[n], big = n % 15 === 0; c.globalAlpha = fade(x) * (big ? 1 : .7); c.fillRect(Math.round(x - .6 * r), yTop, Math.max(1, Math.round(1.2 * r)), (card ? .62 : big ? .44 : .26) * em * r);
+      if (card) { c.font = `700 ${1.02 * em * r}px Saira, sans-serif`; c.fillText(card[s.lang === 'fr' ? 1 : 0], x, yTop + 1.62 * em * r); } else if (big) { c.globalAlpha *= .92; c.font = `600 ${.8 * em * r}px Saira, sans-serif`; c.fillText(String(n).padStart(3, '0'), x, yTop + 1.44 * em * r); }
     }
     c.shadowBlur = 0; const ping = (x, z, col, a, shape) => { let rel = bearing(Math.atan2(-(x - p.position.x), -(z - p.position.z))) - b; rel = ((rel + 540) % 360) - 180; const lim = span / 2 - 3, o = clamp(rel, -lim, lim); if (shape !== 'zone' && Math.abs(rel) > lim) return; const X = W / 2 + o * ppd; c.globalAlpha = a; c.fillStyle = col; if (shape === 'zone') diamond(c, X, yTop - .5 * em * r, .36 * em * r); else { c.beginPath(); c.moveTo(X, yTop - .08 * em * r); c.lineTo(X - .3 * em * r, yTop - .62 * em * r); c.lineTo(X + .3 * em * r, yTop - .62 * em * r); c.fill(); } };
     for (const q of s.contacts) ping(q.x, q.z, colors.hostile, q.a, 'foe'); if (s.crate) ping(s.crate.x, s.crate.z, colors.amber, 1, 'zone'); if (s.zone) ping(s.zone.x, s.zone.z, zoneColor(s.zone.state), 1, 'zone'); c.globalAlpha = 1;

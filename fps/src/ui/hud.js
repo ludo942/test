@@ -56,7 +56,7 @@ export function createHud(ctx, settings) {
   const bnQ = []; let bnOpen = false;
   const bnT = new Tween(3.2, (k) => { const s = k * bnT.dur, i = out5(clamp(s / .5)), o = clamp((s - bnT.dur + .35) / .35); E.banner.style.opacity = Math.min(1, s * 6) * (1 - o); E.bnT.style.transform = calm() ? 'none' : `translateY(${((1 - i) * 100).toFixed(1)}%)`; E.bnL.style.transform = `scaleX(${calm() ? 1 : out5(clamp(s / .7)).toFixed(3)})`; E.bnS.style.opacity = clamp((s - .25) * 4); }, () => { bnOpen = false; show(E.banner, false); nextBanner(); });
   const nextBanner = () => { const b = bnQ.shift(); if (!b) return; bnOpen = true; text(E.bnT, b.title); text(E.bnS, b.sub || ''); E.banner.className = `banner ${b.tone || ''}`; E.banner._on = true; bnT.dur = b.dur || 2.6; bnT.play(); };
-  const banner = (b) => { if (b.now) { bnQ.length = 0; bnOpen = false; } if (bnQ.length > 2) bnQ.shift(); bnQ.push(b); if (!bnOpen) nextBanner(); };
+  const banner = (b) => { if (b.key && !b.title) b = { ...b, title: t(`b.${b.key}`), sub: b.press ? t('b.press', { k: b.press }) : t(`b.${b.key}.s`) }; if (b.now) { bnQ.length = 0; bnOpen = false; } if (bnQ.length > 2) bnQ.shift(); bnQ.push(b); if (!bnOpen) nextBanner(); };
   const mdQ = []; let mdOpen = false;
   const mdT = new Tween(1.9, (k) => { const s = k * mdT.dur, i = out5(clamp(s / .32)), o = clamp((s - mdT.dur + .25) / .25); E.medal.style.opacity = Math.min(1, s * 9) * (1 - o); E.mdI.style.transform = calm() ? 'none' : `scale(${lerp(1.9, 1, i).toFixed(3)}) rotate(${((1 - i) * -40).toFixed(1)}deg)`; E.medal.style.transform = `translate(-50%,0)`; }, () => { mdOpen = false; show(E.medal, false); nextMedal(); });
   const nextMedal = () => { const id = mdQ.shift(); if (!id) return; mdOpen = true; E.mdI.innerHTML = icon(id); text(E.mdT, t(`m.${id}`)); text(E.mdS, t(`m.${id}.d`)); show(E.medal, true); mdT.dur = mdQ.length ? 1.1 : 1.9; mdT.play(); };
@@ -65,27 +65,21 @@ export function createHud(ctx, settings) {
   const ghost = { v: 1, hold: 0 };
 
   // --- game events
-  const fired = new Map(), thrown = [];
-  events.on('enemy:hit', (e) => { if (e.enemy?.alive !== false && e.enemy?.health > 0) hit(e.part === 'head' ? 'head' : 'norm'); });
-  events.on('enemy:death', (e) => { hit(e.part === 'head' ? 'kill head' : 'kill'); fired.delete(e.enemy); });
+  const fired = new Map(), thrown = [], mineAt = new WeakMap(); let scan = 0;
+  events.on('enemy:hit', (e) => { if (!e.killed && e.enemy?.health > 0) hit(e.part === 'head' ? 'head' : 'norm'); });
+  events.on('match:kill', (e) => hit(e.part === 'head' ? 'kill head' : 'kill')); events.on('enemy:death', (e) => fired.delete(e.enemy));
   events.on('enemy:fire', (e) => fired.set(e.enemy, ctx.time));
   events.on('player:damage', (e) => { hurtT.a = clamp(.35 + e.amount / 60, 0, .9); hurtT.play(); ghost.hold = .35; if (!e.from) return; let a = arcs.find((q) => q.life > 0 && Math.hypot(q.x - e.from.x, q.z - e.from.z) < 2.5) || arcs.reduce((p, q) => q.life < p.life ? q : p); a.x = e.from.x; a.z = e.from.z; a.life = 1.6; a.s = clamp(.8 + e.amount / 70, .8, 1.3); });
-  events.on('weapon:reload', (e) => { rl.dur = e.duration; rl.t = 0; rl.on = true; }); events.on('weapon:equip', () => { rl.on = false; });
-  events.on('grenade:throw', (e) => { if (e?.origin && e?.velocity) thrown.push({ e, p: new THREE.Vector3().copy(e.origin), v: new THREE.Vector3().copy(e.velocity), t: 0 }); });
-  events.on('explosion', () => { if (thrown.length) thrown.shift(); });
+  events.on('grenade:throw', (e) => { if (e?.object) mineAt.set(e.object, ctx.time); });
   events.on('match:banner', banner); events.on('match:medal', (e) => { mdQ.push(e.id); if (!mdOpen) nextMedal(); });
   events.on('match:score', (e) => points(e.points, t(`s.${e.reason}`))); events.on('match:feed', feedAdd);
-  const rl = { on: false, t: 0, dur: 1 };
 
   const radar = createRadar(E.map, E.comp), contacts = [], cPool = [], zoneS = { x: 0, z: 0, r: 0, state: '' }, rs = { player: null, contacts, zone: null, crate: null, sweep: -1, lang: 'en' };
   let stamina = 1, wId = '', magN = 0, pt = 0, streakN = -1, promptOverride = null, regenT = 0;
   onLang(() => { wId = ''; streakN = -1; });
 
-  const grenadePos = (g) => g.e.object?.position || g.e.body?.translation?.() || g.e.position || g.p;
-  function updateThrown(dt) {
-    for (let i = thrown.length - 1; i >= 0; i--) { const g = thrown[i]; g.t += dt; if (g.t > 5) { thrown.splice(i, 1); continue; }
-      if (!g.e.object && !g.e.body && !g.rest) { g.v.y -= 18 * dt; D.copy(g.v); const l = D.length() * dt; if (l > 1e-3) { D.normalize(); const c = ctx.physics.raycast(g.p, D, l + .08); if (c) { g.v.reflect(c.normal).multiplyScalar(.35); if (g.v.length() < 1) g.rest = true; } else g.p.addScaledVector(g.v, dt); } } }
-  }
+  // Both sides' grenades are physics bodies tagged `grenade`; a slow scan finds them wherever they came from.
+  function findGrenades(dt) { if ((scan -= dt) > 0) return; scan = .15; thrown.length = 0; for (const q of ctx.physics.info.values()) if (q.kind === 'grenade' && q.object) thrown.push(q.object); }
   function crosshair(p, w) {
     const s = w.current, d = s.def, st = S.crosshair, hidden = st === 'off' || !p.alive || p.sprinting;
     let sp = w.spread > 0 ? w.spread : lerp(d.spreadHip ?? .02, d.spreadAds ?? .001, p.ads); const gap = Math.tan(Math.min(sp, .4)) / Math.tan(ctx.camera.fov * Math.PI / 360) * innerHeight / 2;
@@ -95,15 +89,14 @@ export function createHud(ctx, settings) {
   function gun(w, p) {
     const s = w.current, d = s.def;
     if (wId !== d.id) { wId = d.id; E.gSil.innerHTML = weaponSvg(d); text(E.gName, d.name); magN = 0; }
-    const mode = s.mode || d.mode || (d.burst ? 'burst' : d.auto ? 'auto' : d.pump ? 'pump' : d.bolt ? 'bolt' : 'semi'); text(E.gMode, t(`fire.${mode}`));
+    const mode = s.mode || (d.auto ? 'auto' : 'semi'); text(E.gMode, t(`fire.${mode}`));
     if (magN !== d.mag) { magN = d.mag; E.rnd.style.backgroundSize = `${100 / magN}% 100%`; }
     text(E.am, String(s.ammo)); text(E.amR, String(s.reserve)); move(E.rnd, `translateX(${((1 - clamp(s.ammo / d.mag)) * 100).toFixed(2)}%)`);
     const low = s.ammo <= Math.ceil(d.mag * .25); flag(E.am, 'low', low); flag(E.rnd, 'low', low);
     text(E.nadeN, String(w.grenades ?? 0)); flag(E.nade, 'none', !w.grenades);
-    if (rl.on) { rl.t += ctx.paused ? 0 : ctx.dt; if (!w.reloading || rl.t >= rl.dur) rl.on = false; }
-    show(E.load, rl.on); if (rl.on) { text(E.loadL, t('hud.reloading')); move(E.loadB, `scaleX(${clamp(rl.t / rl.dur).toFixed(3)})`); }
-    const hint = !p.alive || rl.on || w.reloading ? '' : s.ammo === 0 && !s.reserve ? 'empty' : s.ammo === 0 ? 'reload' : low && s.reserve ? 'low' : ''; if (E.hint._h !== hint + getLang()) { E.hint._h = hint + getLang(); E.hint.replaceChildren(...(hint === 'empty' ? [t('hud.empty')] : hint ? [key('R'), t(hint === 'low' ? 'hud.low' : 'hud.reload')] : [])); E.hint.className = `hint ${hint}`; }
-    const cook = w.cook ?? w.cooking ?? w.grenadeCook, ck = typeof cook === 'number' ? cook : cook?.k ?? cook?.progress ?? 0; show(E.fuse, ck > 0); if (ck > 0) { text(E.fuseL, t('hud.cook')); move(E.fuseB, `scaleX(${(1 - clamp(ck)).toFixed(3)})`); flag(E.fuse, 'hot', ck > .65); }
+    show(E.load, w.reloading); if (w.reloading) { text(E.loadL, t('hud.reloading')); move(E.loadB, `scaleX(${clamp(w.reloadProgress || 0).toFixed(3)})`); }
+    const hint = !p.alive || w.reloading ? '' : s.ammo === 0 && !s.reserve ? 'empty' : s.ammo === 0 ? 'reload' : low && s.reserve ? 'low' : ''; if (E.hint._h !== hint + getLang()) { E.hint._h = hint + getLang(); E.hint.replaceChildren(...(hint === 'empty' ? [t('hud.empty')] : hint ? [key('R'), t(hint === 'low' ? 'hud.low' : 'hud.reload')] : [])); E.hint.className = `hint ${hint}`; }
+    const ck = ctx.match.demoCook ?? w.cook ?? 0; show(E.fuse, ck > 0); if (ck > 0) { text(E.fuseL, t('hud.cook')); move(E.fuseB, `scaleX(${(1 - clamp(ck)).toFixed(3)})`); flag(E.fuse, 'hot', ck > .65); }
   }
   function vitals(p, dt) {
     const k = clamp(p.health / p.maxHealth), low = clamp((.55 - k) / .45), regen = p.alive && k < 1 && p.health > (vitals.last ?? 0) + 1e-3; regenT = regen ? .25 : regenT - dt; vitals.last = p.health;
@@ -111,7 +104,7 @@ export function createHud(ctx, settings) {
     move(E.hpF, `scaleY(${k.toFixed(3)})`); move(E.hpG, `scaleY(${ghost.v.toFixed(3)})`); move(E.hpW, `translateY(${((1 - k) * 100).toFixed(1)}%)`); text(E.hp, String(Math.ceil(p.health)));
     const crit = k < .35; flag(E.gHp, 'crit', crit); flag(E.hp, 'crit', crit); text(E.hpS, !p.alive ? '' : regenT > 0 ? t('hud.recover') : crit ? t('hud.critical') : ''); flag(E.hpS, 'regen', regenT > 0);
     const beat = calm() ? 0 : Math.sin(ctx.time * 6.5) * .08 * low; alpha(E.edge, p.alive ? clamp(low * 1.05 + beat) : 1); alpha(E.gray, p.alive ? low * .75 : .85);
-    const st = p.stamina == null ? 1 : clamp(p.stamina > 1 ? p.stamina / (p.maxStamina || 100) : p.stamina); if (st !== stamina) { stamina = st; move(E.stF, `scaleY(${st.toFixed(3)})`); move(E.stW, `translateY(${((1 - st) * 100).toFixed(1)}%)`); } alpha(E.gSt, p.stamina == null ? 0 : st < .995 ? 1 : .35);
+    const st = clamp(p.stamina ?? 1); if (st !== stamina) { stamina = st; move(E.stF, `scaleY(${st.toFixed(3)})`); move(E.stW, `translateY(${((1 - st) * 100).toFixed(1)}%)`); } alpha(E.gSt, p.stamina == null ? 0 : st < .995 ? 1 : .35);
   }
   function matchPanel(m) {
     text(E.mTitle, t(`mode.${m.mode || 'holdout'}`)); const hold = (m.mode || 'holdout') === 'holdout'; show(E.mVs, !hold); show(E.mWave, hold);
@@ -132,14 +125,14 @@ export function createHud(ctx, settings) {
   }
   function threats(p, dt) {
     for (const a of arcs) { if (a.life <= 0) { show(a.el, false); continue; } a.life -= dt; show(a.el, true); const b = Math.atan2(-(a.x - p.position.x), -(a.z - p.position.z)) - p.yaw; move(a.el, `rotate(${(-b * 180 / Math.PI).toFixed(1)}deg) scale(${a.s.toFixed(2)})`); alpha(a.el, clamp(a.life * 1.6)); }
-    updateThrown(dt); let i = 0;
-    for (const g of thrown) { if (i >= nades.length) break; const q = grenadePos(g); if (!g.e.enemy && g.t < .9) continue; const dx = q.x - p.position.x, dz = q.z - p.position.z, dist = Math.hypot(dx, dz); if (dist > 9) continue; const n = nades[i++], b = -(Math.atan2(-dx, -dz) - p.yaw), R = 8.2, x = Math.sin(b) * R, y = -Math.cos(b) * R; show(n.el, true); move(n.el, `translate(${x.toFixed(2)}rem,${y.toFixed(2)}rem) translate(-50%,-50%)`); move(n.ar, `rotate(${(b * 180 / Math.PI).toFixed(1)}deg)`); text(n.n, t('u.m', { n: Math.round(dist) })); alpha(n.ic, calm() ? 1 : .6 + .4 * Math.sin(ctx.time * 18)); }
+    findGrenades(dt); let i = 0;
+    for (const g of thrown) { if (i >= nades.length) break; const q = g.position; if (ctx.time - (mineAt.get(g) ?? -9) < .9) continue; const dx = q.x - p.position.x, dz = q.z - p.position.z, dist = Math.hypot(dx, dz); if (dist > 9) continue; const n = nades[i++], b = -(Math.atan2(-dx, -dz) - p.yaw), R = 8.2, x = Math.sin(b) * R, y = -Math.cos(b) * R; show(n.el, true); move(n.el, `translate(${x.toFixed(2)}rem,${y.toFixed(2)}rem) translate(-50%,-50%)`); move(n.ar, `rotate(${(b * 180 / Math.PI).toFixed(1)}deg)`); text(n.n, t('u.m', { n: Math.round(dist) })); alpha(n.ic, calm() ? 1 : .6 + .4 * Math.sin(ctx.time * 18)); }
     for (; i < nades.length; i++) show(nades[i].el, false);
   }
   return {
     el: hudEl, E, radar, banner, hit, points, feed: feedAdd, medal: (id) => { mdQ.push(id); if (!mdOpen) nextMedal(); }, fired, thrown, arcs,
     setPrompt(p) { promptOverride = p; },
-    reset() { bnQ.length = mdQ.length = 0; bnT.stop(); mdT.stop(); bnOpen = mdOpen = false; show(E.banner, false); show(E.medal, false); hitT.stop(); alpha(E.hit, 0); E.hit.style.opacity = 0; hurtT.stop(); alpha(E.hurt, 0); for (const f of feed) { f.tw.stop(); show(f.el, false); } for (const l of lines) { l.tw.stop(); show(l.el, false); } for (const a of arcs) a.life = 0; thrown.length = 0; fired.clear(); rl.on = false; ghost.v = 1; promptOverride = null; },
+    reset() { bnQ.length = mdQ.length = 0; bnT.stop(); mdT.stop(); bnOpen = mdOpen = false; show(E.banner, false); show(E.medal, false); hitT.stop(); alpha(E.hit, 0); E.hit.style.opacity = 0; hurtT.stop(); alpha(E.hurt, 0); for (const f of feed) { f.tw.stop(); show(f.el, false); } for (const l of lines) { l.tw.stop(); show(l.el, false); } for (const a of arcs) a.life = 0; thrown.length = 0; fired.clear(); ghost.v = 1; promptOverride = null; },
     update(dt) {
       const p = ctx.player, w = ctx.weapons, m = ctx.match; if (!m) return; const gdt = ctx.paused ? 0 : dt;
       crosshair(p, w); gun(w, p); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); radar.update(dt, rs);

@@ -13,7 +13,9 @@ const W = {
 };
 const KIND = { 'assault-rifle': 'rifle', 'battle-rifle': 'rifle', carbine: 'rifle', 'submachine-gun': 'smg', smg: 'smg', shotgun: 'shotgun', 'marksman-rifle': 'sniper', 'sniper-rifle': 'sniper', 'light-machine-gun': 'lmg', lmg: 'lmg', 'machine-gun': 'lmg', sidearm: 'pistol', pistol: 'pistol', grenade: 'grenade', strike: 'strike', melee: 'knife' };
 export const weaponKind = (d) => W[d?.id] ? d.id : KIND[slug(d?.class)] || KIND[d?.id] || 'rifle';
-export const weaponSvg = (d) => `<svg viewBox="0 0 160 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${W[weaponKind(d)]}"/></svg>`;
+const baked = {};
+export const setSilhouettes = (o) => Object.assign(baked, o);
+export const weaponSvg = (d) => baked[d?.id] ? `<i class="wm" style="-webkit-mask-image:url(${baked[d.id]});mask-image:url(${baked[d.id]})"></i>` : `<svg viewBox="0 0 160 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${W[weaponKind(d)]}"/></svg>`;
 
 const s = (d, extra = '') => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" ${extra}/>`;
 const f = (d) => `<path d="${d}" fill="currentColor"/>`;

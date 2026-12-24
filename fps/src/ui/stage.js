@@ -1,9 +1,27 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { clamp, lerp } from './anim.js';
+// A free-standing copy of a gun from the first-person view: shared geometry and materials, parts at rest, no hands.
+export function gunModel(ctx, d) {
+  const src = ctx.weapons.viewmodel.guns?.[d.model || d.id], m = new THREE.Group(); if (!src) return m;
+  const g = src.group.clone(true); g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity(); g.traverse((o) => { o.frustumCulled = false; }); const i = src.group.children.indexOf(src.spare); if (i >= 0) g.children[i].removeFromParent(); m.add(g); return m;
+}
+// Side-on silhouettes for the HUD, rendered once from the real guns. Surfaces facing the viewer are opaque, edges lighter, so the outline keeps its inner drawing.
+export function bakeSilhouettes(ctx, defs) {
+  const r = ctx.renderer, W = 960, H = 288, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(), px = new Uint8Array(W * H * 4), out = {}, box = new THREE.Box3(), s = new THREE.Vector3(), c = new THREE.Vector3(), old = r.getRenderTarget(), auto = r.autoClear; let color = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(color);
+  sc.overrideMaterial = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying vec3 n; varying float x; void main(){ n=normalMatrix*normal; vec4 p=modelViewMatrix*vec4(position,1.); x=p.z; gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n; varying float x; void main(){ float f=abs(normalize(n).z); gl_FragColor=vec4(vec3(mix(.35,1.,smoothstep(.35,.95,f))),1.); }' }); r.setClearColor(0, 0); r.autoClear = true;
+  const cv = document.createElement('canvas'); cv.width = W / 2; cv.height = H / 2; const g = cv.getContext('2d'), full = document.createElement('canvas'); full.width = W; full.height = H; const fg = full.getContext('2d');
+  for (const d of defs) {
+    const m = gunModel(ctx, d), dead = []; m.traverse((o) => { if (o.isMesh && (o.material.transparent || o.isSkinnedMesh)) dead.push(o); }); dead.forEach((o) => o.removeFromParent()); if (!m.children.length) continue; sc.add(m); m.updateMatrixWorld(true); box.setFromObject(m); box.getSize(s); box.getCenter(c);
+    const half = Math.max(s.z / 2 * (/sidearm|pistol/i.test(d.class) ? 1.75 : 1.02), s.y / 2 * W / H * 1.02); Object.assign(cam, { left: -half, right: half, top: half * H / W, bottom: -half * H / W, near: .01, far: 4 }); cam.position.set(c.x + 2, c.y, c.z); cam.lookAt(c); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    r.setRenderTarget(rt); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, px); const im = fg.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((H - 1 - y) * W + x) * 4; im.data[b] = im.data[b + 1] = im.data[b + 2] = 255; im.data[b + 3] = px[a]; }
+    fg.putImageData(im, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, cv.width, cv.height); out[d.id] = cv.toDataURL('image/png'); sc.remove(m);
+  }
+  r.setRenderTarget(old); r.setClearColor(color, al); r.autoClear = auto; rt.dispose(); sc.overrideMaterial.dispose(); return out;
+}
 // Everything 3D behind the menus: the title camera and the weapon on its bench. Both draw through the game's own pipeline.
 export function createStage(ctx) {
-  const V = new THREE.Vector3(), Q = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let shots = null, ix = 0, clock = 0, mode = '', bench = null, spin = 0, spinV = 0, def = null, token = 0, wasCut = 0;
+  const V = new THREE.Vector3(), Q = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let shots = null, ix = 0, clock = 0, mode = '', bench = null, spin = 0, spinV = 0, def = null;
   const wall = (o, d, m) => ctx.physics.raycast(o, d, m)?.distance ?? m;
   // Picks slow dollies that keep clear of geometry, look across the light and have both a near and a far subject.
   function findShots() {
@@ -40,14 +58,9 @@ export function createStage(ctx) {
     const hold = new THREE.Group(), refl = new THREE.Group(), sheen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x060b0d, transparent: true, opacity: .86, depthWrite: false, depthTest: false })); sheen.renderOrder = 5; g.add(hold, refl, sheen);
     return { g, back, hold, refl, sheen, L, key: '' };
   }
-  const drop = /arm|hand|glove|sleeve|finger|wrist|thumb/i;
-  async function model(d) {
-    const vm = ctx.weapons.viewmodel, f = vm.previewModel || vm.createModel || vm.getModel; if (f) { const m = await f.call(vm, d.id, d); if (m) return m.isObject3D ? m : m.root || m.group || m.scene; }
-    vm.setWeapon(d); vm.root.updateMatrixWorld(true); const m = vm.root.clone(true); vm.setWeapon(ctx.weapons.current.def); m.visible = true; return m;
-  }
-  async function weapon(d) {
-    def = d; if (mode !== 'bench') return; const my = ++token, src = await model(d); if (my !== token || !src) return;
-    const m = src.parent ? src.clone(true) : src, kill = []; m.traverse((o) => { if (o.isLight || (o !== m && drop.test(o.name))) kill.push(o); o.frustumCulled = false; }); kill.forEach((o) => o.removeFromParent()); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); m.updateMatrixWorld(true);
+  const model = (d) => gunModel(ctx, d);
+  function weapon(d) {
+    def = d; if (mode !== 'bench') return; const m = model(d); m.updateMatrixWorld(true);
     const bx = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) bx.expandByObject(o); }); const s = bx.getSize(V), long = Math.max(s.x, s.y, s.z, .01), k = (/sidearm|pistol/i.test(d.class) ? .52 : 1) / long;
     const wrap = new THREE.Group(); m.scale.setScalar(k); m.position.copy(bx.getCenter(P)).multiplyScalar(-k); wrap.add(m); bench.hold.clear(); bench.hold.add(wrap); bench.low = s.y * k / 2; bench.refl.clear(); const mir = wrap.clone(true); mir.traverse((o) => { o.castShadow = false; }); bench.refl.add(mir); spin = -.42; spinV = 0;
   }
@@ -59,9 +72,9 @@ export function createStage(ctx) {
     for (const l of B.L) l.target.position.set(cx, cy, -z);
   }
   return {
-    set(m) { if (m === mode) return; const prev = mode; mode = m; if (prev === 'bench') { bench.g.removeFromParent(); ctx.scene.visible = true; } if (m === 'bench') { bench ||= makeBench(); ctx.viewScene.add(bench.g); ctx.scene.visible = false; const s = ctx.lighting.sunDirection, c = ctx.camera; c.rotation.set(0, Math.atan2(s.x, s.z) + .9, 0, 'YXZ'); c.updateMatrixWorld(true); if (def) weapon(def); } if (m !== 'fly') wasCut = 0; },
+    set(m) { if (m === mode) return; const prev = mode; mode = m; if (prev === 'bench') { bench.g.removeFromParent(); ctx.scene.visible = true; } if (m === 'bench') { bench ||= makeBench(); ctx.viewScene.add(bench.g); ctx.scene.visible = false; const s = ctx.lighting.sunDirection, c = ctx.camera; c.rotation.set(0, Math.atan2(s.x, s.z) + .9, 0, 'YXZ'); c.updateMatrixWorld(true); if (def) weapon(def); } },
     weapon(d) { if (mode !== 'bench') def = d; else weapon(d); }, turn(v) { spin += v; spinV = v * .5; },
-    update(dt, calm) { if (mode === 'fly') return (wasCut = fly(dt, calm)); if (mode === 'bench') pose(dt, calm); return 0; },
+    update(dt, calm) { if (mode === 'fly') return fly(dt, calm); if (mode === 'bench') pose(dt, calm); return 0; },
     seek(i, t0 = 6) { shots ||= findShots(); ix = i % shots.length; clock = t0; }, get shots() { return shots; },
   };
 }

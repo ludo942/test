@@ -16,7 +16,6 @@ export async function createMatch(ctx) {
   const scoring = createScoring(ctx, m), streaks = createStreaks(ctx, m), ring = createZone(ctx, MODES[2].radius), crate = m.crate = createCrate(ctx), zone = { position: new THREE.Vector3(), radius: MODES[2].radius, state: 'open', left: 60 };
   scoring.reset();
   const banner = (key, v, o = {}) => events.emit('match:banner', { title: t(`b.${key}`, v), sub: o.sub === false ? '' : t(o.sub || `b.${key}.s`, v), ...o });
-  events.on('match:banner', (b) => { if (b.key && !b.title) { b.title = t(`b.${b.key}`); b.sub = b.press ? t('b.press', { k: b.press }) : t(`b.${b.key}.s`); } });
 
   // Five open patches of deck, spread out, each with room to fight in.
   function findZones() {
@@ -28,7 +27,7 @@ export async function createMatch(ctx) {
     let best = null, bs = -1e9; for (const s of level.enemySpawns) { const p = at(s), d = p.distanceTo(player.position); let q = Math.random() * 14; if (d < 18) q -= 60; q -= Math.max(0, d - 45) * .25; if (near) q -= p.distanceTo(near) * .4; if (d < 60 && ctx.physics.lineOfSight(V.copy(p).setY(p.y + 1.5).clone(), player.eyePosition())) q -= 30; if (q > bs) { bs = q; best = p; } } return nav.randomAround(best, 3) || best.clone();
   }
   function spawn() {
-    const e = enemies.spawn(spawnPoint(m.zone?.position), { wave: m.wave, difficulty: m.difficulty }); if (!e) return null; const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
+    const e = enemies.spawn(spawnPoint(m.zone?.position), { wave: m.wave || 1, difficulty: m.difficulty.id }); if (!e) return null; const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
   }
   function resupply() { if (ctx.weapons.resupply) ctx.weapons.resupply(); else { for (const s of ctx.weapons.slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); } }
   function equip(o) {
@@ -53,6 +52,7 @@ export async function createMatch(ctx) {
       const fin = result === 'win' ? 500 : 150, base = Math.round((m.score - scoring.medalPoints) / 4), med = Math.round(scoring.medalPoints / 2), sum = base + med + fin, ex = Math.round(sum * (m.difficulty.xp - 1)); const parts = [['score', base], ['medals', med], ['finish', fin]]; if (ex > 0) parts.push(['diff', ex]);
       return { result, mode: m.mode, difficulty: m.difficulty.id, score: m.score, kills: m.kills, deaths: m.deaths, shots: m.shots, hits: m.hits, accuracy: m.accuracy, headshots: m.headshots, bestStreak: m.bestStreak, time: ctx.time - startAt, wave: m.wave, waves: m.waves, you: Math.floor(m.you), them: Math.floor(m.them), medals: { ...scoring.medals }, weapon: scoring.weapon, xp: Math.max(0, sum + ex), parts, best: m.score };
     },
+    props(on) { ring.group.visible = crate.group.visible = on; },
     update(dt) { ring.update(dt, zone.state); crate.update(dt); if (m.state === 'ended') { if (ctx.time > endAt) { ctx.timeScale = 1; m.state = 'over'; const s = m.summary(); clear(); events.emit('match:summary', s); } return; } if (m.state !== 'playing') return; streaks.update(); reinforce(); if (m.respawnAt && ctx.time > m.respawnAt) { m.respawnAt = 0; respawn(); } modes[m.mode](dt); },
   });
   function clear() { enemies.clear(); pending = 0; queue = []; crate.hide(); ring.hide(); m.zone = null; m.prompt = null; m.respawnAt = 0; }
@@ -63,7 +63,7 @@ export async function createMatch(ctx) {
     if (m.timeLeft < 60 && warned < 1) { warned = 1; banner('time', null, { sub: false }); } if (m.you >= m.limit) m.end('win'); else if (m.them >= m.limit) m.end('lose'); else if (m.timeLeft <= 0) m.end(Math.floor(m.you) > Math.floor(m.them) ? 'win' : Math.floor(m.you) < Math.floor(m.them) ? 'lose' : 'draw');
   }
   function placeZone() { zone.position.copy(m.zones[zoneIx % m.zones.length]); zone.left = rules.move; zone.state = 'open'; zone.warned = false; m.zone = zone; ring.place(zone.position); events.emit('match:zone', { position: zone.position, radius: zone.radius }); }
-  const inside = (p) => Math.hypot(p.x - zone.position.x, p.z - zone.position.z) < zone.radius && Math.abs(p.y - zone.position.y) < 3;
+  const inside = (p) => Math.hypot(p.x - zone.position.x, p.z - zone.position.z) < zone.radius && Math.abs(p.y - zone.position.y) < 2.4;
   const modes = {
     holdout(dt) {
       if (m.phase === 'live') {
@@ -83,9 +83,7 @@ export async function createMatch(ctx) {
       if (zone.state === 'you') { m.you += dt; if ((tick += dt) > 5) { tick = 0; scoring.add(50, 'zone'); } } else if (zone.state === 'them') m.them += dt; versus(dt);
     },
   };
-  // Incoming damage is scaled here unless the enemy module already reads match.difficulty.
-  const hurt = player.damage; player.damage = (n, from, ...r) => hurt.call(player, m.state === 'playing' && !enemies.usesDifficulty ? n * m.difficulty.hurt : n, from, ...r);
-  events.on('enemy:fire', (e) => { if (e.hit) killer = e.enemy; }); events.on('enemy:death', () => { if (m.mode === 'skirmish' && m.state === 'playing') m.you++; });
+  events.on('enemy:fire', (e) => { if (e.hit) killer = e.enemy; }); events.on('match:kill', () => { if (m.mode === 'skirmish') m.you++; });
   events.on('player:damage', (e) => { took += e.amount; });
   events.on('player:death', (e) => {
     if (m.state !== 'playing') return; scoring.down(); let out = false; if (m.mode === 'holdout') { m.lives--; out = m.lives < 0; m.lives = Math.max(0, m.lives); } if (m.mode === 'skirmish') m.them = Math.min(m.limit, m.them + rules.downCost);

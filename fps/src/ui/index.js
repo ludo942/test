@@ -3,15 +3,16 @@ import { t, onLang } from './strings.js';
 import { createSettings, createProfile } from './settings.js';
 import { createHud } from './hud.js';
 import { createMenus } from './menus.js';
-import { createStage } from './stage.js';
+import { createStage, bakeSilhouettes } from './stage.js';
+import { WEAPONS } from '../weapons/defs.js';
 import { bakeChart } from './radar.js';
-import { mark } from './icons.js';
+import { mark, setSilhouettes } from './icons.js';
 import { demo } from './demo.js';
 
 const STEPS = ['render', 'physics', 'materials', 'lighting', 'world', 'navigation', 'audio', 'effects', 'player', 'weapons', 'enemies', 'match'];
 export async function createUI(ctx) {
   const root = document.getElementById('ui'), { events } = ctx, settings = createSettings(ctx), profile = createProfile(); root.classList.toggle('instant', ctx.headless);
-  const hud = createHud(ctx, settings), stage = createStage(ctx), dead = deathScreen(), sheet = scoreSheet(), cut = h('div.cut'); let hudOn = true, wasLocked = false, tryAt = 0;
+  const hud = createHud(ctx, settings), stage = createStage(ctx), dead = deathScreen(), sheet = scoreSheet(), cut = h('div.cut'); let hudOn = true, wasLocked = false, tryAt = 0, warm = -1;
   const actions = {
     changed(n) { stage.set(n === 'loadout' ? 'bench' : ['title', 'play', 'settings', 'controls'].includes(n) && ctx.match?.state === 'menu' ? 'fly' : ''); if (ctx.weapons) ctx.weapons.viewmodel.root.visible = stageless(); show(hud.el, false); },
     deploy() { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.play(); capture(); ctx.match.start({ mode: ctx.settings.mode, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: ctx.settings.secondary }); },
@@ -34,7 +35,12 @@ export async function createUI(ctx) {
   addEventListener('resize', () => menus.relayout());
   events.on('settings:change', ({ key }) => { if (key === 'hudScale') { hud.radar.rescale(); menus.relayout(); } });
   events.on('load:step', ({ name }) => { loading.step(name); if (name === 'lighting') settings.applyAll(); if (name === 'match') hud.radar.chart = bakeChart(ctx); });
-  events.on('load:done', () => { settings.applyAll(); loading.done(); api.showMenu(); });
+  events.on('load:done', () => { settings.applyAll(); setSilhouettes(bakeSilhouettes(ctx, Object.values(WEAPONS))); api.showMenu(); if (ctx.headless) loading.done(); else warm = 0; });
+  // The loading screen stays until real frames have been drawn. The first ones also hold a soldier of each kind and the gun, so their shaders compile here and not mid-fight.
+  function warmUp() {
+    warm++; if (warm === 1) { const c = ctx.camera, p = c.position.clone().add(c.getWorldDirection(c.position.clone()).multiplyScalar(6)); for (const kind of Object.keys(ctx.enemies.models || { rifle: 1 })) ctx.enemies.spawn(p, { frozen: true, kind }); ctx.weapons.viewmodel.root.visible = true; ctx.match.props(true); }
+    else if (warm === 3) { ctx.enemies.clear(); ctx.match.props(false); ctx.weapons.viewmodel.root.visible = false; } else if (warm === 5) { warm = -1; loading.done(); }
+  }
   events.on('match:start', () => { hud.reset(); dead.hide(); });
   events.on('match:death', (d) => dead.show(d)); events.on('player:spawn', () => dead.hide());
   events.on('match:summary', (s) => { const r = profile.add(s.xp, s.mode, s.best); dead.hide(); ctx.input.unlock(); ctx.paused = true; hud.reset(); menus.open('summary', { ...s, xpFrom: r.before, xpTo: r.after, record: r.record }, { root: true }); ctx.weapons.viewmodel.root.visible = false; });
@@ -68,7 +74,7 @@ export async function createUI(ctx) {
       const start = menus.pad(dt); if (start) menus.name === 'pause' ? actions.resume() : menus.name || pause();
       if (menus.name) {
         // The world stays alive behind the menus while gameplay is held.
-        if (ctx.match.state === 'menu') { ctx.time += dt; ctx.level.update?.(dt); ctx.fx.update(dt); const c = stage.update(dt, ctx.settings.reducedMotion); if (!cutT.on) alpha(cut, c); ctx.weapons.viewmodel.root.visible = false; }
+        if (ctx.match.state === 'menu') { ctx.time += dt; ctx.level.update?.(dt); ctx.fx.update(dt); const c = stage.update(dt, ctx.settings.reducedMotion); if (!cutT.on) alpha(cut, c); if (warm < 0) ctx.weapons.viewmodel.root.visible = false; else warmUp(); }
       } else { if (!cutT.on) alpha(cut, 0); if (hudOn) { hud.update(dt); dead.update(); sheet.update(); } if (tryAt && performance.now() > tryAt) { tryAt = 0; if (!document.pointerLockElement && ctx.match.state === 'playing') pause('lock'); } }
     },
   };

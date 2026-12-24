@@ -1,5 +1,5 @@
 import { h, text, show, flag, clamp, lerp, inOut, Tween } from './anim.js';
-import { t, num, clock, className, onLang, LANGUAGES } from './strings.js';
+import { t, num, clock, className, onLang, has, LANGUAGES } from './strings.js';
 import { colors, PALETTES } from './settings.js';
 import { icon, weaponSvg, mark } from './icons.js';
 import { drawPlan, zoneColor } from './radar.js';
@@ -10,10 +10,10 @@ export const isSidearm = (d) => /sidearm|pistol/i.test(d.class || '');
 const arsenal = () => Object.values(WEAPONS).filter((d) => d && d.id && d.mag);
 const curve = (v, max) => clamp(Math.pow(Math.max(0, v || 0) / max, .65));
 const STATS = [
-  ['damage', (d) => (d.damage?.[0] ?? 0) * (d.pellets || 1), 100, (v) => t('u.damage', { n: Math.round(v) })],
-  ['rate', (d) => d.rpm, 1100, (v) => t('u.rpm', { n: Math.round(v) })],
+  ['damage', (d) => (d.damage?.[0] ?? 0) * (d.pellets || 1), 90, (v) => t('u.damage', { n: Math.round(v) })],
+  ['rate', (d) => d.rpm, 1000, (v) => t('u.rpm', { n: Math.round(v) })],
   ['range', (d) => d.range?.[1], 110, (v) => t('u.m', { n: Math.round(v) })],
-  ['control', (d) => 1 / (1 + (d.recoil?.pitch ?? d.recoil?.vertical ?? .012) * 70), 1, (v) => num(Math.round(v * 100))],
+  ['control', (d) => 1 / (1 + (d.recoil?.pitch ?? .012) * 70), 1, (v) => num(Math.round(v * 100))],
   ['handling', (d) => 1 - clamp((d.adsTime ?? .25) / .6), 1, (v, d) => t('u.ms', { n: Math.round((d.adsTime ?? .25) * 1000) })],
   ['mag', (d) => d.mag, 100, (v) => t('u.rounds', { n: v })],
 ];
@@ -32,7 +32,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
 
   // List with a hull draught scale: the waterline settles on the focused entry.
   function drafts(items) {
-    const wl = h('i.wl'), list = h('div.drafts', h('div.scale', Array.from({ length: 25 }, (_, i) => h(i % 5 ? 'i' : 'i.n', i % 5 ? '' : h('b', String(24 - i))))), wl, h('div.items', items)); water = wl; return list;
+    const wl = h('i.wl'), list = h('div.drafts', h('div.scale', Array.from({ length: 25 }, (_, i) => h(i % 4 ? 'i' : 'i.n', i % 4 ? '' : h('b', String(24 - i))))), wl, h('div.items', items)); water = wl; return list;
   }
   const settle = (e) => { if (!water || !e.closest('.items')) return; const y = e.offsetTop + e.offsetHeight / 2 - water.offsetHeight / 2; water.style.transform = `translateY(${y}px)`; };
 
@@ -67,10 +67,10 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       const item = (d) => h('button.wp', { type: 'button', 'data-f': '', 'data-id': d.id, onfocus: () => pick(d), onclick: () => { pick(d); equip(d); } }, h('span.wp-i', { html: weaponSvg(d) }), h('b', d.name), h('em', className(d.class)));
       const lists = h('div.arsenal', h('h4', t('loadout.primary')), all.filter((d) => !isSidearm(d)).map(item), h('h4', t('loadout.secondary')), all.filter(isSidearm).map(item));
       const mine = (d) => WEAPONS[isSidearm(d) ? S.secondary : S.primary] || d;
-      const paint = () => { for (const b of lists.querySelectorAll('.wp')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, t(`fire.${cur.mode || (cur.auto ? 'auto' : 'semi')}`)); text(cmp, m === cur ? t('loadout.equipped') : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
+      const paint = () => { for (const b of lists.querySelectorAll('.wp')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, (cur.modes || [cur.auto ? 'auto' : 'semi']).map((q) => t(`fire.${q}`)).join(', ')); text(cmp, m === cur ? t('loadout.equipped') : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
         STATS.forEach(([, get, max, fmt], i) => { const a = curve(get(cur), max), b = curve(get(m), max), r = rows[i]; text(r.v, fmt(get(cur) ?? 0, cur)); r.i.style.transform = `scaleX(${a})`; r.g.style.transform = `translateX(${b * 100}%)`; flag(r.v, 'up', a > b + .01); flag(r.v, 'dn', a < b - .01); }); };
       const pick = (d) => { if (d === cur) return; cur = d; stage.weapon(d); paint(); };
-      const equip = (d) => { settings.set(isSidearm(d) ? 'secondary' : 'primary', d.id); sound('ui_equip'); paint(); };
+      const equip = (d) => { settings.set(isSidearm(d) ? 'secondary' : 'primary', d.id); sound('ui_click'); paint(); };
       const start = WEAPONS[data?.id] || WEAPONS[S.primary] || all[0]; pick(start); first = () => lists.querySelector(`[data-id="${start.id}"]`);
       const drag = h('div.turn', { onpointerdown: (e) => { drag.setPointerCapture(e.pointerId); drag._x = e.clientX; }, onpointermove: (e) => { if (drag._x != null) { stage.turn((e.clientX - drag._x) / innerWidth * 6); drag._x = e.clientX; } }, onpointerup: () => { drag._x = null; } }, h('span', t('loadout.turn')));
       return h('section.loadout', h('h2', t('loadout.title')), lists, drag, h('div.sheet', title, h('div.sh', cls, modeT), bars, cmp, eqB), foot(nav(), [t('k.enter'), t('loadout.equip')], back()));
@@ -86,10 +86,11 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
         const paint = () => { g.replaceChildren(...opts.map(([v, l]) => h(v === S[k] ? 'span.on' : 'span', { onclick: () => { sound('ui_click'); settings.set(k, v); paint(); help(row); } }, l))); row.setAttribute('aria-valuetext', opts.find((o) => o[0] === S[k])?.[1] || ''); };
         row._step = (s) => { const i = opts.findIndex((o) => o[0] === S[k]); settings.set(k, opts[clamp(i + s, 0, opts.length - 1)][0]); paint(); help(row); }; row._flip = opts.length === 2; paint(); row._d = [lb, desc]; return row; };
       const yes = (k, lb, desc) => seg(k, lb, [[false, t('off')], [true, t('on')]], desc);
+      const tog = (k, lb) => seg(k, lb, [[false, t('hold')], [true, t('toggle')]], 'set.holdToggle.d');
       const TABS = {
-        video: () => [seg('quality', 'set.quality', ['low', 'medium', 'high', 'ultra'].map((q) => [q, t(`q.${q}`)]), 'set.quality.d'), slider('renderScale', 'set.scale', .5, 1.5, .05, pc, 'set.scale.d'), slider('fov', 'set.fov', 80, 120, 1, (v) => t('deg', { n: v }), 'set.fov.d'), yes('reducedMotion', 'set.motion', 'set.motion.d')],
-        input: () => [slider('sensitivity', 'set.sens', .1, 4, .05, (v) => num(+v.toFixed(2)), 'set.sens.d'), slider('adsSensitivity', 'set.ads', .3, 2, .05, (v) => num(+v.toFixed(2)), 'set.ads.d'), yes('invertY', 'set.invert', 'set.invert.d')],
-        audio: () => [['volume', 'master'], ['sfxVolume', 'sfx'], ['musicVolume', 'music'], ['voiceVolume', 'voice']].map(([k, l]) => slider(k, `set.${l}`, 0, 1, .05, pc, 'set.volume.d')),
+        video: () => [seg('quality', 'set.quality', ['low', 'medium', 'high', 'ultra'].map((q) => [q, t(`q.${q}`)]), 'set.quality.d'), slider('renderScale', 'set.scale', .5, 1.5, .05, pc, 'set.scale.d'), slider('fov', 'set.fov', 80, 120, 1, (v) => t('deg', { n: v }), 'set.fov.d'), yes('dynamicResolution', 'set.dynres', 'set.dynres.d'), yes('motionBlur', 'set.blur', 'set.blur.d'), yes('reducedMotion', 'set.motion', 'set.motion.d')],
+        input: () => [slider('sensitivity', 'set.sens', .1, 4, .05, (v) => num(+v.toFixed(2)), 'set.sens.d'), slider('adsSensitivity', 'set.ads', .3, 2, .05, (v) => num(+v.toFixed(2)), 'set.ads.d'), yes('invertY', 'set.invert', 'set.invert.d'), tog('adsToggle', 'set.adsToggle'), tog('crouchToggle', 'set.crouchToggle'), yes('autoSprint', 'set.autoSprint', 'set.autoSprint.d')],
+        audio: () => [['volume', 'master'], ['sfxVolume', 'sfx'], ['musicVolume', 'music']].map(([k, l]) => slider(k, `set.${l}`, 0, 1, .05, pc, 'set.volume.d')),
         hud: () => [seg('crosshair', 'set.crosshair', ['lines', 'dot', 'ring', 'off'].map((q) => [q, t(`x.${q}`)]), 'set.crosshair.d'), seg('crosshairColor', 'set.crossColor', ['foam', 'friend', 'amber', 'cyan'].map((q) => [q, t(`xc.${q}`)]), 'set.crosshair.d'), seg('palette', 'set.palette', Object.keys(PALETTES).map((q) => [q, t(`p.${q}`)]), 'set.palette.d'), slider('hudScale', 'set.hudScale', .8, 1.3, .05, pc, 'set.hudScale.d'), seg('language', 'set.language', LANGUAGES, 'set.language.d')],
       };
       const help = (row) => { if (!row?._d) return; text(hd, t(row._d[0])); text(hp, t(row._d[1])); pv.replaceChildren(...(/rosshair|rossColor/.test(row._d[0]) ? [h('div.pv-x', h(`div.cross.${S.crosshair}`, h('i', { style: 'transform:translate(-50%,-14px) translateY(-100%)' }), h('i', { style: 'transform:translate(-50%,14px)' }), h('i', { style: 'transform:translate(-14px,-50%) translateX(-100%)' }), h('i', { style: 'transform:translate(14px,-50%)' }), h('u'), h('s', { style: 'transform:translate(-50%,-50%) scale(.34)' })))] : row._d[0] === 'set.palette' ? [h('div.pv-p', ['friend', 'hostile', 'amber'].map((c, i) => h('div', h('i', { style: `background:var(--${c})` }), t(['p.you', 'p.hostile', 'p.objective'][i]))))] : row._d[0] === 'set.quality' && settings.needsRestart ? [h('p.warn', t('set.restart'))] : [])); };
@@ -100,7 +101,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       return h('section.settings', h('h2', t('set.title')), tabs, rows, h('aside', hd, hp, pv), foot(nav(), [['←', '→'], t('change')], back()), h('button.rst', { type: 'button', 'data-f': '', onclick: () => { settings.reset(); go(tab); } }, t('set.reset')));
     },
     controls() {
-      const M = t('k.mouse'), G = [['move', [['c.walk', ['W', 'A', 'S', 'D']], ['c.sprint', [t('k.shift')]], ['c.jump', [t('k.space')]], ['c.crouch', ['C']], ['c.look', [M]]]], ['fight', [['c.fire', [t('k.lmb')]], ['c.ads', [t('k.rmb')]], ['c.reload', ['R']], ['c.swap', ['Q', t('k.wheel')]], ['c.slot', ['1', '2']], ['c.grenade', ['G']], ['c.melee', ['V']]]], ['other', [['c.interact', ['F']], ['c.recon', ['4']], ['c.strike', ['5']], ['c.score', [t('k.tab')]], ['c.pause', [t('k.esc')]]]]];
+      const M = t('k.mouse'), G = [['move', [['c.walk', ['W', 'A', 'S', 'D']], ['c.sprint', [t('k.shift')]], ['c.tac', [t('k.shift'), t('k.shift')]], ['c.jump', [t('k.space')]], ['c.crouch', ['C']], ['c.prone', ['Z']], ['c.look', [M]]]], ['fight', [['c.fire', [t('k.lmb')]], ['c.ads', [t('k.rmb')]], ['c.breath', [t('k.shift')]], ['c.reload', ['R']], ['c.mode', ['B']], ['c.swap', ['Q', t('k.wheel')]], ['c.slot', ['1', '2']], ['c.grenade', ['G']], ['c.melee', ['V']]]], ['other', [['c.interact', ['F']], ['c.inspect', ['I']], ['c.recon', ['4']], ['c.strike', ['5']], ['c.score', [t('k.tab')]], ['c.pause', [t('k.esc')]]]]];
       return h('section.controls', h('h2', t('ctl.title')), h('div.cols', G.map(([g, r]) => h('div', h('h4', t(`ctl.${g}`)), r.map(([l, k]) => h('div.cr', h('span', t(l)), h('div', kbd(...k))))))), btn('big', t('back'), () => api.back()), foot(back()));
     },
     summary() {
@@ -110,7 +111,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       const up = h('em.up.off', t('end.up')), tw = new Tween(1.6 + span * .5, step); tweens.push(tw); xpG.style.transform = `scaleX(${a.k.toFixed(4)})`; if (S.reducedMotion) step(1); else tw.play(.35);
       return h('section.summary', h('header', res, h('p.sub', `${t(`mode.${s.mode}`)}, ${t(`diff.${s.difficulty}`)}`, h('b', s.mode === 'holdout' ? t('end.r.holdout', { n: s.wave, m: s.waves }) : t('end.r.score', { a: s.you, b: s.them }))), s.record && h('em.rec', t('end.record'))),
         h('div.s-main', h('div.s-score', h('b', num(s.score)), h('span', t('end.score'))), h('div.s-grid', stat('end.kills', num(s.kills)), stat('end.deaths', num(s.deaths)), stat('end.streak', num(s.bestStreak)), stat('end.time', clock(s.time)), stat('end.acc', pct(s.accuracy), t('end.shots', { a: s.hits, b: s.shots }), s.accuracy), stat('end.head', num(s.headshots), s.kills ? t('end.of', { n: pct(s.headshots / s.kills) }) : '', s.kills ? s.headshots / s.kills : 0)),
-          s.weapon && h('div.s-wp', h('span', { html: weaponSvg(s.weapon) }), h('div', h('b', s.weapon.name || t('w.' + s.weapon.id)), h('em', t('end.weapon'))))),
+          s.weapon && h('div.s-wp', h('span', { html: weaponSvg(s.weapon) }), h('div', h('b', has(`w.${s.weapon.id}`) ? t(`w.${s.weapon.id}`) : s.weapon.name), h('em', t('end.weapon'))))),
         h('div.s-medals', h('h4', t('end.medals')), medals.length ? h('div.mm', medals.map(([id, n]) => h('div.mdl', { title: t(`m.${id}.d`) }, h('i', { html: icon(id) }), h('b', t(`m.${id}`)), h('span', `×${num(n)}`)))) : h('p', t('end.nomedals'))),
         h('div.s-xp', h('div.x-row', xpR, up, xpN, xpT), h('div.xp', xpI, xpG), h('div.x-parts', s.parts.map(([k, v]) => h('span', t(`end.xp.${k}`), h('b', `+${num(v)}`))))),
         h('div.s-btn', btn('big', t('end.again'), () => actions.deploy()), btn('big.ghost', t('end.menu'), () => actions.quit())), foot([['←', '→'], t('select')], ok()));
