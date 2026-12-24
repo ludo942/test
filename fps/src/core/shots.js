@@ -15,6 +15,9 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    slide: () => { pose(0, 0, 32, 0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(45); ctx.input.set('crouch', true); steps(18); },
+    sprint: () => { pose(0, 0, 32, 0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
+    grenade: () => { pose(0, 0, 32, 0, -8); steps(4); ctx.weapons.grenades = 2; ctx.input.set('grenade', true); steps(20); ctx.input.set('grenade', false); steps(14); },
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
