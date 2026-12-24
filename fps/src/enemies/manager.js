@@ -35,7 +35,7 @@ export async function createEnemies(ctx) {
           e.alive = false; e.deadAt = ctx.time; if (e.brain?.cov) e.brain.cov.owner = null; squad?.release(e.brain); if (rig.toss > 0 && rig.toss < .5) toss(e, true); e.doll = new Ragdoll(ctx, rig, rig.vel, hit); for (const b of squad?.members || []) if (b !== e.brain && b.e.alive && !b.e.frozen && b.e.position.distanceTo(e.position) < 14) { b.aware = 1; if (hit?.direction) squad.report(player.position, false, 4); }
           events.emit('enemy:death', { enemy: e, part: hit?.part, point: hit?.point, direction: hit?.direction, weapon: hit?.weapon, kind: hit?.kind });
         } };
-      if (opts.pose) { const p = opts.pose; Object.assign(rig, { aim: p.aim ?? 0, crouch: p.crouch ?? 0, carry: p.carry ?? 0, lean: p.lean ?? 0 }); if (p.velocity) rig.vel.copy(p.velocity); if (p.reload != null) rig.reload = p.reload; if (p.aimYaw != null) rig.aimYaw = p.aimYaw; e.posed = true; } else if (e.frozen) rig.aim = .0;
+      if (opts.pose) { const p = opts.pose; Object.assign(rig, { aim: p.aim ?? 0, crouch: p.crouch ?? 0, tuck: p.tuck ?? 0, carry: p.carry ?? 0, lean: p.lean ?? 0 }); if (p.velocity) rig.vel.copy(p.velocity); if (p.reload != null) rig.reload = p.reload; if (p.aimYaw != null) rig.aimYaw = p.aimYaw; e.posed = true; } else if (e.frozen) rig.aim = .0;
       e.brain = new Brain(ctx, squad, e, diff); if (!e.frozen && ctx.time - squad.knownAt > 20) squad.report(player.position, false, 9); list.push(e); rig.update(1 / 60, ground); return e;
     },
     clear() { for (const e of list) drop(e); list.length = 0; for (const b of blasts) { scene.remove(b.object); physics.remove(b.rec); } blasts.length = 0; squad = null; },
@@ -57,6 +57,7 @@ export async function createEnemies(ctx) {
         }
         if (!e.frozen) e.brain.update(dt); else if (!e.posed) { r.vel.set(0, 0, 0); const w = wrapTo(e, player.position); r.aimYaw = e.homeYaw + clamp(w, -.5, .5); r.yaw = e.homeYaw; r.aim += (.0 - r.aim) * .1; }
         e.position.x += r.vel.x * dt; e.position.z += r.vel.z * dt;
+        if (!e.frozen) for (const o of list) { if (o === e || !o.alive) continue; const dx = e.position.x - o.position.x, dz = e.position.z - o.position.z, l = Math.hypot(dx, dz); if (l < .62 && l > .001) { const k = (.62 - l) / l * .5; e.position.x += dx * k; e.position.z += dz * k; } }
         if (!e.frozen && (e.snap = (e.snap || 0) - dt) < 0) { e.snap = r.speed > .2 ? .1 : .5; const g = nav.closest(e.position); if (g) { const dx = g.x - e.position.x, dz = g.z - e.position.z; if (dx * dx + dz * dz > .0025) { e.position.x = g.x; e.position.z = g.z; } e.gy = ground(e.position.x, e.position.z, g.y); } }
         if (e.gy != null) e.position.y += (e.gy - e.position.y) * Math.min(1, dt * 12); r.pos.copy(e.position); e.yaw = r.yaw; e.root.rotation.y = r.yaw;
         if (r.toss >= 0) { const was = r.toss; r.toss += dt / 1.15; if (was < .56 && r.toss >= .56) toss(e, false); if (r.toss >= 1) r.toss = -1; }
