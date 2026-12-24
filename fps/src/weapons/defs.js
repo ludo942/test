@@ -1,5 +1,37 @@
-// Original fictional weapons. damage falls off linearly between range[0] and range[1].
+// Original fictional weapons. Seconds, metres, radians unless noted.
+// damage falls off linearly between range[0] and range[1]. parts multiplies by body part; headshot is the head multiplier.
+// pattern: aim recoil per shot in degrees, [up, right]. Past the end it repeats from `loop`. recover: how fast the view returns (1/s).
+// kick: visual only [pitch, roll, back], never moves the point of aim's average.
+// bloom: spread added per hip shot, bloomMax its cap, bloomDecay how fast it closes (rad/s).
+// pen: penetration power, see SURFACES. stages: fractions of the reload; ammo is added at `commit`, after which the tail can be cancelled.
+// Stage fractions follow the viewmodel's reload keys: magazine seated, then bolt closed on an empty weapon.
+const stage = (out, take, seat, eOut, eTake, rack, shut) => ({ tactical: [{ name: 'magOut', at: out }, { name: 'magIn', at: take }, { name: 'settle', at: seat }], empty: [{ name: 'magOut', at: eOut }, { name: 'magIn', at: eTake }, { name: 'charge', at: rack }, { name: 'settle', at: shut }], commit: seat, commitEmpty: shut });
+const stages = stage(.2, .46, .74, .1, .35, .68, .815), pistolStages = stage(.14, .41, .7, .11, .33, .7, .86);
+const PARTS = { torso: 1, arms: .9, legs: .9 };
+
 export const WEAPONS = {
-  kestrel: { id: 'kestrel', name: 'KESTREL-5', class: 'Assault rifle', auto: true, rpm: 720, damage: [32, 21], range: [22, 55], headshot: 1.6, mag: 30, reserve: 180, reload: 2.1, reloadEmpty: 2.6, adsTime: .24, adsFov: 50, spreadHip: .028, spreadAds: .0012, recoil: { pitch: .011, yaw: .004 }, velocity: 800 },
-  marten: { id: 'marten', name: 'MARTEN 9', class: 'Sidearm', auto: false, rpm: 420, damage: [38, 20], range: [12, 35], headshot: 1.7, mag: 15, reserve: 75, reload: 1.5, reloadEmpty: 1.8, adsTime: .16, adsFov: 58, spreadHip: .02, spreadAds: .002, recoil: { pitch: .018, yaw: .005 }, velocity: 400 },
+  kestrel: { id: 'kestrel', model: 'kestrel', name: 'KESTREL-5', class: 'Assault rifle', auto: true, modes: ['auto', 'semi'], rpm: 720, damage: [32, 21], range: [22, 55], headshot: 1.6, parts: PARTS, mag: 30, reserve: 180,
+    reload: 2.1, reloadEmpty: 2.6, stages, adsTime: .24, adsFov: 50, sprintToFire: .2, raise: .46, lower: .24, move: 1, adsMove: .62, sway: .0008,
+    spreadHip: .028, spreadAds: .0012, bloom: .0042, bloomMax: .022, bloomDecay: .11, recoil: { pitch: .0075, yaw: .003 }, recover: 8, kick: [.0022, .0035, .0042], velocity: 800, pen: 1, impulse: 4,
+    pattern: [[.5, .02], [.52, .05], [.5, .1], [.46, .16], [.42, .2], [.4, .2], [.38, .16], [.36, .08], [.34, -.04], [.32, -.14], [.3, -.22], [.3, -.26], [.28, -.26], [.28, -.2], [.27, -.12], [.27, 0], [.26, .12], [.26, .2], [.26, .24], [.25, .22], [.25, .14], [.25, .04], [.25, -.08], [.25, -.16], [.25, -.2], [.25, -.16], [.25, -.06], [.25, .06], [.25, .14], [.25, .16]], loop: 16 },
+  marten: { id: 'marten', model: 'marten', name: 'MARTEN 9', class: 'Sidearm', auto: false, modes: ['semi'], rpm: 420, damage: [38, 20], range: [12, 35], headshot: 1.7, parts: PARTS, mag: 15, reserve: 75,
+    reload: 1.5, reloadEmpty: 1.8, stages: pistolStages, adsTime: .16, adsFov: 58, sprintToFire: .12, raise: .3, lower: .16, move: 1.04, adsMove: .82, sway: .0006,
+    spreadHip: .02, spreadAds: .002, bloom: .007, bloomMax: .024, bloomDecay: .1, recoil: { pitch: .0125, yaw: .003 }, recover: 11, kick: [.003, .004, .003], velocity: 400, pen: .45, impulse: 3,
+    pattern: [[.72, .06], [.74, -.08], [.72, .1], [.72, -.04], [.7, -.1], [.7, .08]], loop: 0 },
+  swift: { id: 'swift', model: 'swift', name: 'SWIFT-11', class: 'Submachine gun', auto: true, modes: ['auto', 'burst', 'semi'], burst: 3, burstDelay: .16, rpm: 900, damage: [27, 15], range: [11, 30], headshot: 1.4, parts: PARTS, mag: 32, reserve: 192,
+    reload: 1.75, reloadEmpty: 2.2, stages, adsTime: .19, adsFov: 54, sprintToFire: .13, raise: .36, lower: .19, move: 1.05, adsMove: .78, sway: .0007,
+    spreadHip: .024, spreadAds: .0022, bloom: .0026, bloomMax: .018, bloomDecay: .13, recoil: { pitch: .0055, yaw: .0035 }, recover: 9, kick: [.0016, .0032, .003], velocity: 440, pen: .6, impulse: 3,
+    pattern: [[.4, -.02], [.4, -.05], [.38, -.1], [.36, -.16], [.34, -.2], [.32, -.18], [.3, -.1], [.28, .02], [.26, .14], [.25, .22], [.24, .26], [.24, .24], [.23, .16], [.23, .04], [.22, -.1], [.22, -.2], [.22, -.24], [.22, -.18], [.22, -.06], [.22, .08], [.22, .18], [.22, .2], [.22, .12], [.22, 0]], loop: 8 },
+  heron: { id: 'heron', model: 'heron', name: 'HERON-7', class: 'Marksman rifle', auto: false, modes: ['semi'], rpm: 260, damage: [68, 56], range: [45, 90], headshot: 2, parts: PARTS, mag: 12, reserve: 60,
+    reload: 2.4, reloadEmpty: 3, stages, adsTime: .33, adsFov: 19, sprintToFire: .26, raise: .58, lower: .3, move: .95, adsMove: .5, sway: .0032,
+    spreadHip: .045, spreadAds: .0003, bloom: .014, bloomMax: .04, bloomDecay: .09, recoil: { pitch: .021, yaw: .004 }, recover: 6.5, kick: [.0042, .006, .008], velocity: 880, pen: 1.7, impulse: 7,
+    pattern: [[1.2, .1], [1.16, -.14], [1.18, .16], [1.14, .06], [1.16, -.18], [1.14, -.04]], loop: 0 },
 };
+
+// depth: metres a pen-1 round can cross. keep: damage kept after using all of it (linear in depth used).
+export const SURFACES = {
+  glass: { depth: .6, keep: .85 }, wood: { depth: .4, keep: .35 }, flesh: { depth: .7, keep: .3 }, metal: { depth: .09, keep: .3 }, concrete: { depth: .16, keep: .2 }, dirt: { depth: .12, keep: .1 }, water: { depth: 0, keep: 0 },
+};
+
+export const MELEE = { damage: 60, back: 150, range: 2.1, lunge: 3.2, hitAt: .16, duration: .62 };
+export const FRAG = { fuse: 3.6, pull: .36, throwTime: .5, release: .17, speed: 15.5, lift: 2.6, radius: 7, inner: 1.4, damage: 185, carry: 2 };
