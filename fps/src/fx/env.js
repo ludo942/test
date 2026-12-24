@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Pass } from 'postprocessing';
 
 // Everything particles need to know about the frame: sun, ambient cube, local lights and a copy of the opaque depth.
 export function createFrame(ctx) {
@@ -48,12 +47,6 @@ export function createFrame(ctx) {
       if (!u.uHasDepth.value) { renderer.getDrawingBufferSize(size); u.uRes.value.copy(size); }
       for (let i = 0; i < 3; i++) { const l = lights[i]; v.copy(l.position).applyMatrix4(c.matrixWorldInverse); u.uPL.value[i].set(v.x, v.y, v.z, l.distance || 30); u.uPC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity / Math.PI); }
     } };
-}
-
-// Particles are drawn after ambient occlusion so smoke is not stained by occlusion of what is behind it.
-export class FxPass extends Pass {
-  constructor(scene, camera) { super('FxPass', scene, camera); this.needsSwap = false; }
-  render(renderer, input) { const a = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.renderToScreen ? null : input); renderer.render(this.scene, this.camera); renderer.autoClear = a; }
 }
 
 export const SHADE = /* glsl */`

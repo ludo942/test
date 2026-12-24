@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { bakeAtlas } from './atlas.js';
-import { createFrame, FxPass } from './env.js';
+import { createFrame } from './env.js';
 import { createSprites } from './sprites.js';
 import { createStreaks } from './streaks.js';
 import { createDebris } from './debris.js';
@@ -21,10 +21,11 @@ export async function createFx(ctx) {
   const frame = createFrame(ctx), atlas = bakeAtlas(ctx.renderer, { size: cfg.atlas, steps: cfg.steps });
   const W = createSprites(frame, atlas, cfg.sprites), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals), motes = createMotes(ctx, frame, rng, cfg.motes);
 
-  // Transparent layer: after ambient occlusion when the composer allows it, otherwise inside the main scene.
-  const layer = new THREE.Scene(); layer.matrixWorldAutoUpdate = true; const comp = ctx.pipeline.composer, ao = comp?.passes?.findIndex((p) => /N8AO|AO/.test(p.constructor?.name || '') || p.configuration?.aoRadius !== undefined) ?? -1; let pass = null;
-  if (ctx.pipeline.addFxScene) ctx.pipeline.addFxScene(layer); else if (ao >= 0) { pass = new FxPass(layer, camera); comp.addPass(pass, ao + 1); }
-  const host = ctx.pipeline.addFxScene || pass ? layer : ctx.scene; host.add(motes.mesh, W.mesh, K.mesh); const vroot = new THREE.Group(); ctx.viewScene.add(vroot); vroot.add(V.mesh);
+  // Transparent layer. Drawn over the finished world (after its occlusion and fog) and under the weapon, by riding on the
+  // first moment of the view-model pass. Depth against the world is tested in the shaders with the copy taken in the main pass.
+  const layer = new THREE.Scene(); layer.add(motes.mesh, W.mesh, K.mesh); const before = ctx.viewScene.onBeforeRender;
+  ctx.viewScene.onBeforeRender = function (r, s, c, t) { before.call(this, r, s, c, t); if (c !== ctx.viewCamera || !frame.u.uHasDepth.value) return; const a = r.autoClear; r.autoClear = false; r.render(layer, camera); r.autoClear = a; };
+  const vroot = new THREE.Group(); ctx.viewScene.add(vroot); vroot.add(V.mesh);
 
   // Local lights: 0 muzzle, 1 blast, 2 persistent fire or arc. The count never changes, so materials never recompile.
   const L = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 10, 2); l.position.set(0, -50, 0); ctx.scene.add(l); return l; }), vl = new THREE.PointLight(0xffa860, 0, 2.5, 2); ctx.viewScene.add(vl); const LS = L.map(() => ({ t: 0, life: 0, peak: 0 })); let vt = 0, vpeak = 0, keep = 1e9;
@@ -49,15 +50,16 @@ export async function createFx(ctx) {
     const w = e.muzzle, sun = 1; fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s, sun, false); fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
     lights.flash(0, w.x + dir.x * .25, w.y + dir.y * .25 + .05, w.z + dir.z * .25, 1, .62, .30, 26 * s, 12, .05);
     tmp.copy(e.end).sub(w); const d = tmp.length(); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
-    const ej = ctx.weapons.viewmodel.ejectWorld?.(m); const ex = ej ? ej.x : camera.position.x + right.x * .16 - upv.x * .10 + dir.x * .42, ey = ej ? ej.y : camera.position.y + right.y * .16 - upv.y * .10 + dir.y * .42, ez = ej ? ej.z : camera.position.z + right.z * .16 - upv.z * .10 + dir.z * .42; const v = ctx.player?.velocity; fxs.brass(ex, ey, ez, right.x * 2.2 + upv.x * 1.5 - dir.x * .5 + (v?.x || 0), right.y * 2.2 + 1.5, right.z * 2.2 + upv.z * 1.5 - dir.z * .5 + (v?.z || 0), c);
+    const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; fxs.brass(q.x, q.y, q.z, u.x + (v?.x || 0), u.y + 1.1, u.z + (v?.z || 0), ej.length / .045, ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z); }
     heat = Math.min(1, heat + .11); last = sys.time;
   };
-  const enemyFire = (e) => { const o = e.muzzle || e.origin; tmp.copy(e.end).sub(o); const d = tmp.length(); if (d < .5) return; tmp.divideScalar(d); const k = e.muzzle ? 0 : .55, x = o.x + tmp.x * k, y = o.y + tmp.y * k - (e.muzzle ? 0 : .12), z = o.z + tmp.z * k; dir.copy(tmp); fxs.flash(W, x, y, z, dir.x, dir.y, dir.z, rng.range(1.5, 2.1), 1.1); fxs.gas(x, y, z, dir.x, dir.y, dir.z, 1.3, 1, false); fxs.muzzleSparks(x, y, z, dir.x, dir.y, dir.z, 4); lights.flash(0, x + dir.x * .3, y + .1, z + dir.z * .3, 1, .62, .30, 26, 11, .05); m.set(x, y, z); K.tracer(m, dir, d + 12, { speed: 300, length: 8, width: .026, r: 1, g: .42, b: .16 }); };
+  const enemyFire = (e) => { const o = e.muzzle || e.origin; tmp.copy(e.end).sub(o); const d = tmp.length(); if (d < .5) return; tmp.divideScalar(d); const k = e.muzzle ? 0 : .55, x = o.x + tmp.x * k, y = o.y + tmp.y * k - (e.muzzle ? 0 : .12), z = o.z + tmp.z * k; dir.copy(tmp); fxs.flash(W, x, y, z, dir.x, dir.y, dir.z, rng.range(1.5, 2.1), 1.1); if (e.muzzle) fxs.brass(x - dir.x * .45 - dir.z * .05, y + .03, z - dir.z * .45 + dir.x * .05, -dir.z * 2.6, 1.6, dir.x * 2.6, 1, 1); fxs.gas(x, y, z, dir.x, dir.y, dir.z, 1.3, 1, false); fxs.muzzleSparks(x, y, z, dir.x, dir.y, dir.z, 4); lights.flash(0, x + dir.x * .3, y + .1, z + dir.z * .3, 1, .62, .30, 26, 11, .05); m.set(x, y, z); K.tracer(m, dir, d + 12, { speed: 300, length: 8, width: .026, r: 1, g: .42, b: .16 }); };
 
   events.on('weapon:fire', fire); events.on('enemy:fire', enemyFire); events.on('bullet:impact', (e) => fxs.impact(e.point, e.normal, e.direction, e.surface, e.body)); events.on('explosion', (e) => boom(e.point, e.radius || 6));
   events.on('enemy:hit', (e) => { if (!e.point) return; dir.copy(e.direction || upv.set(0, 0, -1)).negate(); m.copy(dir).negate(); fxs.impact(e.point, dir, m, 'flesh', null, { decal: false }); });
   events.on('player:footstep', (e) => { if (e.sprinting || e.surface === 'water' || e.surface === 'dirt') fxs.footDust(e.point || ctx.player.position, e.surface, e.sprinting ? 1 : .5); }); events.on('player:land', (e) => { const s = Math.abs(e.speed || 0); if (s > 3) { const h = ctx.physics.raycast(tmp.copy(ctx.player.position).setY(ctx.player.position.y + .2), new THREE.Vector3(0, -1, 0), 1); fxs.footDust(ctx.player.position, h?.surface || 'concrete', Math.min(4, s / 2.6)); shake.kick = Math.max(shake.kick, Math.min(.25, s * .018)); } });
   events.on('grenade:throw', (e) => { const o = e.object || e.body; if (o) api.trail(o); });
+  events.on('enemy:grenade', (e) => { if (e.object) api.trail(e.object, (e.fuse || 3) + .1); }); events.on('enemy:footstep', (e) => { const q = e.point || e.position || e.enemy?.position; if (q && q.distanceToSquared(camera.position) < 500) fxs.footDust(q, e.surface || 'concrete', .55); });
   let slideT = 0;
 
   const api = {

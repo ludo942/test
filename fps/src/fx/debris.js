@@ -19,7 +19,7 @@ export function createDebris(ctx, frame, rng, scale) {
   return { sets, get live() { let n = 0; for (const t of TYPES) n += sets[t].n; return n; }, onTrail: null, onBounce: null,
     emit(type, x, y, z, vx, vy, vz, { size = .01, sx = 1, sy = 1, sz = 1, life = 4, r = 1, g = 1, b = 1, floor = -1e9, trace = false, bounce = .35, spin = 20, trail = 0 } = {}) {
       const s = sets[type]; if (s.n >= s.items.length) { const a = s.items; const f = a[0]; for (let i = 1; i < s.n; i++) a[i - 1] = a[i]; a[s.n - 1] = f; s.n--; }
-      const p = s.items[s.n++]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.q.set(rng() - .5, rng() - .5, rng() - .5, rng() - .5).normalize(); p.wx = (rng() - .5) * spin; p.wy = (rng() - .5) * spin; p.wz = (rng() - .5) * spin; p.sx = size * sx; p.sy = size * sy; p.sz = size * sz; p.r = r; p.g = g; p.b = b; p.age = 0; p.life = life; p.floor = floor; p.trace = trace; p.rest = false; p.bounce = bounce; p.trail = trail; p.trailT = 0; p.radius = type === 'brass' ? .0047 : size * Math.min(sx, sy, sz) * .6; return p;
+      const p = s.items[s.n++]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.q.set(rng() - .5, rng() - .5, rng() - .5, rng() - .5).normalize(); p.wx = (rng() - .5) * spin; p.wy = (rng() - .5) * spin; p.wz = (rng() - .5) * spin; p.sx = size * sx; p.sy = size * sy; p.sz = size * sz; p.r = r; p.g = g; p.b = b; p.age = 0; p.life = life; p.floor = floor; p.trace = trace; p.rest = false; p.bounce = bounce; p.trail = trail; p.trailT = 0; p.radius = type === 'brass' ? .0047 * sx : size * Math.min(sx, sy, sz) * .6; return p;
     },
     clear() { for (const t of TYPES) { sets[t].n = 0; sets[t].mesh.count = 0; sets[t].mesh.visible = false; } },
     update(dt) {
@@ -36,7 +36,7 @@ export function createDebris(ctx, frame, rng, scale) {
           if (p.trail > 0 && p.age < p.trail && (p.trailT -= dt) <= 0) { p.trailT = .028; this.onTrail?.(p); } }
         s.mesh.visible = s.n > 0; s.mesh.count = s.n; if (!s.n) continue;
         const im = s.mesh.instanceMatrix, ic = s.mesh.instanceColor;
-        for (let i = 0; i < s.n; i++) { const p = a[i], f = Math.min(1, (p.life - p.age) * 2); m4.compose(pos.set(p.x, p.y, p.z), p.q, t === 'brass' ? scl.set(f, f, f) : scl.set(p.sx * f, p.sy * f, p.sz * f)); m4.toArray(im.array, i * 16); ic.array[i * 3] = p.r; ic.array[i * 3 + 1] = p.g; ic.array[i * 3 + 2] = p.b; }
+        for (let i = 0; i < s.n; i++) { const p = a[i], f = Math.min(1, (p.life - p.age) * 2); m4.compose(pos.set(p.x, p.y, p.z), p.q, scl.set(p.sx * f, p.sy * f, p.sz * f)); m4.toArray(im.array, i * 16); ic.array[i * 3] = p.r; ic.array[i * 3 + 1] = p.g; ic.array[i * 3 + 2] = p.b; }
         im.clearUpdateRanges(); im.addUpdateRange(0, s.n * 16); im.needsUpdate = true; ic.clearUpdateRanges(); ic.addUpdateRange(0, s.n * 3); ic.needsUpdate = true; }
     },
     dispose() { for (const t of TYPES) { scene.remove(sets[t].mesh); sets[t].mesh.dispose(); geos[t].dispose(); mats[t].dispose(); } } };
