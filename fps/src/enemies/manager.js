@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G } from '../core/physics.js';
 import { loadSoldiers } from './soldier.js';
 import { Rig, prepare, clamp, ss } from './rig.js';
-import { Ragdoll, boneOwners } from './ragdoll.js';
+import { Ragdoll, boneOwners, bulk } from './ragdoll.js';
 import { Brain, Squad, KINDS } from './brain.js';
 import { buildCover } from './cover.js';
 const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: 'regular', aim: 1, react: 1 }, hardened: { id: 'hardened', aim: 1.25, react: .8 }, blacktide: { id: 'blacktide', aim: 1.5, react: .6 } };
@@ -11,7 +11,7 @@ const CAPS = [['head', 'Head', null, .118, 0], ['torso', 'Spine1', 'Neck', .185,
 const LOD = { low: [9, 22], medium: [13, 30], high: [17, 40], ultra: [24, 60] };
 export async function createEnemies(ctx) {
   const { scene, events, player, physics, nav } = ctx, { RAPIER } = physics, models = await loadSoldiers(ctx), kinds = Object.keys(models), list = [], pool = {}, blasts = []; let ids = 0, cover = null, squad = null;
-  for (const k of kinds) { const md = models[k]; md.shared = prepare(md); md.shared.owners = boneOwners(md.shared); pool[k] = []; md.shared.caps = CAPS.map(([part, a, b, r, x]) => ({ part, a: md.shared.ix[a], b: b ? md.shared.ix[b] : -1, r, x })); }
+  for (const k of kinds) { const md = models[k]; md.shared = prepare(md); md.shared.owners = boneOwners(md.shared); md.shared.bulk = bulk(md); pool[k] = []; md.shared.caps = CAPS.map(([part, a, b, r, x]) => ({ part, a: md.shared.ix[a], b: b ? md.shared.ix[b] : -1, r, x })); }
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), P0 = new THREE.Vector3(), Q0 = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), I4 = new THREE.Matrix4(), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); let nadeGeo = null, nadeMat = null;
   const ground = (x, z, y) => { A.set(x, y + .55, z); const h = physics.raycast(A, down, 1.5, G.STATIC); return h && h.normal.y > .6 ? h.point.y : y; };
 

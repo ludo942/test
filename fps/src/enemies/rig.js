@@ -33,7 +33,7 @@ export function prepare(model) {
     for (let s = 0; s < 2; s++) { const by = out.map((o) => o.foot[s].ball.y), hy = out.map((o) => o.foot[s].heel), b0 = Math.min(...by), h0 = Math.min(...hy); out.forEach((o) => { const f = o.foot[s]; f.ball.y -= b0 - legs[s].rest.y; T.mean[s].add(f.ball); }); T.mean[s].divideScalar(KEYS); out.forEach((o, k) => { const f = o.foot[s], v = out[(k + 1) % KEYS].foot[s].ball.z - out[(k + KEYS - 1) % KEYS].foot[s].ball.z; f.on = v > 0 && (by[k] - b0 < .028 || hy[k] - h0 < .02); }); }
     let bz = 1e9; out.forEach((o, k) => { const z = Math.abs(o.foot[0].ball.z - T.mean[0].z) + (o.foot[0].on ? 0 : 9); if (z < bz) { bz = z; T.first = k; } }); return T;
   };
-  return { B, ix, H, off, pts, legs, arms, walk: table('walk'), run: table('run'), pocket: new THREE.Vector3(.098, 1.482, -.108).sub(H[ix.Spine2]), handR: new THREE.Vector3(0, -.05, .012), order: ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map((x) => ix[x]) };
+  return { B, ix, H, off, pts, legs, arms, walk: table('walk'), run: table('run'), pocket: new THREE.Vector3(.098, 1.482, -.108).sub(H[ix.Spine2]), eye: new THREE.Vector3(.032, .09, -.09), handR: new THREE.Vector3(0, -.05, .012), order: ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map((x) => ix[x]) };
 }
 const Spring = () => ({ x: V(), v: V(), step(dt, k = 130, z = 15) { this.v.addScaledVector(this.x, -k * dt).multiplyScalar(Math.exp(-z * dt)); this.x.addScaledVector(this.v, dt); } });
 
@@ -58,7 +58,7 @@ export class Rig {
     const S = this.sh, { P, Q } = this, I = S.ix, vx = this.vel.x, vz = this.vel.z, sp = this.speed = Math.hypot(vx, vz); this.t += dt; this.chest.step(dt); this.head.step(dt, 150, 16); this.kick.step(dt, 210, 22); this.knee = damp(this.knee, 0, 5, dt); this.hurt = damp(this.hurt, 0, 3, dt);
     this.mv = damp(this.mv, sp > .12 ? 1 : 0, sp > .12 ? 10 : 9, dt); this.run = damp(this.run, ss(2.7, 3.9, sp), 7, dt); const mv = this.mv, run = this.run, cr = this.crouch;
     if (sp > .12) { let th = wrap(Math.atan2(-vx, -vz) - this.yaw); if (Math.abs(th) > (this.rev ? 1.65 : 1.95)) { this.rev = true; th = wrap(th - Math.PI); } else this.rev = false; this.th += wrap(th - this.th) * (1 - Math.exp(-9 * dt)); }
-    const T0 = S.walk, T1 = S.run, cs = lerp(T0.speed, T1.speed, run), cad = clamp(sp / cs, .72, 1.28), sc = clamp(sp / (cs * cad), .25, 1.12); this.phase = (this.phase + dt * cad * (this.rev ? -1 : 1) * (sp > .12 ? 1 : 0) / lerp(T0.dur, T1.dur, run) + 1) % 1;
+    const T0 = S.walk, T1 = S.run, cs = lerp(T0.speed, T1.speed, run), quick = 1 + (.22 * this.aim + .42 * Math.abs(Math.sin(this.th)) + (this.rev ? .15 : 0)) * (1 - run), cad = clamp(sp / cs * quick, .72, 1.28 * quick), sc = clamp(sp / (cs * cad), .25, 1.12); this.phase = (this.phase + dt * cad * (this.rev ? -1 : 1) * (sp > .12 ? 1 : 0) / lerp(T0.dur, T1.dur, run) + 1) % 1;
     const at = (T) => { const f = this.phase * KEYS + T.first, k = Math.floor(f); return [T.keys[k % KEYS], T.keys[(k + 1) % KEYS], f - k]; }, [w0, w1, wu] = at(T0), [r0, r1, ru] = at(T1), hipYaw = this.yaw + this.th * .5 * mv, dirYaw = this.yaw + this.th, kneel = cr * (1 - mv);
     // ---- feet: planted feet never move; swinging feet chase the clip or the stance ------------------------------------------------------
     for (let s = 0; s < 2; s++) {
@@ -70,7 +70,7 @@ export class Rig {
       const was = f.down;
       if (mv > .45 && sp > .12) {
         f.step = -1; const fy = this.yaw + this.th * .72;
-        if (on && !f.lock && Math.hypot(f.cur.x - d.x, f.cur.z - d.z) < .3) { f.lock = true; f.err.copy(f.cur); } else if (f.lock && (!on || Math.hypot(f.err.x - d.x, f.err.z - d.z) > .42)) { f.lock = false; f.err.subVectors(f.cur, d); }
+        if (on && !f.lock && Math.hypot(f.cur.x - d.x, f.cur.z - d.z) < .3) { f.lock = true; f.err.copy(f.cur); } else if (f.lock && (!on || Math.hypot(f.err.x - d.x, f.err.z - d.z) > .3)) { f.lock = false; f.err.subVectors(f.cur, d); }
         if (f.lock) { f.cur.copy(f.err); f.lift = damp(f.lift, lift * .6, 25, dt); f.down = true; } else { if (f.mode !== 1) f.err.subVectors(f.cur, d); f.err.multiplyScalar(Math.exp(-11 * dt)); f.err.y = 0; f.cur.addVectors(d, f.err); f.lift = damp(f.lift, lift, 40, dt); f.down = lift < .012; f.yaw += wrap(fy - f.yaw) * (1 - Math.exp(-14 * dt)); }
         f.mode = 1;
       } else {
@@ -90,11 +90,11 @@ export class Rig {
     let ex = 0; for (let s = 0; s < 2; s++) { const L = S.legs[s], f = this.feet[s]; t1.copy(S.off[L.up]).applyQuaternion(Q[0]).add(P[0]); t2.copy(L.ball).applyQuaternion(f.q); (f.an ||= V()).copy(f.cur).sub(t2); const h = Math.hypot(t1.x - f.an.x, t1.z - f.an.z), mx = (L.l1 + L.l2) * .992, v = Math.sqrt(Math.max(.01, mx * mx - h * h)); ex = Math.max(ex, t1.y - f.an.y - v); } this.slack = damp(this.slack, Math.max(0, Math.min(.35, ex)), 28, dt); P[0].y -= Math.max(this.slack, Math.min(.35, ex));
     // ---- torso and head ----------------------------------------------------------------------------------------------------------------
     const aw = this.aim, cw = this.carry, ch = this.chest.x, blade = lerp(lerp(-.36, -.44, aw), .06, cw); q.copy(w0.sp).slerp(w1.sp, wu); q2.copy(r0.sp).slerp(r1.sp, ru); q.slerp(q2, run); q2.identity(); q.slerp(q2, 1 - mv * lerp(.35, .8, cw));
-    const lean = lerp(lerp(.1, .2, aw) + cr * .1, .3, cw) + .012 * breathe - .05 * this.hurt; euler(qc, wrap(this.aimYaw - this.yaw) * lerp(1, .25, cw) + this.yaw + blade + ch.y * .06, -lean + this.aimPitch * .45 * (1 - cw) + ch.x * .075, -this.lean * .3 + ch.z * .07); qc.multiply(q);
+    const lean = lerp(lerp(.1, .22, aw) + cr * .1, .22, cw) + .012 * breathe - .05 * this.hurt; euler(qc, wrap(this.aimYaw - this.yaw) * lerp(1, .25, cw) + this.yaw + blade + ch.y * .06, -lean + this.aimPitch * .45 * (1 - cw) + ch.x * .075, -this.lean * .3 + ch.z * .07); qc.multiply(q);
     const O = S.order; for (let k = 0; k < 3; k++) { const i = O[k]; Q[i].copy(Q[0]).slerp(qc, [.3, .66, 1][k]); this.fk(i); }
     const hs = this.head.x; euler(q2, this.aimYaw + hs.y * .07, this.aimPitch * .85 * (1 - cw * .5) - .07 * aw + hs.x * .08 + ch.x * .03, -.17 * aw * (1 - cw) + hs.z * .07 - this.lean * .1); Q[O[3]].copy(Q[O[2]]).slerp(q2, .5).multiply(q3.setFromAxisAngle(X, -.3 * aw - .12)); this.fk(O[3]); Q[O[4]].copy(q2); this.fk(O[4]);
     // ---- weapon: shouldered, low ready and port arms, each solved from the chest --------------------------------------------------------
-    const C = O[2], kk = this.kick.x; t1.copy(S.pocket).applyQuaternion(Q[C]).add(P[C]); euler(this.R, this.aimYaw + kk.y * .05, this.aimPitch + kk.x * .055, .0); this.W.copy(t1).sub(a.copy(S.pts.butt).applyQuaternion(this.R)); a.set(0, 0, kk.z * .55).applyQuaternion(this.R); this.W.add(a);
+    const C = O[2], kk = this.kick.x; t1.copy(S.pocket).applyQuaternion(Q[C]).add(P[C]); euler(this.R, this.aimYaw + kk.y * .05, this.aimPitch + kk.x * .055, .0); this.W.copy(t1).sub(a.copy(S.pts.butt).applyQuaternion(this.R)); a.set(0, 0, kk.z * .55).applyQuaternion(this.R); this.W.add(a); a.copy(S.eye).applyQuaternion(Q[O[4]]).add(P[O[4]]).sub(this.W); b.copy(S.pts.sight).applyQuaternion(this.R); a.sub(b); b.set(1, 0, 0).applyQuaternion(this.R); this.W.y += clamp(a.y - .012, 0, .085); this.W.addScaledVector(b, clamp(a.dot(b), -.035, 0));
     if (aw < 1) { euler(q, this.aimYaw + .34, -.62 + this.aimPitch * .3 + .02 * breathe, .12); b.copy(t1); b.y -= .075; b.sub(a.copy(S.pts.butt).applyQuaternion(q)); this.W.lerp(b, 1 - aw); this.R.slerp(q, 1 - aw); }
     if (cw > 0) { q.copy(Q[C]).multiply(euler(q2, 1.02, .42, .35)); b.set(.13, 1.235, -.265).sub(S.H[C]).applyQuaternion(Q[C]).add(P[C]); this.W.lerp(b, cw); this.R.slerp(q, cw); }
     const rl = this.reload, tilt = rl >= 0 ? ss(0, .12, rl) * (1 - ss(.86, 1, rl)) : 0; if (tilt) { this.R.multiply(euler(q, .12 * tilt, .22 * tilt, -.42 * tilt)); this.W.y -= .035 * tilt; } this.R.normalize();

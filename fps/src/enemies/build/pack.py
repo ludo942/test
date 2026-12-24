@@ -11,7 +11,7 @@ def pack(kind):
     H, B = {'bones': bones, 'points': P, 'dens': d['dens'], 'lods': []}, b''
     for l in d['lods']:
         p = ax(l['pos']) + lift; lo, hi = p.min(0), p.max(0); q = lambda a, s: np.clip(np.round(a * s), -s, s); n = ax(l['nrm']); t = ax(l['tan'][:, :3]); w = np.round(l['w'] * 255).astype(int); w[:, 0] += 255 - w.sum(1); I = l['idx'].reshape(-1, 3); e = {'v': len(p), 'i': len(l['idx']), 'lo': lo.tolist(), 'hi': hi.tolist(), 'o': len(B)}
-        for a in (((p - lo) / (hi - lo) * 65535).round().astype('<u2'), np.column_stack([q(n, 127), 0 * n[:, 0]]).astype('i1'), np.column_stack([q(t, 127), l['tan'][:, 3] * 127]).astype('i1'), np.clip(l['uv'] * 65535, 0, 65535).round().astype('<u2'), w.astype('u1'), rm[l['j']].astype('u1'), l['idx'].astype('<u2' if len(p) < 65536 else '<u4')): B += pad(a.tobytes())
+        for a in (((p - lo) / (hi - lo) * 65535).round().astype('<u2'), np.column_stack([q(n, 127), 0 * n[:, 0]]).astype('i1'), np.column_stack([q(t, 127), l['tan'][:, 3] * 127]).astype('i1'), np.clip((l['uv'] * (1, -1) + (0, 1)) * 65535, 0, 65535).round().astype('<u2'), w.astype('u1'), rm[l['j']].astype('u1'), l['idx'].astype('<u2' if len(p) < 65536 else '<u4')): B += pad(a.tobytes())
         H['lods'].append(e)
     h = pad(json.dumps(H).encode().ljust((len(json.dumps(H)) + 3) // 4 * 4)); open(f'{OUT}/{kind}.bin', 'wb').write(struct.pack('<I', len(h)) + h + B); print(kind, len(B) // 1024, 'KB', P)
 def clips():
