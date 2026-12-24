@@ -32,7 +32,7 @@ export const BILATERAL = /* glsl */`
     for ( int i = -3; i <= 3; i ++ ) { vec2 u = vUv + dir * float( i ); float q = textureLod( g, u, 0.0 ).g, k = exp( -float( i * i ) * 0.11 ) * exp( -abs( q - d ) / ( 0.03 * d ) ); s += textureLod( t, u, 0.0 ) * k; w += k; } o = s / w; KEEP }`;
 // Height fog: raymarched against the sun cascades inside the yard, analytic beyond it. Output: in-scattered light, transmittance.
 export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
-  uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform vec4 fog; // density, 1 / height, march range, anisotropy
+  uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform float indoor; uniform vec4 fog; // density, 1 / height, march range, anisotropy
   uniform sampler3D btVolume; uniform vec4 btVolMin, btVolSize;
   float sun( vec3 p ) { for ( int i = 0; i < 3; i ++ ) { vec3 q = ( casc[ i ] * vec4( p, 1.0 ) ).xyz; vec2 l = q.xy - ( i == 1 ? vec2( 0.5, 0.0 ) : i == 2 ? vec2( 0.0, 0.5 ) : vec2( 0.0 ) ); if ( all( greaterThan( l, vec2( 0.004 ) ) ) && all( lessThan( l, vec2( 0.496 ) ) ) ) return texture( sunMap, vec3( q.xy, q.z - 0.0008 ) ); } return 1.0; }
   float hg( float m, float g ) { return 0.0795775 * ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * m, 1.5 ); }
@@ -40,8 +40,8 @@ export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
     float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec3 v = viewPos( vUv, 1.0 ); float k = length( v ); vec3 rd = mat3( camWorld ) * ( v / k ), ro = camWorld[ 3 ].xyz; float L = z >= 1.0 ? 900.0 : d * k;
     float m = dot( rd, sunDir ), ph = mix( hg( m, fog.w ), hg( m, 0.2 ), 0.45 ), end = min( L, fog.z ); float T = 1.0; vec3 S = vec3( 0.0 );
     float j = ign( gl_FragCoord.xy );
-    for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; float s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ), tr = exp( -s * dt );
-      vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) * 0.5 ), 0.0 ).a; }
+    for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) * 0.5 ), 0.0 ).a; }
+      float s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ) * ( 1.0 + indoor * ( 1.0 - smoothstep( 0.15, 0.5, sky ) ) ), tr = exp( -s * dt ); // dust hangs in enclosed spaces
       S += T * ( 1.0 - tr ) * ( sunColor * ph * sun( p ) + ambient * sky ); T *= tr; }
     if ( L > end ) { float y = max( ro.y + rd.y * end, 0.0 ), len = L - end, a = rd.y * fog.y, od = fog.x * exp( -y * fog.y ) * ( abs( a ) > 1e-5 ? ( 1.0 - exp( -a * len ) ) / a : len ), tr = exp( -clamp( od, 0.0, 30.0 ) ); if ( z >= 1.0 ) tr = mix( 1.0, tr, 0.35 ); S += T * ( 1.0 - tr ) * ( sunColor * ph + ambient ); T *= tr; }
     o = vec4( S, T );
@@ -72,8 +72,8 @@ export const LENS = /* glsl */`${DEPTH}
   void main() {
     vec3 c = pick( vUv ); float z = textureLod( tDepth, vUv, 0.0 ).r; float n = ign( gl_FragCoord.xy );
     if ( dof.z > 0.25 ) { float own = coc( vUv ), wsum = 1.0; vec3 s = c; vec2 px = 1.0 / res;
-      for ( int i = 0; i < 28; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 28.0 ) * dof.z, a = float( i ) * 2.39996323 + n * 1.2; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.0, r + 1.0, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); w *= 1.0; s += q * w; wsum += w; }
-      c = mix( c, s / wsum, clamp( wsum * 0.4 - 0.4, 0.0, 1.0 ) ); }
+      for ( int i = 0; i < 44; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 44.0 ) * dof.z, a = float( i ) * 2.39996323; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.5, r + 1.5, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); s += q * w; wsum += w; }
+      c = mix( c, s / wsum, smoothstep( 1.0, 5.0, wsum ) ); }
     if ( shutter > 0.0 && z >= 1.0 ) { float wz = textureLod( tWorldDepth, vUv, 0.0 ).r; vec4 q = reproj * vec4( vec3( vUv, wz ) * 2.0 - 1.0, 1.0 ); vec2 vel = ( vUv - ( q.xy / q.w * 0.5 + 0.5 ) ) * shutter; float l = length( vel ); if ( l > 0.0 ) vel *= min( 1.0, 0.018 / l );
       if ( length( vel * res ) > 0.7 ) { vec3 s = c; float w = 1.0; for ( int i = 0; i < 7; i ++ ) { vec2 u = vUv + vel * ( ( float( i ) + n ) / 7.0 - 0.5 ); if ( textureLod( tDepth, u, 0.0 ).r >= 1.0 ) { s += textureLod( tColor, u, 0.0 ).rgb; w += 1.0; } } c = s / w; } }
     o = vec4( c, 1.0 );

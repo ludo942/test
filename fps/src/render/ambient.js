@@ -2,10 +2,27 @@ import * as THREE from 'three';
 import { pass, blit, target } from './fullscreen.js';
 import { shared, AMBIENT_GLSL } from './patch.js';
 
-const LAYER = 29, DIRS = 48;
+const LAYER = 29, DIRS = 48, VERSION = 3;
+
+// The volume ships precomputed (src/render/assets/ambient.bin, written by bake/ambient.mjs) and is used while its key still matches the level.
+function key(ctx) { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ Math.round(v * 100), 16777619) >>> 0; }; add(VERSION); for (const s of ctx.level?.solids ?? []) { add(s.pos.x); add(s.pos.y); add(s.pos.z); add(s.half.x); add(s.half.y); add(s.half.z); } add(ctx.level?.stats?.statics ?? 0); return h; }
+const pipe = (buf, s) => new Response(new Blob([buf]).stream().pipeThrough(s)).arrayBuffer();
+export async function loadAmbient(url) { try { const r = await fetch(url); if (!r.ok) return null; return await pipe(await r.arrayBuffer(), new DecompressionStream('gzip')); } catch { return null; } }
+export function applyAmbient(ctx, buf) {
+  if (!buf) return null; const f = new Float32Array(buf, 0, 12); if (f[0] !== VERSION || new Uint32Array(buf, 4, 1)[0] !== key(ctx)) return null; const [, , nx, ny, nz, x, y, z, sx, sy, sz] = f, total = nx * ny * nz, q = new Uint8Array(buf, 48, total * 8), out = new Uint16Array(total * 8), H = THREE.DataUtils.toHalfFloat, V = Array.from({ length: 256 }, (_, i) => H((i - 128) / 127)), B = Array.from({ length: 256 }, (_, i) => H((i / 255) ** 2 * 8));
+  for (let i = 0; i < total * 4; i++) { out[i] = V[q[i]]; out[total * 4 + i] = B[q[total * 4 + i]]; } upload(out, nx, ny, nz, [x, y, z], [sx, sy, sz]); return { nx, ny, nz, file: true };
+}
+export function packAmbient(ctx) { const t = shared.btVolume.value, { data, width: nx, height: nz } = t.image, ny = t.image.depth / 2, total = nx * ny * nz, buf = new ArrayBuffer(48 + total * 8), f = new Float32Array(buf, 0, 12), q = new Uint8Array(buf, 48), F = THREE.DataUtils.fromHalfFloat, m = shared.btVolMin.value, s = shared.btVolSize.value; f.set([VERSION, 0, nx, ny, nz, m[0], m[1], m[2], s[0], s[1], s[2]]); new Uint32Array(buf, 4, 1)[0] = key(ctx);
+  for (let i = 0; i < total * 4; i++) { q[i] = Math.round(F(data[i]) * 127 + 128); q[total * 4 + i] = Math.round(Math.sqrt(Math.min(1, F(data[total * 4 + i]) / 8)) * 255); } return pipe(buf, new CompressionStream('gzip')); }
+function upload(out, nx, ny, nz, mn, sz) { const t = shared.btVolume.value; t.dispose(); t.image = { data: out, width: nx, height: nz, depth: ny * 2 }; t.needsUpdate = true; shared.btVolMin.value.set([...mn, 1]); shared.btVolSize.value.set([...sz, ny]); }
+// Mean sky visibility and sun bounce at a point, read on the CPU for the viewmodel's fill lights.
+const _o = [1, 0, 0, 0]; export function sampleAmbient(p) {
+  const m = shared.btVolMin.value, s = shared.btVolSize.value, d = shared.btVolume.value.image; if (!m[3]) return _o; const nx = d.width, nz = d.height, ny = d.depth / 2, x = Math.floor((p.x - m[0]) / s[0] * nx), y = Math.floor((p.y - m[1]) / s[1] * ny), z = Math.floor((p.z - m[2]) / s[2] * nz); if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return _o;
+  const i = ((y * nz + z) * nx + x) * 4, j = i + nx * ny * nz * 4, F = THREE.DataUtils.fromHalfFloat; _o[0] = F(d.data[i + 3]); _o[1] = F(d.data[j]); _o[2] = F(d.data[j + 1]); _o[3] = F(d.data[j + 2]); return _o;
+}
 // Bakes, once per level, a volume holding directional sky visibility (from depth maps around the hemisphere) and one bounce of sunlight
 // (from a reflective shadow map). It is what makes interiors, alleys and the undersides of things dark and warm without per-frame cost.
-export function bakeAmbient(ctx, sun, bounds) {
+export function bakeAmbient(ctx, sun, bounds, dirs = DIRS) {
   const { renderer, scene } = ctx, box = bounds.clone(); box.min.y = Math.min(box.min.y, 0) - .25; box.max.y = Math.min(box.max.y, 22); box.expandByVector(new THREE.Vector3(1.5, 0, 1.5));
   const size = box.getSize(new THREE.Vector3()); let cell = 1; while (Math.ceil(size.z / cell) * Math.ceil(size.y / cell) * 2 > Math.min(4096, renderer.capabilities.maxTextureSize) || size.x * size.y * size.z / cell ** 3 > 260000) cell += .1;
   const nx = Math.ceil(size.x / cell), ny = Math.ceil(size.y / cell), nz = Math.ceil(size.z / cell); size.set(nx * cell, ny * cell, nz * cell);
@@ -20,11 +37,11 @@ export function bakeAmbient(ctx, sun, bounds) {
   const vis = target(nx, nz * ny, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), depthMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), vp = new THREE.Matrix4(), dir = new THREE.Vector3();
   const CELL = 'uniform vec3 mn, sz, n; vec3 cell() { ivec2 c = ivec2( gl_FragCoord.xy ); return mn + ( vec3( float( c.x ), float( c.y / int( n.z ) ), float( c.y % int( n.z ) ) ) + 0.5 ) * sz / n; }';
   const cu = { mn: { value: box.min }, sz: { value: size }, n: { value: new THREE.Vector3(nx, ny, nz) } };
-  const acc = pass(`${CELL} uniform sampler2D dm; uniform mat4 vp; uniform vec3 d; void main() { vec3 q = ( vp * vec4( cell(), 1.0 ) ).xyz * 0.5 + 0.5; float v = 0.0; ivec2 b = ivec2( floor( q.xy * ${S}.0 - 0.5 ) ); for ( int i = 0; i < 4; i ++ ) v += step( q.z - 0.0008, texelFetch( dm, b + ivec2( i & 1, i >> 1 ), 0 ).r ) * 0.25; o = vec4( d * v, v ) / ${DIRS}.0; }`,
+  const acc = pass(`${CELL} uniform sampler2D dm; uniform mat4 vp; uniform vec3 d; void main() { vec3 q = ( vp * vec4( cell(), 1.0 ) ).xyz * 0.5 + 0.5; float v = 0.0; ivec2 b = ivec2( floor( q.xy * ${S}.0 - 0.5 ) ); for ( int i = 0; i < 4; i ++ ) v += step( q.z - 0.0008, texelFetch( dm, b + ivec2( i & 1, i >> 1 ), 0 ).r ) * 0.25; o = vec4( d * v, v ) / ${dirs}.0; }`,
     { ...cu, dm: { value: depthRt.depthTexture }, vp: { value: vp }, d: { value: dir } }, {}, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
   renderer.setRenderTarget(vis); renderer.clear();
-  for (let i = 0; i < DIRS; i++) {
-    const y = (i + .5) / DIRS, a = i * 2.39996323, r = Math.sqrt(1 - y * y); dir.set(Math.cos(a) * r, y, Math.sin(a) * r); aim(dir); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  for (let i = 0; i < dirs; i++) {
+    const y = (i + .5) / dirs, a = i * 2.39996323, r = Math.sqrt(1 - y * y); dir.set(Math.cos(a) * r, y, Math.sin(a) * r); aim(dir); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     scene.overrideMaterial = depthMat; renderer.setRenderTarget(depthRt); renderer.render(scene, cam); scene.overrideMaterial = override; blit(renderer, acc, vis);
   }
 
@@ -52,8 +69,7 @@ export function bakeAmbient(ctx, sun, bounds) {
   // cells buried in solids would leak darkness through walls: refill them from open neighbours
   for (let k = 0; k < 2; k++) { const from = k ? ni.slice() : src; for (let i = 0; i < total; i++) { const c = i * 4; if (from[c + 3] > .012) continue; let w = 0, a = [0, 0, 0, 0]; for (const s of steps) { const q = c + s; if (q >= 0 && q < from.length && from[q + 3] > .012) { w++; for (let j = 0; j < 4; j++) a[j] += from[q + j]; } } if (w) for (let j = 0; j < 4; j++) ni[c + j] = a[j] / w * .8; } }
   for (let i = 0; i < total * 4; i++) { out[i] = H(ni[i]); out[total * 4 + i] = H(Math.min(nb[i], 50) * (.35 + .65 * Math.sqrt(ni[(i & ~3) + 3]))); }
-  const t = shared.btVolume.value; t.dispose(); t.image = { data: out, width: nx, height: nz, depth: ny * 2 }; t.needsUpdate = true;
-  shared.btVolMin.value.set([box.min.x, box.min.y, box.min.z, 1]); shared.btVolSize.value.set([size.x, size.y, size.z, ny]);
+  upload(out, nx, ny, nz, [box.min.x, box.min.y, box.min.z], [size.x, size.y, size.z]);
 
   for (const o of marked) o.layers.disable(LAYER); for (const l of lit) l.layers.disable(LAYER);
   renderer.shadowMap.autoUpdate = auto; renderer.autoClear = clear; renderer.setClearColor(old, oldA); renderer.setRenderTarget(null);

@@ -39,13 +39,13 @@ export async function createPipeline(ctx) {
       ao: pass(G.AO, { tDepth: T(), cam: c, res: T(V2()), radius: T(1.1), power: T(1.55), maxDepth: T(120) }, { SLICES: ao[0], STEPS: ao[1] }),
       vao: pass(G.AO, { tDepth: T(), cam: vc, res: T(V2()), radius: T(.045), power: T(1.5), maxDepth: T(3) }, { SLICES: 2, STEPS: 4 }),
       blurA: pass(G.BILATERAL.replace('KEEP', 'o.g = d;'), { t: T(), g: T(), dir: T(V2()) }), blurF: pass(G.BILATERAL.replace('KEEP', ''), { t: T(), g: T(), dir: T(V2()) }),
-      fog: pass(G.FOG, { tDepth: T(), cam: c, camWorld: T(new THREE.Matrix4()), sunMap: T(), casc: T(casc), sunDir: T(new THREE.Vector3()), sunColor: T(new THREE.Color()), ambient: T(new THREE.Color(.36, .40, .47)), fog: T(new THREE.Vector4(.0042, 1 / 14, 110, .72)), ...{ btVolume: shared.btVolume, btVolMin: shared.btVolMin, btVolSize: shared.btVolSize } }, { FOG_STEPS: tier.fogSteps }),
+      fog: pass(G.FOG, { tDepth: T(), cam: c, camWorld: T(new THREE.Matrix4()), sunMap: T(), casc: T(casc), sunDir: T(new THREE.Vector3()), sunColor: T(new THREE.Color()), ambient: T(new THREE.Color(.36, .40, .47)), indoor: T(5), fog: T(new THREE.Vector4(.0042, 1 / 14, 110, .72)), ...{ btVolume: shared.btVolume, btVolMin: shared.btVolMin, btVolSize: shared.btVolSize } }, { FOG_STEPS: tier.fogSteps }),
       comp: pass(G.COMPOSITE.replace('layout(location = 1) out vec4 hist;', ''), { tDepth: T(), tColor: T(), tAO: T(), tFog: T(), cam: c, on: T(new THREE.Vector4(1, 1, 0, 0)), camWorld: T(new THREE.Matrix4()), sunMat: T(casc[0]), sunMat1: T(casc[2]), sunMap: T(), lowRes: T(V2()) }),
       hist: pass(G.HISTORY, { tDepth: T(), tColor: T(), cam: c }),
       lens: pass(G.LENS, { tDepth: T(), tWorldDepth: T(), tColor: T(), tViewAO: T(black), cam: vc, camW: c, reproj: T(reproj), dof: T(new THREE.Vector3(.1, .3, 0)), res: T(V2()), shutter: T(0), viewAO: T(0) }),
       down: pass(G.DOWN, { t: T(), px: T(V2()), first: T(0) }), up: pass(G.UP, { t: T(), base: T(), px: T(V2()), mixAmt: T(.6) }),
-      exposure: pass(G.EXPOSURE, { t: T(), prev: T(), ev: T(new THREE.Vector4(.92, .62, .75, 5.5)), rate: T(0), snap: T(1), lod: T(5) }),
-      grade: pass(G.GRADE, { t: T(), bloom: T(), tExp: T(), res: T(V2()), time: T(0), bloomAmt: T(.055), aberration: T(.0018), vignette: T(.42), hurt: T(0), pulse: T(0), dead: T(0), flash: T(0), heat: T(heatU) }),
+      exposure: pass(G.EXPOSURE, { t: T(), prev: T(), ev: T(new THREE.Vector4(1.18, .40, .8, 5)), rate: T(0), snap: T(1), lod: T(5) }),
+      grade: pass(G.GRADE, { t: T(), bloom: T(), tExp: T(), res: T(V2()), time: T(0), bloomAmt: T(.055), aberration: T(.001), vignette: T(.42), hurt: T(0), pulse: T(0), dead: T(0), flash: T(0), heat: T(heatU) }),
       out: pass(G.OUTPUT, { t: T(), src: T(V2()), dst: T(V2()), sharpen: T(.55), grain: T(.02), seed: T(0) }),
     };
     smaa ??= new SMAAPass(); smaa.setSize(Math.max(w, 1), Math.max(h, 1));
@@ -69,14 +69,14 @@ export async function createPipeline(ctx) {
     // the AO target always carries linear depth because fog upsampling is guided by it
     m.ao.uniforms.tDepth.value = D; m.ao.uniforms.res.value.set(rt.aw, rt.ah); m.ao.uniforms.maxDepth.value = tier.ao ? 120 : 0; blit(renderer, m.ao, rt.ao);
     if (tier.ao) { blur(m.blurA, rt.ao, rt.ao2, rt.ao, rt.aw, rt.ah); }
-    const f = m.fog.uniforms; f.tDepth.value = D; f.camWorld.value.copy(ctx.camera.matrixWorld); f.sunMap.value = map; f.sunDir.value.copy(L.sunDirection); f.sunColor.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * api.fog.sun); f.fog.value.set(api.fog.density, 1 / api.fog.height, 110, api.fog.anisotropy); f.ambient.value.copy(api.fog.ambient); blit(renderer, m.fog, rt.fog); blur(m.blurF, rt.fog, rt.fog2, rt.ao, rt.aw, rt.ah);
+    const f = m.fog.uniforms; f.tDepth.value = D; f.camWorld.value.copy(ctx.camera.matrixWorld); f.sunMap.value = map; f.sunDir.value.copy(L.sunDirection); f.sunColor.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * api.fog.sun); f.fog.value.set(api.fog.density, 1 / api.fog.height, 110, api.fog.anisotropy); f.indoor.value = api.fog.indoor; f.ambient.value.copy(api.fog.ambient); blit(renderer, m.fog, rt.fog); blur(m.blurF, rt.fog, rt.fog2, rt.ao, rt.aw, rt.ah);
     const c = m.comp.uniforms; c.tDepth.value = D; c.tColor.value = rt.world.texture; c.tAO.value = rt.ao.texture; c.tFog.value = rt.fog.texture; c.on.value.set(tier.ao ? 1 : 0, api.fog.density > 0 ? 1 : 0, 0, 0); c.camWorld.value.copy(ctx.camera.matrixWorld); c.sunMap.value = map; c.lowRes.value.set(rt.aw, rt.ah);
     blit(renderer, m.comp, rt.view); m.hist.uniforms.tDepth.value = D; m.hist.uniforms.tColor.value = rt.view.texture; blit(renderer, m.hist, rt.hist); history.btHistoryVP.value.copy(vp); history.btHistorySize.value.z = tier.ssr ? 1 : 0; };
   const blur = (m, a, b, guide, x, y) => { const u = m.uniforms; u.g.value = guide.texture; u.t.value = a.texture; u.dir.value.set(1 / x, 0); blit(renderer, m, b); u.t.value = b.texture; u.dir.value.set(0, 1 / y); if (guide === a) u.g.value = b.texture; blit(renderer, m, a); };
 
   const api = { renderer, setQuality, get quality() { return q; }, get tier() { return tier; }, get scale() { return scale; }, get gpuMs() { return timer.ms; }, effects: fx,
     // Tunable at runtime. dof distances are metres in front of the eye: fully soft at near, sharp from focus on.
-    dof: { near: .06, focus: .3, size: 9, amount: 1 }, fog: { density: .0024, height: 13, sun: .55, anisotropy: .72, ambient: new THREE.Color(.36, .40, .47) },
+    dof: { near: .07, focus: .235, size: 15, amount: 1 }, fog: { density: .0018, height: 13, sun: .5, indoor: 6, anisotropy: .72, ambient: new THREE.Color(.26, .30, .37) },
     flash(a = .5) { fx.flash = Math.max(fx.flash, a); }, snapExposure() { snap = 2; },
     // Screen-space refraction above something hot. life 0 keeps it until the returned handle's stop().
     addHeatShimmer(p, radius = 1, strength = 1, life = 1) { let e = heat[0]; for (const x of heat) if (x.s <= 0) { e = x; break; } else if (!x.hold && x.life < e.life) e = x; e.p.copy(p); e.r = radius; e.s = strength; e.life = e.max = life || 1; e.hold = !life; return { stop() { e.hold = false; } }; },

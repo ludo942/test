@@ -116,9 +116,9 @@ swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
     iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness );
     #ifdef BT_SSR
-      if ( btHistorySize.z > 0.0 && material.roughness < 0.5 && btR.y > -0.2 ) {
+      if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {
         vec4 btHit = btReflect( btPos, btR, material.roughness );
-        iblRadiance = mix( iblRadiance, btHit.rgb, btHit.a * ( 1.0 - smoothstep( 0.3, 0.5, material.roughness ) ) );
+        iblRadiance = mix( iblRadiance, btHit.rgb, btHit.a * ( 1.0 - smoothstep( 0.1, 0.36, material.roughness ) ) );
       }
     #endif
   #endif

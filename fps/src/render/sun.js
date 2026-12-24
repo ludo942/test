@@ -1,13 +1,19 @@
 import * as THREE from 'three';
 import { CASCADES } from './patch.js';
 
+// Besides the light volume, drops casters whose shadow (the bounding sphere swept away from the sun down to the dock floor) never enters the view.
 class CascadeFrustum extends THREE.Frustum {
-  constructor() { super(); this.skip = false; this.minRadius = 0; }
-  intersectsSphere(s) { return !this.skip && s.radius >= this.minRadius && super.intersectsSphere(s); }
+  constructor() { super(); this.skip = false; this.minRadius = 0; this.view = null; this.reach = 0; }
+  intersectsSphere(s) {
+    if (this.skip || s.radius < this.minRadius || !super.intersectsSphere(s)) return false; const V = this.view; if (!V) return true;
+    const c = s.center, r = s.radius, t = Math.max(0, (c.y + r + 7) / _d.y);
+    for (let i = 0; i < 5; i++) { const n = V[i].normal, d = V[i].constant + n.dot(c); if (d < -r && d - t * n.dot(_d) < -r) return false; }
+    const n = _fwd, d = n.dot(c) - n.dot(_eye) - this.reach; return !(d > r && d - t * n.dot(_d) > r);
+  }
 }
 
-const TILE = [[0, 0], [1, 0], [0, 1]], _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _f = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _b = new THREE.Box3(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3();
-// Two texel-snapped cascades follow the view; the third is fixed over the whole yard and refreshed only every few frames.
+const TILE = [[0, 0], [1, 0], [0, 1]], _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _f = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _b = new THREE.Box3(), _d = new THREE.Vector3(), _fwd = new THREE.Vector3(), _eye = new THREE.Vector3(), _view = new THREE.Frustum(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3();
+// Two texel-snapped cascades follow the view; the second refreshes every other frame, the third is fixed over the whole yard and refreshed only every few.
 class SunShadow {
   constructor() {
     this.camera = new THREE.OrthographicCamera(); this.mapSize = new THREE.Vector2(2048, 2048); this.intensity = 1; this.bias = 0; this.normalBias = 0; this.radius = 1; this.map = null; this.mapPass = null; this.autoUpdate = true; this.needsUpdate = false;
@@ -30,12 +36,13 @@ class SunShadow {
   }
   updateMatrices(light, camera) {
     const dir = light.position; this._basis.lookAt(dir, ZERO, UP); this._inv.copy(this._basis).invert();
-    camera.getWorldDirection(_f); _p.setFromMatrixPosition(camera.matrixWorld);
+    _d.copy(dir).normalize(); camera.getWorldDirection(_f); _fwd.copy(_f); _view.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); _p.setFromMatrixPosition(camera.matrixWorld);
     // sphere around the slice [0, far] of a fixed 65-degree 16:9 frustum: constant size, so aiming never rescales shadows
-    for (let i = 0; i < 2; i++) { const d = this.splits[i], k = 1.691, cz = Math.min(d, d * k * .5 + .001); this._place(i, _c.copy(_p).addScaledVector(_f, cz), Math.hypot(d - cz, d * 1.3) * .98, dir); }
-    const full = this.dirty || ++this.count >= this.staticInterval; this._frustums[2].skip = !full;
-    if (full) { this.count = 0; this.dirty = false; this.bounds.getCenter(_c); _b.copy(this.bounds).applyMatrix4(this._inv).getSize(_s); this._place(2, _c, Math.max(_s.x, _s.y) * .5 + 1, dir); }
-    if (this.map) { this.map.scissorTest = true; this.map.scissor.set(0, 0, this.map.width, full ? this.map.height : this.mapSize.y); }
+    const all = this.dirty, mid = all || (this.count & 1) === 0; this._frustums[1].skip = !mid;
+    for (let i = 0; i < 2; i++) { if (i && !mid) break; const d = this.splits[i], k = 1.691, cz = Math.min(d, d * k * .5 + .001); this._place(i, _c.copy(_p).addScaledVector(_f, cz), Math.hypot(d - cz, d * 1.3) * .98, dir); this._frustums[i].view = _view.planes; this._frustums[i].reach = cz + d * 1.3; } _eye.copy(_p);
+    const full = all || (++this.count >= this.staticInterval && !mid); this._frustums[2].skip = !full;
+    if (full) { this.count = all ? 1 : 0; this.dirty = false; this.bounds.getCenter(_c); _b.copy(this.bounds).applyMatrix4(this._inv).getSize(_s); this._place(2, _c, Math.max(_s.x, _s.y) * .5 + 1, dir); }
+    if (this.map) { this.map.scissorTest = true; this.map.scissor.set(0, 0, mid ? this.map.width : this.mapSize.x, full ? this.map.height : this.mapSize.y); }
   }
   setSize(n) { if (this.mapSize.x === n) return; this.mapSize.set(n, n); this.map?.depthTexture?.dispose(); this.map?.dispose(); this.map = null; this.dirty = true; }
   dispose() { this.map?.depthTexture?.dispose(); this.map?.dispose(); }
