@@ -61,7 +61,7 @@ export function createSprites(frame, atlas, cap, { view = false } = {}) {
     depthWrite: false, depthTest: true, transparent: true, side: THREE.DoubleSide, fog: !view, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; mesh.visible = false;
 
-  const D = { size0: .2, size1: .4, grow: 2, life: 1, alpha: 1, tin: .04, fall: 1.4, drag: 2, buoy: 0, wind: 0, turb: 0, roll: 0, spin: 0, layer: BOOK.smoke, frames: BOOK.smokeN, f0: 0, f1: null, loop: 0, r: .5, g: .5, b: .5, em: 0, emFall: 0, heat: 1, sun: 1, soft: .4, dens: 1, water: 0, flip: 0, ax: 0, ay: 0, az: 0, len: 0, len1: 0, floor: -1e9, delay: 0, vx: 0, vy: 0, vz: 0, x: 0, y: 0, z: 0 };
+  const D = { size0: .2, size1: .4, grow: 2, life: 1, alpha: 1, tin: .04, fall: 1.4, drag: 2, buoy: 0, wind: 0, turb: 0, roll: 0, spin: 0, layer: BOOK.smoke, frames: BOOK.smokeN, f0: 0, f1: null, loop: 0, r: .5, g: .5, b: .5, em: 0, emFall: 0, pop: 0, heat: 1, sun: 1, soft: .4, dens: 1, water: 0, flip: 0, ax: 0, ay: 0, az: 0, len: 0, len1: 0, floor: -1e9, delay: 0, vx: 0, vy: 0, vz: 0, x: 0, y: 0, z: 0 };
   const keys = Object.keys(D), pool = Array.from({ length: cap }, () => ({ ...D, age: 0, d2: 0, area: 0 })), order = new Array(cap); for (let i = 0; i < cap; i++) order[i] = pool[i]; let n = 0;
   return { mesh, get live() { return n; }, cap, windX: .5, windZ: .25,
     // Options are the keys of D. When full, the emission is dropped rather than stealing a visible sprite.
@@ -81,7 +81,7 @@ export function createSprites(frame, atlas, cap, { view = false } = {}) {
       let acc = 0; for (let i = n - 1; i >= 0; i--) { const p = order[i]; if (p.age < 0) { p.area = 0; continue; } const u = p.age / p.life, e = 1 - Math.pow(1 - u, p.grow), s = p.size0 + (p.size1 - p.size0) * e; p.cur = s; p.e = e; const h = s / (Math.sqrt(p.d2) * tanHalf + s); acc += h * h; p.area = Math.min(1, Math.max(0, (budget * 1.4 - acc) / (budget * .4))); }
       const a = buf.array; let o = 0, m = 0;
       for (let i = 0; i < n; i++) {
-        const p = order[i]; if (p.age < 0 || p.area <= 0) continue; const u = p.age / p.life, env = p.area * Math.min(1, p.tin > 0 ? p.age / p.tin : 1) * Math.pow(1 - u, p.fall), al = p.alpha * env, em = p.em * env * Math.exp(-p.emFall * p.age); if (al < .004 && em < .01) continue;
+        const p = order[i]; if (p.age < 0 || p.area <= 0) continue; const u = p.age / p.life, env = p.area * Math.min(1, p.tin > 0 ? p.age / p.tin : 1) * Math.pow(1 - u, p.fall), al = p.alpha * env, em = p.em * env * Math.exp(-p.emFall * p.age) * (1 + p.pop * Math.exp(-24 * p.age)); if (al < .004 && em < .01) continue;
         const fr = p.loop ? (p.age * p.loop + p.f0) % p.frames : p.f0 + (p.f1 - p.f0) * u;
         a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z; a[o + 3] = p.cur; a[o + 4] = p.ax; a[o + 5] = p.ay; a[o + 6] = p.az; a[o + 7] = p.len ? p.len + (p.len1 - p.len) * p.e : 0;
         a[o + 8] = p.roll + p.spin * p.age; a[o + 9] = p.layer; a[o + 10] = fr; a[o + 11] = p.frames; a[o + 12] = al; a[o + 13] = em; a[o + 14] = p.heat; a[o + 15] = p.sun;

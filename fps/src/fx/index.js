@@ -12,8 +12,8 @@ import { createMotes, createEmitters, createFixtures } from './ambient.js';
 const Q = {
   low: { atlas: 64, steps: 20, sprites: 260, streaks: 500, motes: 90, scale: .4, decals: 48, budget: 4 },
   medium: { atlas: 128, steps: 28, sprites: 520, streaks: 1100, motes: 220, scale: .7, decals: 96, budget: 7 },
-  high: { atlas: 224, steps: 36, sprites: 900, streaks: 2600, motes: 420, scale: 1, decals: 160, budget: 11 },
-  ultra: { atlas: 256, steps: 48, sprites: 1400, streaks: 4000, motes: 700, scale: 1.3, decals: 256, budget: 16 },
+  high: { atlas: 192, steps: 32, sprites: 900, streaks: 2600, motes: 420, scale: 1, decals: 160, budget: 11 },
+  ultra: { atlas: 256, steps: 44, sprites: 1400, streaks: 4000, motes: 700, scale: 1.3, decals: 256, budget: 16 },
 };
 
 export async function createFx(ctx) {

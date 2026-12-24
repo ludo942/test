@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SHADE, DEPTH, FOG } from './env.js';
 import { BOOK } from './atlas.js';
-import { SPARK, EMBER } from './streaks.js';
+import { EMBER } from './streaks.js';
+import { G, groups } from '../core/physics.js';
 
 // Airborne dust and ash in a box that wraps around the camera. Each mote remembers whether the sun reaches it.
 const BOXX = 16, BOXY = 7;
@@ -30,9 +31,9 @@ varying vec2 vQ; varying vec4 vC; varying float vZ, vK;
 void main(){ if (uHasDepth > .5 && sceneZ() < vZ) discard; float r = length(vQ); float a = smoothstep(1., mix(.35, .75, vK), r); if (a * (vC.a + vC.r + vC.g) < .002) discard; gl_FragColor = vC * a;
 ${FOG}
 }` });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 40; let cur = 0; const o = new THREE.Vector3(), wrap = (v, D) => v - Math.floor(v / D) * D;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 40; let cur = 0; const o = new THREE.Vector3(), ray = new ctx.physics.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }), mask = groups(G.ALL, G.STATIC), wrap = (v, D) => v - Math.floor(v / D) * D;
   const refresh = (k) => { const cam = ctx.camera.position, t = frame.u.uTime.value; for (let j = 0; j < k; j++) { const i = cur; cur = (cur + 1) % cap; const aw = A[i * 4 + 3], ash = aw > 1.5 ? 1 : 0, s = aw % 1, ph = B[i * 2 + 1] * 6.283; const wx = A[i * 4] + t * (.10 + .08 * s) + Math.sin(t * .31 + ph) * .35 * (1 + ash), wy = A[i * 4 + 1] - (ash ? .16 : .015) * t + Math.sin(t * .23 + ph * 3) * .22 * (1 + ash), wz = A[i * 4 + 2] + t * .06 + Math.cos(t * .27 + ph * 2) * .35 * (1 + ash);
-    o.set(cam.x + wrap(wx - cam.x + BOXX / 2, BOXX) - BOXX / 2, cam.y + wrap(wy - cam.y + BOXY / 2, BOXY) - BOXY / 2, cam.z + wrap(wz - cam.z + BOXX / 2, BOXX) - BOXX / 2); const lit = ctx.physics.raycast(o, ctx.lighting.sunDirection, 80) ? 0 : 1; if (B[i * 2] !== lit) { B[i * 2] = lit; ib.needsUpdate = true; } } };
+    o.set(cam.x + wrap(wx - cam.x + BOXX / 2, BOXX) - BOXX / 2, cam.y + wrap(wy - cam.y + BOXY / 2, BOXY) - BOXY / 2, cam.z + wrap(wz - cam.z + BOXX / 2, BOXX) - BOXX / 2); const S = ctx.lighting.sunDirection; ray.origin.x = o.x; ray.origin.y = o.y; ray.origin.z = o.z; ray.dir.x = S.x; ray.dir.y = S.y; ray.dir.z = S.z; const lit = ctx.physics.world.castRay(ray, 80, true, undefined, mask) ? 0 : 1; if (B[i * 2] !== lit) { B[i * 2] = lit; ib.needsUpdate = true; } } };
   return { mesh, cap, refresh, update(dt) { m.uniforms.uCam.value.copy(ctx.camera.position); if (dt > 0) refresh(6); }, dispose() { g.dispose(); m.dispose(); } };
 }
 
@@ -42,9 +43,9 @@ export function createEmitters(ctx, sys, fxs) {
   const tick = {
     fire(e, dt, s) {
       e.a += dt * 9; while (e.a > 1) { e.a--; const h = rng() * 6.283, r = Math.sqrt(rng()) * .17 * s; W.emit({ x: e.x + Math.cos(h) * r, y: e.y + .30 * s, z: e.z + Math.sin(h) * r, vy: R(.25, .6) * s, size0: R(.26, .34) * s, size1: R(.36, .52) * s, life: R(.6, 1.0), tin: .16, fall: .7, alpha: .8, layer: BOOK.flame, frames: BOOK.flameN, loop: R(20, 28), f0: rng.int(0, 23), roll: R(-.16, .16), flip: rng() < .5 ? 1 : 0, em: 1.1, heat: R(.95, 1.25), r: .05, g: .045, b: .04, soft: .12, drag: 0, wind: .1 }); }
-      e.b += dt * 7.5; while (e.b > 1) { e.b--; W.emit({ x: e.x + R(-.1, .1), y: e.y + .85 * s, z: e.z + R(-.1, .1), vy: R(1, 1.6), buoy: .35, drag: .55, wind: 1, size0: .16 * s, size1: R(.8, 1.4) * s, grow: 1.5, life: R(3, 5), alpha: .26, tin: .7, fall: 1.5, layer: fxs.smoke(), roll: R(0, 6.28), spin: R(-.4, .4), r: .10, g: .093, b: .087, sun: e.sun, soft: .4, turb: .9 }); }
+      e.b += dt * 11; while (e.b > 1) { e.b--; W.emit({ x: e.x + R(-.1, .1), y: e.y + .85 * s, z: e.z + R(-.1, .1), vy: R(1, 1.6), buoy: .35, drag: .55, wind: 1, size0: .15 * s, size1: R(.6, 1.5) * s, grow: 1.5, life: R(3, 5), alpha: .17, tin: .5, fall: 1.5, layer: fxs.smoke(), roll: R(0, 6.28), spin: R(-.4, .4), r: .06, g: .058, b: .056, sun: e.sun, soft: .4, turb: .9 }); }
       e.c += dt * 7; while (e.c > 1) { e.c--; K.spark(e.x + R(-.15, .15) * s, e.y + R(.1, .5) * s, e.z + R(-.15, .15) * s, R(-.3, .5), R(1, 2.4), R(-.3, .4), { life: R(.8, 2.2), width: R(.0018, .0036), gain: R(.3, .7), drag: .7, grav: -.7, mode: EMBER, shutter: 1 / 45 }, rng()); }
-      const t = sys.time, f = .78 + .13 * Math.sin(t * 11.3 + e.id) + .09 * Math.sin(t * 23.7 + e.id * 2) + .06 * Math.sin(t * 41.1); lights.persist(e.x, e.y + .75 * s, e.z, 1, .46, .15, 8 * s * f, 11 * s);
+      const t = sys.time, f = .78 + .13 * Math.sin(t * 11.3 + e.id) + .09 * Math.sin(t * 23.7 + e.id * 2) + .06 * Math.sin(t * 41.1); lights.persist(e.x, e.y + .75 * s, e.z, 1, .46, .15, 5 * s * f, 10 * s);
     },
     steam(e, dt, s) { const gust = .65 + .35 * Math.sin(sys.time * .9 + e.id * 2); e.a += dt * 11 * gust; while (e.a > 1) { e.a--; const v = R(1.6, 2.7) * s, k = .28; W.emit({ x: e.x, y: e.y, z: e.z, vx: (e.dx + R(-k, k)) * v, vy: (e.dy + R(-k, k)) * v, vz: (e.dz + R(-k, k)) * v, drag: 1.5, buoy: .85, wind: 1, size0: .05 * s, size1: R(.42, .85) * s, grow: 1.6, life: R(1.3, 2.5), alpha: .24, tin: .10, fall: 1.7, layer: fxs.smoke(), roll: R(0, 6.28), spin: R(-.8, .8), r: .82, g: .83, b: .84, sun: e.sun, soft: .3, turb: 1.2 }); } },
     cable(e, dt, s) {
