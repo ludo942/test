@@ -19,7 +19,7 @@ export async function createViewmodel(ctx) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'viewmodel'; ctx.viewScene.add(root); root.add(rig);
   const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4();
   const empty = buildVolume([new THREE.BoxGeometry(.004, .004, .004).translate(0, 50, 0)]);
-  const skin = clothMaterial(hands.tex, hands.cloth, empty, [26, 26]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
+  const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
   const R = arm(false), L = arm(true); const watch = new THREE.Mesh(buildWatch(), mats.make(empty, { dust: .4 })); watch.castShadow = watch.receiveShadow = true; watch.position.y = .026; L.s.add(watch);
   const nade = new THREE.Mesh(buildGrenade(), mats.make(empty)); nade.castShadow = nade.receiveShadow = true; nade.visible = false; nade.matrixAutoUpdate = false; root.add(nade);
@@ -44,7 +44,7 @@ export async function createViewmodel(ctx) {
 
   const vm = {
     root, guns, hands: { left: L.h, right: R.h }, eject: { position: new Vector3(), velocity: new Vector3(), length: .045, radius: .0048 }, throwAt: .56,
-    get weapon() { return gun.id; }, get action() { return act?.name || null; }, get busy() { return !!act; },
+    get weapon() { return gun.id; }, get action() { return act?.name || null; }, get busy() { return !!act; }, get boltTime() { return boltT; },
     setWeapon(d) { def = d; const g = guns[d.id] || guns.kestrel; if (!root.userData.ready) { root.userData.ready = true; show(g); equipT = 1; return; } if (g === gun && !pending) { equipT = 0; return; } pending = g; holster = Math.max(holster, .001); act = null; },
     fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; vm.ejectWorld(vm.eject); },
     reload(duration, e) { play(e ? 'reloadEmpty' : 'reload', duration); empty_ = e; },
@@ -66,6 +66,7 @@ export async function createViewmodel(ctx) {
     // weapon swap
     if (pending) { holster += dt / .16; if (holster >= 1) { show(pending); pending = null; holster = 0; equipT = 0; } } else if (equipT < 1) equipT = Math.min(1, equipT + dt / equipDur);
     if (act) { act.t += dt / act.dur; for (const e of act.A.events || []) if (act.t >= e.t && act.ev < e.t) { if (e.jolt) jolt.hit(...e.jolt); if (e.shake) kick.hit(...e.shake); } act.ev = act.t; if (act.t >= 1) { act = null; gun.spare.visible = false; dirty = 1; } }
+    if (s.cooking && !act) play('grenade'); if (act?.name === 'grenade' && s.cooking && act.t > .40) act.t = act.ev = .40;
     const A = act?.A, at = act ? act.t : 0, calm = 1 - ads;
     w.sprint = damp(w.sprint, s.sprinting && !act && ads < .1 && !(s.firing) ? 1 : 0, s.sprinting ? 9 : 13, dt); w.tac = damp(w.tac, s.tacSprint && s.sprinting && !act ? 1 : 0, 8, dt); w.slide = damp(w.slide, s.sliding ? 1 : 0, 10, dt); w.crouch = damp(w.crouch, s.crouching ? 1 : 0, 9, dt); w.air = damp(w.air, grounded ? 0 : 1, 7, dt); w.mantle = damp(w.mantle, s.mantling ? 1 : 0, 12, dt);
     if (!wasGround && grounded) { const k = MathUtils.clamp((s.landSpeed ?? 5) / 6, .3, 1.8) * (1 - .55 * ads); jolt.hit(0, -.34 * k, .05 * k, -1.5 * k, .1, .5 * k); } if (wasGround && !grounded) jolt.hit(0, -.12 * (1 - .6 * ads), 0, .5 * (1 - .6 * ads), 0, -.4 * (1 - .6 * ads)); wasGround = grounded;
@@ -94,6 +95,8 @@ export async function createViewmodel(ctx) {
     const F0 = gun.G.fore; if (A?.left) leftKeys(A.left, at); else { m1.copy(F0.m); L.m.multiplyMatrices(GM, m1); L.pose.set(F0.pose); if (w.tac > .01) { m2.compose(v3.set(-.20 + c * .02, -.27 + Math.abs(sn) * .03, -.34 - sn * .10), q1.setFromEuler(E.set(-.5 - sn * .3, .35, .5, 'YXZ')), s1.set(1, 1, 1)); mixM(m3, L.m, m2, smoother(w.tac)); L.m.copy(m3); } }
     if (A?.mag) magazine(A, at); else if (dirty) { pt.mag.matrixAutoUpdate = true; pt.mag.position.copy(pt.mag.userData.home); pt.mag.quaternion.identity(); pt.mag.visible = true; gun.loose.userData.u.uAO.value = 1; dirty = 0; }
     nade.visible = !!(A?.nade && at > A.nade[0] && at < A.nade[1]); if (nade.visible) { m1.makeTranslation(-.030, -.078, -.012); nade.matrix.multiplyMatrices(L.m, m1); }
+    // behind a sidearm the wrists drop out of the sight picture, pivoting about the grip
+    if (K.adsDrop && e > 0 && !act) { m1.makeTranslation(0, -.075, .035).multiply(m2.makeRotationX(K.adsDrop * e)).multiply(m2.makeTranslation(0, .075, -.035)); m2.multiplyMatrices(GM, m1).multiply(GI); R.m.premultiply(m2); L.m.premultiply(m2); }
     for (const a of [R, L]) limb(a, a === L);
     for (const m of [skin, cloth]) m.userData.u.uToGun.value.copy(GI); for (const q of gun.glass) q.setAds(e);
   }
@@ -114,6 +117,6 @@ export async function createViewmodel(ctx) {
     if (state === 'well') { m.visible = true; m.position.copy(m.userData.home); m.quaternion.identity(); } else if (state === 'hand') { m.visible = true; m1.multiplyMatrices(GI, L.m).multiply(m2.copy(G).invert()); m1.decompose(m.position, m.quaternion, s1); } else if (state === 'none') m.visible = false; else if (state === 'drop' || state === 'dropnew') { const T0 = M.find((x) => x[1] === 'drop')[0], q = (t - T0) * act.dur, o = state === 'dropnew' ? gun.spare : m; o.visible = q < .8; m1.makeRotationX(q * 1.1); o.quaternion.setFromRotationMatrix(m1); v.set(-.05 * q, -.5 * q - 4.9 * q * q, .02 * q); o.position.copy(v); if (state === 'dropnew') { m.visible = true; m1.multiplyMatrices(GI, L.m).multiply(m2.copy(G).invert()); m1.decompose(m.position, m.quaternion, s1); } }
     dirty = 1;
   }
-  ctx.events?.on?.('grenade:throw', () => { if (act?.name !== 'grenade') { play('grenade'); if (act) act.t = act.ev = vm.throwAt; } });
+  ctx.events?.on?.('grenade:throw', () => { if (act?.name !== 'grenade') play('grenade'); if (act && act.t < .50) act.t = act.ev = .50; });
   vm.setWeapon({ id: 'kestrel' }); update(1 / 60, {}); root.userData.ready = false; return vm;
 }
