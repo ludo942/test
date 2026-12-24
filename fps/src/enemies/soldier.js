@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import clipData from './assets/clips.json';
 // Loads the baked soldiers (see build/) and owns their shared geometry and materials. Bones rest with identity rotation, so a bone's world quaternion is also its deformation.
 const url = { rifle: { bin: new URL('./assets/rifle.bin', import.meta.url).href, c: new URL('./assets/rifle_c.webp', import.meta.url).href, n: new URL('./assets/rifle_n.webp', import.meta.url).href, m: new URL('./assets/rifle_m.webp', import.meta.url).href },
   breach: { bin: new URL('./assets/breach.bin', import.meta.url).href, c: new URL('./assets/breach_c.webp', import.meta.url).href, n: new URL('./assets/breach_n.webp', import.meta.url).href, m: new URL('./assets/breach_m.webp', import.meta.url).href },
@@ -8,7 +7,7 @@ const url = { rifle: { bin: new URL('./assets/rifle.bin', import.meta.url).href,
 // 2 cm tile of ripstop weave as a tangent-space normal, height in blue for a touch of thread occlusion.
 function weave() {
   const N = 128, h = new Float32Array(N * N), d = new Uint8Array(N * N * 4), T = 16, s = N / T;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / s, v = y / s, i = Math.floor(u), j = Math.floor(v), fu = u - i - .5, fv = v - j - .5, over = (i + j) & 1, a = over ? Math.cos(fu * 3) * (.75 + .25 * Math.cos(fv * 3)) : Math.cos(fv * 3) * (.75 + .25 * Math.cos(fu * 3)); h[y * N + x] = a + ((i % 8 === 0) || (j % 8 === 0) ? .55 : 0); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / s, v = y / s, i = Math.floor(u), j = Math.floor(v), fu = u - i - .5, fv = v - j - .5, over = (i + j) & 1, a = over ? Math.cos(fu * 3) * (.75 + .25 * Math.cos(fv * 3)) : Math.cos(fv * 3) * (.75 + .25 * Math.cos(fu * 3)); h[y * N + x] = a + ((i % 8 === 0) || (j % 8 === 0) ? 1.0 : 0); }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const g = (a, b) => h[((b + N) % N) * N + (a + N) % N], k = (y * N + x) * 4; d[k] = 127.5 + 62 * (g(x - 1, y) - g(x + 1, y)); d[k + 1] = 127.5 + 62 * (g(x, y - 1) - g(x, y + 1)); d[k + 2] = 90 + 105 * h[y * N + x]; d[k + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
@@ -32,10 +31,9 @@ export async function loadSoldiers(ctx) {
       Object.assign(s.uniforms, uni); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uWeave; uniform float uTile, uFade; float gWeave = 0., gThread = 1.;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < 1.) { float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (ign > uFade) discard; }')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.; { float k = texelRoughness.b; metalnessFactor = smoothstep(.52, .98, k); gWeave = smoothstep(.04, .42, k) * (1. - smoothstep(.46, .56, k)); }')
-        .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; { vec3 w = texture2D(uWeave, vNormalMapUv * uTile).xyz; mapN.xy += (w.xy * 2. - 1.) * gWeave * .55; gThread = mix(1., .72 + .5 * w.z, gWeave); } normal = normalize(tbn * mapN); diffuseColor.rgb *= gThread;');
+        .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; { vec3 w = texture2D(uWeave, vNormalMapUv * uTile).xyz; mapN.xy += (w.xy * 2. - 1.) * gWeave * .85; gThread = mix(1., .55 + .82 * w.z, gWeave); } normal = normalize(tbn * mapN); diffuseColor.rgb *= gThread;');
     };
     mat.userData.uni = uni; out[k] = { kind: k, ...d, material: mat };
   }));
   return out;
 }
-export { clipData };
