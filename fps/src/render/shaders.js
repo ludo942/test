@@ -1,0 +1,122 @@
+import { SUN_PCF_GLSL } from './patch.js';
+export const DEPTH = /* glsl */`
+  uniform sampler2D tDepth; uniform vec4 cam; // near, far, tan half fov x, y
+  float lin( float z ) { return cam.x * cam.y / ( cam.y - z * ( cam.y - cam.x ) ); }
+  float viewZ( vec2 uv ) { return lin( textureLod( tDepth, uv, 0.0 ).r ); }
+  vec3 viewPos( vec2 uv, float d ) { return vec3( ( uv * 2.0 - 1.0 ) * cam.zw * d, -d ); }
+  float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+`;
+// Horizon-based ambient occlusion on reconstructed normals. Output: visibility, linear depth.
+export const AO = /* glsl */`${DEPTH}
+  uniform vec2 res; uniform float radius, power; uniform float maxDepth;
+  void main() {
+    float d = viewZ( vUv ); if ( d > maxDepth ) { o = vec4( 1.0, d, 0.0, 1.0 ); return; }
+    vec2 e = 1.0 / res; vec3 p = viewPos( vUv, d ), v = normalize( -p );
+    float l = viewZ( vUv - vec2( e.x, 0.0 ) ), r = viewZ( vUv + vec2( e.x, 0.0 ) ), b = viewZ( vUv - vec2( 0.0, e.y ) ), t = viewZ( vUv + vec2( 0.0, e.y ) );
+    vec3 dx = abs( l - d ) < abs( r - d ) ? p - viewPos( vUv - vec2( e.x, 0.0 ), l ) : viewPos( vUv + vec2( e.x, 0.0 ), r ) - p;
+    vec3 dy = abs( b - d ) < abs( t - d ) ? p - viewPos( vUv - vec2( 0.0, e.y ), b ) : viewPos( vUv + vec2( 0.0, e.y ), t ) - p; vec3 n = normalize( cross( dx, dy ) );
+    float rp = min( radius / ( 2.0 * cam.w * d ) * res.y, res.y * 0.22 ), rot = ign( gl_FragCoord.xy ), off = fract( rot * 7.13 + ign( gl_FragCoord.yx + 17.0 ) ), sum = 0.0;
+    if ( rp < 1.2 ) { o = vec4( 1.0, d, 0.0, 1.0 ); return; }
+    for ( int s = 0; s < SLICES; s ++ ) {
+      float phi = ( float( s ) + rot ) * 3.14159265 / float( SLICES ); vec2 om = vec2( cos( phi ), sin( phi ) ); vec3 dv = vec3( om, 0.0 ), od = dv - dot( dv, v ) * v, ax = cross( dv, v ), pn = n - ax * dot( n, ax ) / max( dot( ax, ax ), 1e-5 );
+      float pl = length( pn ), cn = clamp( dot( pn, v ) / max( pl, 1e-5 ), -1.0, 1.0 ), gm = sign( dot( od, pn ) ) * acos( cn ); vec2 h = vec2( cos( gm + 1.5707963 ), cos( gm - 1.5707963 ) ); h = vec2( -1.0 );
+      for ( int k = 0; k < STEPS; k ++ ) { float f = ( float( k ) + off ) / float( STEPS ); vec2 q = om * max( 1.0, f * f * rp ) * e;
+        for ( int g = 0; g < 2; g ++ ) { vec2 uv = vUv + ( g == 0 ? q : -q ); vec3 w = viewPos( uv, viewZ( uv ) ) - p; float ll = length( w ), fall = clamp( 1.0 - ( ll * ll ) / ( radius * radius ), 0.0, 1.0 ); float c = mix( -1.0, dot( w, v ) / max( ll, 1e-5 ) - 0.03, fall ); if ( g == 0 ) h.x = max( h.x, c ); else h.y = max( h.y, c ); } }
+      float h1 = -acos( clamp( h.y, -1.0, 1.0 ) ), h2 = acos( clamp( h.x, -1.0, 1.0 ) ); h1 = gm + max( h1 - gm, -1.5707963 ); h2 = gm + min( h2 - gm, 1.5707963 );
+      sum += pl * 0.25 * ( ( cn + 2.0 * h1 * sin( gm ) - cos( 2.0 * h1 - gm ) ) + ( cn + 2.0 * h2 * sin( gm ) - cos( 2.0 * h2 - gm ) ) );
+    }
+    float ao = pow( clamp( sum / float( SLICES ), 0.0, 1.0 ), power ); o = vec4( mix( ao, 1.0, smoothstep( maxDepth * 0.6, maxDepth, d ) ), d, 0.0, 1.0 );
+  }`;
+export const BILATERAL = /* glsl */`
+  uniform sampler2D t, g; uniform vec2 dir; void main() { float d = textureLod( g, vUv, 0.0 ).g, w = 0.0; vec4 s = vec4( 0.0 );
+    for ( int i = -3; i <= 3; i ++ ) { vec2 u = vUv + dir * float( i ); float q = textureLod( g, u, 0.0 ).g, k = exp( -float( i * i ) * 0.11 ) * exp( -abs( q - d ) / ( 0.03 * d ) ); s += textureLod( t, u, 0.0 ) * k; w += k; } o = s / w; KEEP }`;
+// Height fog: raymarched against the sun cascades inside the yard, analytic beyond it. Output: in-scattered light, transmittance.
+export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
+  uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform vec4 fog; // density, 1 / height, march range, anisotropy
+  uniform sampler3D btVolume; uniform vec4 btVolMin, btVolSize;
+  float sun( vec3 p ) { for ( int i = 0; i < 3; i ++ ) { vec3 q = ( casc[ i ] * vec4( p, 1.0 ) ).xyz; vec2 l = q.xy - ( i == 1 ? vec2( 0.5, 0.0 ) : i == 2 ? vec2( 0.0, 0.5 ) : vec2( 0.0 ) ); if ( all( greaterThan( l, vec2( 0.004 ) ) ) && all( lessThan( l, vec2( 0.496 ) ) ) ) return texture( sunMap, vec3( q.xy, q.z - 0.0008 ) ); } return 1.0; }
+  float hg( float m, float g ) { return 0.0795775 * ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * m, 1.5 ); }
+  void main() {
+    float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec3 v = viewPos( vUv, 1.0 ); float k = length( v ); vec3 rd = mat3( camWorld ) * ( v / k ), ro = camWorld[ 3 ].xyz; float L = z >= 1.0 ? 900.0 : d * k;
+    float m = dot( rd, sunDir ), ph = mix( hg( m, fog.w ), hg( m, 0.2 ), 0.45 ), end = min( L, fog.z ); float T = 1.0; vec3 S = vec3( 0.0 );
+    float j = ign( gl_FragCoord.xy );
+    for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; float s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ), tr = exp( -s * dt );
+      vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) * 0.5 ), 0.0 ).a; }
+      S += T * ( 1.0 - tr ) * ( sunColor * ph * sun( p ) + ambient * sky ); T *= tr; }
+    if ( L > end ) { float y = max( ro.y + rd.y * end, 0.0 ), len = L - end, a = rd.y * fog.y, od = fog.x * exp( -y * fog.y ) * ( abs( a ) > 1e-5 ? ( 1.0 - exp( -a * len ) ) / a : len ), tr = exp( -clamp( od, 0.0, 30.0 ) ); if ( z >= 1.0 ) tr = mix( 1.0, tr, 0.35 ); S += T * ( 1.0 - tr ) * ( sunColor * ph + ambient ); T *= tr; }
+    o = vec4( S, T );
+  }`;
+export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
+  uniform sampler2D tColor, tAO, tFog; uniform vec4 on; uniform mat4 camWorld, sunMat, sunMat1; uniform sampler2DShadow sunMap; uniform vec2 lowRes;
+  layout(location = 1) out vec4 hist;
+  void main() {
+    float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec3 c = textureLod( tColor, vUv, 0.0 ).rgb; c = min( max( c, vec3( 0.0 ) ), vec3( 900.0 ) );
+    if ( c.r != c.r || c.g != c.g || c.b != c.b ) c = vec3( 0.0 );
+    vec2 st = vUv * lowRes - 0.5, b = floor( st ), f = st - b; float w = 0.0, ao = 0.0; vec4 fg = vec4( 0.0 );
+    for ( int i = 0; i < 4; i ++ ) { vec2 q = vec2( i & 1, i >> 1 ), u = ( b + q + 0.5 ) / lowRes; vec2 g = textureLod( tAO, u, 0.0 ).rg; float k = ( q.x > 0.5 ? f.x : 1.0 - f.x ) * ( q.y > 0.5 ? f.y : 1.0 - f.y ) + 1e-3; k /= 1e-3 + abs( lin( z ) - g.g ) / d; ao += g.r * k; if ( on.y > 0.0 ) fg += textureLod( tFog, u, 0.0 ) * k; w += k; }
+    ao /= w; fg /= w;
+    if ( on.x > 0.0 && z < 1.0 ) {
+      vec3 p = ( camWorld * vec4( viewPos( vUv, d ), 1.0 ) ).xyz; vec3 q = ( sunMat * vec4( p, 1.0 ) ).xyz; float s = 1.0; // direct sunlight must not be dimmed by ambient occlusion
+      if ( any( lessThan( q.xy, vec2( 0.004 ) ) ) || any( greaterThan( q.xy, vec2( 0.496 ) ) ) ) q = ( sunMat1 * vec4( p, 1.0 ) ).xyz;
+      s = texture( sunMap, vec3( q.xy, q.z - 0.001 ) ); float a = mix( ao, 1.0, 0.6 * s ); vec3 alb = clamp( c * 1.2, 0.0, 0.6 ); c *= mix( vec3( a ), a / ( 1.0 - alb * ( 1.0 - a ) ), 0.7 );
+    }
+    if ( on.y > 0.0 ) c = c * fg.a + fg.rgb;
+    o = vec4( c, 1.0 );
+  }`;
+export const HISTORY = `${DEPTH} uniform sampler2D tColor; void main() { o = vec4( min( textureLod( tColor, vUv, 0.0 ).rgb, vec3( 60.0 ) ), min( viewZ( vUv ), 900.0 ) ); }`;
+// Lens pass: viewmodel contact shading, near-field defocus of the weapon while aiming, camera motion blur of the world.
+export const LENS = /* glsl */`${DEPTH}
+  uniform sampler2D tColor, tWorldDepth, tViewAO; uniform vec4 camW; uniform mat4 reproj; uniform vec3 dof; uniform vec2 res; uniform float shutter, viewAO;
+  float coc( vec2 uv ) { float z = textureLod( tDepth, uv, 0.0 ).r; return z >= 1.0 ? 0.0 : dof.z * ( 1.0 - smoothstep( dof.x, dof.y, lin( z ) ) ); }
+  vec3 pick( vec2 uv ) { vec3 c = textureLod( tColor, uv, 0.0 ).rgb; if ( viewAO > 0.0 ) c *= textureLod( tViewAO, uv, 0.0 ).r; return c; }
+  void main() {
+    vec3 c = pick( vUv ); float z = textureLod( tDepth, vUv, 0.0 ).r; float n = ign( gl_FragCoord.xy );
+    if ( dof.z > 0.25 ) { float own = coc( vUv ), wsum = 1.0; vec3 s = c; vec2 px = 1.0 / res;
+      for ( int i = 0; i < 28; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 28.0 ) * dof.z, a = float( i ) * 2.39996323 + n * 1.2; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.0, r + 1.0, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); w *= 1.0; s += q * w; wsum += w; }
+      c = mix( c, s / wsum, clamp( wsum * 0.4 - 0.4, 0.0, 1.0 ) ); }
+    if ( shutter > 0.0 && z >= 1.0 ) { float wz = textureLod( tWorldDepth, vUv, 0.0 ).r; vec4 q = reproj * vec4( vec3( vUv, wz ) * 2.0 - 1.0, 1.0 ); vec2 vel = ( vUv - ( q.xy / q.w * 0.5 + 0.5 ) ) * shutter; float l = length( vel ); if ( l > 0.0 ) vel *= min( 1.0, 0.018 / l );
+      if ( length( vel * res ) > 0.7 ) { vec3 s = c; float w = 1.0; for ( int i = 0; i < 7; i ++ ) { vec2 u = vUv + vel * ( ( float( i ) + n ) / 7.0 - 0.5 ); if ( textureLod( tDepth, u, 0.0 ).r >= 1.0 ) { s += textureLod( tColor, u, 0.0 ).rgb; w += 1.0; } } c = s / w; } }
+    o = vec4( c, 1.0 );
+  }`;
+export const DOWN = /* glsl */`uniform sampler2D t; uniform vec2 px; uniform float first; float lu( vec3 c ) { return max( c.r, max( c.g, c.b ) ); }
+  vec3 s( float x, float y ) { return min( textureLod( t, vUv + px * vec2( x, y ), 0.0 ).rgb, vec3( 120.0 ) ); }
+  void main() { vec3 a = s( -1., -1. ) + s( 1., -1. ) + s( -1., 1. ) + s( 1., 1. ), e = s( 0., 0. ); vec3 b0 = s( -2., -2. ), b1 = s( 0., -2. ), b2 = s( 2., -2. ), b3 = s( -2., 0. ), b4 = s( 2., 0. ), b5 = s( -2., 2. ), b6 = s( 0., 2. ), b7 = s( 2., 2. );
+    if ( first > 0.0 ) { vec3 g0 = a * 0.25, g1 = ( b0 + b1 + b3 + e ) * 0.25, g2 = ( b1 + b2 + e + b4 ) * 0.25, g3 = ( b3 + e + b5 + b6 ) * 0.25, g4 = ( e + b4 + b6 + b7 ) * 0.25; float w0 = 0.5 / ( 1.0 + first * lu( g0 ) ), w1 = 0.125 / ( 1.0 + first * lu( g1 ) ), w2 = 0.125 / ( 1.0 + first * lu( g2 ) ), w3 = 0.125 / ( 1.0 + first * lu( g3 ) ), w4 = 0.125 / ( 1.0 + first * lu( g4 ) ); o = vec4( ( g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4 ) / ( w0 + w1 + w2 + w3 + w4 ), 1.0 ); }
+    else o = vec4( a * 0.125 + e * 0.125 + ( b0 + b2 + b5 + b7 ) * 0.03125 + ( b1 + b3 + b4 + b6 ) * 0.0625, 1.0 ); }`;
+export const UP = /* glsl */`uniform sampler2D t, base; uniform vec2 px; uniform float mixAmt; void main() { vec3 c = textureLod( t, vUv, 0.0 ).rgb * 4.0; for ( int i = 0; i < 4; i ++ ) { vec2 d = vec2( ( i & 1 ) * 2 - 1, ( i >> 1 ) * 2 - 1 ); c += textureLod( t, vUv + d * px, 0.0 ).rgb + 2.0 * textureLod( t, vUv + ( ( i & 1 ) == 0 ? vec2( d.y, 0.0 ) : vec2( 0.0, d.y ) ) * px, 0.0 ).rgb; } o = vec4( mix( textureLod( base, vUv, 0.0 ).rgb, c / 16.0, mixAmt ), 1.0 ); }`;
+// Centre-weighted log-average metering with asymmetric adaptation.
+export const EXPOSURE = /* glsl */`uniform sampler2D t, prev; uniform vec4 ev; uniform float rate, snap, lod; void main() { float s = 0.0, w = 0.0; for ( int y = 0; y < 9; y ++ ) for ( int x = 0; x < 16; x ++ ) { vec2 u = ( vec2( x, y ) + 0.5 ) / vec2( 16.0, 9.0 ), c = u - vec2( 0.5, 0.48 ); float k = exp( -dot( c, c ) * 5.0 ), l = dot( textureLod( t, u, lod ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); s += k * log( clamp( l, 0.004, 6.0 ) ); w += k; }
+    float e = clamp( ev.x * pow( exp( s / w ), -ev.y ), ev.z, ev.w ), p = textureLod( prev, vec2( 0.5 ), 0.0 ).r; o = vec4( snap > 0.5 || ! ( p > 0.0 ) ? e : p * pow( e / p, 1.0 - exp( -rate * ( e < p ? 2.2 : 1.0 ) ) ), 0.0, 0.0, 1.0 ); }`;
+export const GRADE = /* glsl */`
+  uniform sampler2D t, bloom, tExp; uniform vec2 res; uniform float time, bloomAmt, aberration, vignette, hurt, pulse, dead, flash; uniform vec4 heat[ 6 ];
+  // AgX display transform (after Troy Sobotka, polynomial fit by Benjamin Wrensch)
+  vec3 agx( vec3 c ) { const mat3 A = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104 ); c = A * c; c = clamp( log2( max( c, 1e-10 ) ), -12.47393, 4.026069 ); c = ( c + 12.47393 ) / 16.5; vec3 x2 = c * c, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232; }
+  vec3 agxOut( vec3 c ) { const mat3 B = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 ); return B * c; }
+  void main() {
+    vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); uv += k * 0.004 * vec2( sin( vUv.y * 190.0 - time * 9.0 + sin( vUv.x * 70.0 + time * 3.0 ) * 1.5 ), cos( vUv.x * 150.0 + time * 5.0 ) * 0.4 ); }
+    vec2 r = uv - 0.5; float r2 = dot( r, r ); vec2 ca = r * r2 * ( aberration + 0.012 * hurt ); vec3 c;
+    c.r = textureLod( t, uv - ca, 0.0 ).r; c.g = textureLod( t, uv, 0.0 ).g; c.b = textureLod( t, uv + ca, 0.0 ).b;
+    vec3 b = textureLod( bloom, uv, 0.0 ).rgb; c = mix( c, b, bloomAmt );
+    float ex = textureLod( tExp, vec2( 0.5 ), 0.0 ).r; c *= ex * ( 1.0 - vignette * smoothstep( 0.12, 0.62, r2 * 1.15 ) );
+    float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 );
+    c = agx( c );
+    // look: deeper toe, cool shadows against warm highlights, full saturation returned to the midtones
+    float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( 1.5 ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, 1.34 );
+    c *= mix( vec3( 0.93, 1.0, 1.075 ), vec3( 1.035, 1.0, 0.945 ), smoothstep( 0.05, 0.62, y ) );
+    c = clamp( agxOut( c ), 0.0, 1.0 );
+    if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.03, 0.42, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), h * 0.72 + dead * 0.25 ); c = mix( c, c * vec3( 1.05, 0.55, 0.5 ), h * 0.5 );
+      c = mix( c, vec3( 0.30, 0.012, 0.008 ) * ( 0.35 + yy ), edge * clamp( h * 0.85 + pulse * 0.55, 0.0, 0.92 ) ); c *= 1.0 - dead * 0.55; }
+    c += flash * vec3( 1.0, 0.96, 0.9 ) * ( 1.0 - c ); o = vec4( c, 1.0 );
+  }`;
+export const OUTPUT = /* glsl */`
+  uniform sampler2D t; uniform vec2 src, dst; uniform float sharpen, grain, seed;
+  float h( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+  vec3 cr( vec2 uv ) { vec2 p = uv * src, c = floor( p - 0.5 ) + 0.5, f = p - c, w0 = f * ( -0.5 + f * ( 1.0 - 0.5 * f ) ), w1 = 1.0 + f * f * ( -2.5 + 1.5 * f ), w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), w3 = f * f * ( -0.5 + 0.5 * f ), w12 = w1 + w2, i = 1.0 / src, a = ( c - 1.0 ) * i, b = ( c + w2 / w12 ) * i, d = ( c + 2.0 ) * i;
+    vec3 s = textureLod( t, vec2( b.x, b.y ), 0.0 ).rgb * w12.x * w12.y + textureLod( t, vec2( a.x, b.y ), 0.0 ).rgb * w0.x * w12.y + textureLod( t, vec2( d.x, b.y ), 0.0 ).rgb * w3.x * w12.y + textureLod( t, vec2( b.x, a.y ), 0.0 ).rgb * w12.x * w0.y + textureLod( t, vec2( b.x, d.y ), 0.0 ).rgb * w12.x * w3.y; float w = w12.x * w12.y + ( w0.x + w3.x ) * w12.y + w12.x * ( w0.y + w3.y ); return clamp( s / w, 0.0, 1.0 ); }
+  void main() {
+    vec2 e = 1.0 / src; vec3 c = src.x + 0.5 < dst.x ? cr( vUv ) : textureLod( t, vUv, 0.0 ).rgb;
+    vec3 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ).rgb, s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ).rgb, w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ).rgb, g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ).rgb;
+    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), 0.0, 1.0 );
+    vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
+    o = vec4( c, 1.0 );
+  }`;
