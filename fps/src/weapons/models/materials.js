@@ -3,10 +3,10 @@ import { makeRng } from '../../core/rng.js';
 import { mat } from './geo.js';
 // Detail layers: 0 blasted anodise, 1 moulded polymer, 2 parkerised steel, 3 grip stipple, 4 rubber, 5 turned metal, 6 bead cerakote, 7 polished
 export const M = {
-  black: mat(0x1d1f22, .46, .55, .75, 0), graphite: mat(0x2e3135, .44, .6, .8, 0), grey: mat(0x55595d, .5, .3, .7, 6, 0),
+  black: mat(0x26292d, .36, .82, .75, 0), satin: mat(0x0b0c0d, .34, .5, 0, 0), graphite: mat(0x34383d, .38, .85, .8, 0), grey: mat(0x55595d, .5, .3, .7, 6, 0),
   tan: mat(0x8a7355, .56, .0, .85, 6), olive: mat(0x434739, .58, 0, .8, 6), teal: mat(0x1d3a42, .5, .1, .8, 6), sand: mat(0x857a66, .58, 0, .8, 6, 1), slate: mat(0x3d464c, .54, .1, .85, 6, 1),
-  poly: mat(0x1a1b1d, .62, 0, .3, 1), polyTan: mat(0x7a664b, .64, 0, .35, 1), polyGrey: mat(0x34383a, .62, 0, .35, 1), grip: mat(0x161718, .74, 0, .25, 3), rubber: mat(0x0f1011, .82, 0, .1, 4),
-  steel: mat(0x25272a, .4, .85, .75, 2), barrel: mat(0x202225, .36, .9, .5, 5), bolt: mat(0x8d9094, .26, 1, .3, 5), chrome: mat(0xb9bcc0, .16, 1, .2, 7), dark: mat(0x050506, .9, 0, 0, 4), pin: mat(0x3a3d41, .33, .95, .9, 2),
+  poly: mat(0x17181a, .70, 0, .3, 1), polyTan: mat(0x7a664b, .64, 0, .35, 1), polyGrey: mat(0x202326, .70, 0, .35, 1), grip: mat(0x161718, .74, 0, .25, 3), rubber: mat(0x0b0b0c, .93, 0, .1, 4),
+  steel: mat(0x2c2f33, .34, .92, .75, 2), barrel: mat(0x24272b, .30, .9, .5, 5), bolt: mat(0x8d9094, .26, 1, .3, 5), chrome: mat(0xb9bcc0, .16, 1, .2, 7), dark: mat(0x050506, .9, 0, 0, 4), pin: mat(0x3a3d41, .33, .95, .9, 2),
   brass: mat(0xb8863f, .24, 1, .15, 7), copper: mat(0xa8603c, .27, 1, .15, 7), orange: mat(0xb8480f, .5, 0, .3, 1), red: mat(0x8e1512, .45, 0, .2, 7), white: mat(0xd6d6d0, .5, 0, .1, 7), lume: mat(0x9fe8c0, .4, 0, 0, 7),
 };
 export const GRIP = 3;
@@ -88,6 +88,7 @@ float gR, gM, gAO; vec3 gN;`)
   diffuseColor.rgb = base;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <normal_fragment_maps>', 'normal = gN;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .16, .02) * uHeat * uHeat * (layer == 5. ? smoothstep(.16, .42, -vRP.z) : 0.);')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (plastic) { float sk = layer == 4. ? .35 : .55; material.specularColor *= sk; material.specularColorBlended *= sk; material.specularF90 *= .7; }')
         .replace('#include <aomap_fragment>', AO_GLSL);
     }; return m;
   };

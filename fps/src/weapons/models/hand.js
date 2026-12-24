@@ -33,7 +33,7 @@ function gloveField(J) {
     // cloth folds: fine ripples everywhere, tight creases over the knuckle joints
     h += (Math.abs(wr - .5) * 2 - .5) * .7 * (1 - finger * .5) + (w2 - .5) * .35;
     for (const [q, k] of thumb ? [[0, 1], [L1, 1]] : [[L1, 1], [L1 + L2, .8]]) for (const o of [-3.4, 0, 3.4]) h -= .42 * k * Math.exp(-(((a - q - o + (wr - .5) * 2) / .75) ** 2)) * (dn > 0 ? 1 : 1.5);
-    macro = 1.15 + finger * .45;
+    macro = 1.15 + finger * .15;
     const wrist = y > 36;
     if (!wrist) {
       if (dn > -.18) seam((dn + .12) * 9, .5); 
@@ -51,7 +51,7 @@ function gloveField(J) {
     } else {
       const e = Math.abs(y - 52) - 9.5, m = sm(.5, -.6, e); macro += 1.7 * m; h += 1.7 * m; if (m > .4) { col = COL.strap; type = 3; rough = .9; h -= .5 * Math.exp(-(((Math.abs(y - 52) - 8.2) / .45) ** 2)); const t = rbox(y - 52, z - 16, 7.6, 15, 3), tm = sm(.5, -.6, t) * sm(0, .5, nx); if (tm > 0) { macro += 1.3 * tm; h += 1.3 * tm; type = 2; rough = .52; col = COL.shell; if (z > 20 && z < 29) h -= .6 * sm(.7, .2, Math.abs(((z * 1 + 60) % 3) - 1.5)); if (rbox(y - 52, z - 10, 3.2, 6.5, 1) < 0 && fine) { col = COL.tan; h += .3; } } } else seam(e - 1.8, .5);
     }
-    R.h = h; R.macro = macro; R.col = col; R.rough = rough; R.type = type; R.dn = dn; R.fi = fi; R.a = a; return R;
+    R.h = h; R.macro = macro; R.col = col; R.rough = rough; R.type = type; R.dn = dn; R.fi = fi; R.a = a; R.d = Math.sqrt(best); R.x = S.p.x + S.d.x * tt; R.y = S.p.y + S.d.y * tt; R.z = S.p.z + S.d.z * tt; R.L1 = L1; R.L2 = L2; R.end = C[C.length - 1].a + C[C.length - 1].l; return R;
   };
 }
 
@@ -72,7 +72,7 @@ function bake(P, N, T, U, field, S) {
 // Fabric micro-detail: 0 twill weave, 1 suede grain, 2 moulded rubber, 3 hook-and-loop
 function clothArray() {
   const n = 256, D = new Uint8Array(n * n * 4 * 4), rng = makeRng(404), H = new Float32Array(n * n), w1 = noiseTile(rng, n, 128), f = fbmTile(rng, n, 16, 4), c = cellTile(rng, n, 44, .9), c2 = cellTile(rng, n, 60, .95), wr = (i) => (i + n) % n;
-  const fn = [(x, y) => { const k = 16, u = ((x + y) % k) / k, v = ((x - y + n) % k) / k, a = Math.sin(u * Math.PI), b = Math.abs(Math.sin(v * Math.PI)); return a * .75 + b * .2 * a + w1(x, y) * .16; }, (x, y) => { const [a, b] = c(x, y); return Math.min(1, (b - a) * 1.5) * .55 + f(x, y) * .3 + w1(x, y) * .2; }, (x, y) => f(x, y) * .3 + w1(x, y) * .12, (x, y) => { const [a] = c2(x, y); return Math.max(0, 1 - a * 1.1) * .8 + w1(x, y) * .35; }], K = [2.6, 2.0, .9, 3.4];
+  const fn = [(x, y) => { const k = 16, cx = Math.floor(x / k), cy = Math.floor(y / k), a = Math.sin((x % k + .5) / k * Math.PI), b = Math.sin((y % k + .5) / k * Math.PI), up = (cx + cy) % 2; return (up ? a * (.6 + .4 * b) : b * (.6 + .4 * a)) * .7 + w1(x, y) * .22; }, (x, y) => { const [a, b] = c(x, y); return Math.min(1, (b - a) * 1.5) * .55 + f(x, y) * .3 + w1(x, y) * .2; }, (x, y) => f(x, y) * .3 + w1(x, y) * .12, (x, y) => { const [a] = c2(x, y); return Math.max(0, 1 - a * 1.1) * .8 + w1(x, y) * .35; }], K = [2.0, 2.0, .9, 3.4];
   for (let l = 0; l < 4; l++) { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) H[x + y * n] = fn[l](x, y); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = (H[wr(x + 1) + y * n] - H[wr(x - 1) + y * n]) * K[l], dy = (H[x + wr(y + 1) * n] - H[x + wr(y - 1) * n]) * K[l], m = 1 / Math.hypot(dx, dy, 1), o = (l * n * n + y * n + x) * 4; D[o] = (-dx * m * .5 + .5) * 255; D[o + 1] = (-dy * m * .5 + .5) * 255; D[o + 2] = Math.min(1, H[x + y * n]) * 255; D[o + 3] = 255; } }
   const t = new THREE.DataArrayTexture(D, n, n, 4); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
@@ -86,7 +86,8 @@ export function clothMaterial(tex, cloth, vol, repeat, o = {}) {
       .replace('#include <map_fragment>', `vec4 sm_ = texture2D(map, vMapUv); vec4 or_ = texture2D(roughnessMap, vMapUv); cT = floor(or_.b * 3. + .5); cD = texture(tCloth, vec3(vMapUv * uRep, cT)); diffuseColor.rgb = sm_.rgb * sm_.rgb * (cT == 2. ? 1. : .55 + .8 * cD.b);
   { vec3 gn = normalize(vGN); vec3 ql = (vGP - uSdfMin) * uSdfInv; float in_ = step(0., min(min(ql.x, ql.y), ql.z)) * step(max(max(ql.x, ql.y), ql.z), 1.); gAO = or_.r * mix(1., mix(1., sdfAO(vGP, gn), .92), in_ * uContact); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(or_.g + (.5 - cD.b) * .18, .2, 1.);')
-      .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; mapN.xy *= normalScale; mapN.xy += (cD.xy * 2. - 1.) * (cT == 2. ? .35 : .75); normal = normalize(tbn * mapN);`)
+      .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; mapN.xy *= normalScale; mapN.xy += (cD.xy * 2. - 1.) * (cT == 2. ? .3 : .5); normal = normalize(tbn * mapN);`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (cT != 2.) { material.specularColor *= .42; material.specularColorBlended *= .42; material.specularF90 *= .5; }')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n if (cT != 2.) { float fz = pow(1. - saturate(dot(normal, geometryViewDir)), 3.); reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * fz * .03; }`)
       .replace('#include <aomap_fragment>', AO_GLSL); };
   return m;
@@ -102,6 +103,13 @@ export async function loadHand(url, sleeveUrl, size = 1024) {
   const names = sk.skeleton.bones.map((b) => b.name), rest = {}; sk.skeleton.bones.forEach((b) => { const p = new Vector3(), q = new Quaternion(), s = new Vector3(); b.matrixWorld.decompose(p, q, s); rest[b.name] = { p, q }; });
   const J = CHAIN.map((c) => c.map((n) => ({ p: rest[n].p.clone().multiplyScalar(1000), up: new Vector3(0, 1, 0).applyQuaternion(rest[n].q) }))), field = gloveField(J);
   [P, W, T, U] = loop(P, W, T, U); const N1 = normals(P, T), tex = bake(P, N1, T, U, field, size); [P, W, T, U] = loop(P, W, T, U); const N = normals(P, T);
+  // even out the digits: tapered phalanges, bony joints, flat nail side and a full pad instead of the source mesh's beads
+  const RAD = [[9.9, 9.3, 8.3], [8.3, 7.7, 7.1], [8.5, 7.9, 7.2], [8.0, 7.4, 6.8], [7.1, 6.5, 6.0]], bump = (x, w) => Math.exp(-((x / w) ** 2));
+  P = P.map((p, i) => { const n = N[i], f = field(p[0] * 1000, p[1] * 1000, p[2] * 1000, ...n, false), t = f.fi === 0, a = f.a; if (p[1] > .02) { const k = 1 - .07 * sm(.028, .05, p[1]) * (1 - sm(.062, .075, p[1])); return [p[0] * k + (1 - k) * J[2][0].p.x * .001, p[1], p[2] * k + (1 - k) * .012]; }
+    if (a < 3 || f.d < 2) return p; const r = RAD[f.fi], e = f.end, j2 = f.L1 + f.L2, q = a < f.L1 ? mix(r[0], r[1], a / f.L1) : mix(r[1], r[2], Math.min(1, (a - f.L1) / Math.max(1, e - f.L1)));
+    let T = q * (1 + .075 * bump(a - f.L1, 5) + (t ? 0 : .05 * bump(a - j2, 4.5)) - .05 * bump(a - f.L1 * .55, 7)); T *= f.dn > .3 ? 1 - .10 * sm(e - 20, e - 8, a) : 1 + (f.dn < -.3 ? .06 * bump(a - (e - 9), 7) : 0); const u = (a - (e - T * 1.05)) / (T * 1.05); if (u > 0) T *= Math.sqrt(Math.max(.02, 1 - Math.min(1, u) ** 2.2));
+    const k = mix(1, T / f.d, sm(3, t ? 20 : 15, a) * (1 - sm(e - 5, e - 1, a)) * .85), ax = f.x, ay = f.y, az = f.z; return [(ax + (p[0] * 1000 - ax) * k) / 1000, (ay + (p[1] * 1000 - ay) * k) / 1000, (az + (p[2] * 1000 - az) * k) / 1000]; });
+  const NR = normals(P, T); for (let i = 0; i < N.length; i++) N[i] = NR[i];
   const Q = P.map((p, i) => { const n = N[i], m = field(p[0] * 1000, p[1] * 1000, p[2] * 1000, ...n, false).macro * .001; return [p[0] + n[0] * m, p[1] + n[1] * m, p[2] + n[2] * m]; }), N2 = normals(Q, T);
   // split per uv corner
   const vm = new Map(), op = [], on = [], ou = [], os = [], ow = [], oi = []; T.forEach((t, i) => t.forEach((v, k) => { const uv = U[i][k], key = v + ',' + uv[0].toFixed(5) + ',' + uv[1].toFixed(5); let j = vm.get(key); if (j === undefined) { vm.set(key, j = op.length / 3); op.push(...Q[v]); on.push(...[0, 1, 2].map((c) => N[v][c] * .72 + N2[v][c] * .28)); ou.push(...uv); const top = W[v].map((w, b) => [w, b]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = top.reduce((a, b) => a + b[0], 0) || 1; os.push(...top.map((e) => e[1])); ow.push(...top.map((e) => e[0] / s)); } oi.push(j); }));

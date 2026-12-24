@@ -22,7 +22,7 @@ export default function marten() {
   mag.at(0, -34, 40, () => P.magazine(mag, { u: 0, top: 0, len: 33, w: 21.5, h: 88, m: M.steel, ribs: 0, rounds: 2, cal: 9.4, caseL: 19, window: true, base: .9 }), -16.6);
   const g = P.microReflex(s, -43, 17); g.part = 'slide'; g.style = { reticle: 'dot', color: 0xff2410 };
   return {
-    parts: { body: b, slide: s, mag, trigger: trig }, glass: [g], muzzle: [0, 2, -120], eject: [10, 12, -12], ejectDir: [1, .8, .35], caseMm: 19, caseR: 4.9, pivots: { trigger: [0, -27, -2] }, travel: { slide: 45 }, sight: { y: g.y, u: -43, eye: 300 }, kind: 'pistol', camo: 0x2a2e30, seed: .37,
+    parts: { body: b, slide: s, mag, trigger: trig }, glass: [g], muzzle: [0, 2, -120], eject: [10, 12, -12], ejectDir: [1, .8, .35], caseMm: 19, caseR: 4.9, pivots: { trigger: [0, -27, -2] }, travel: { slide: 45 }, sight: { y: g.y, u: -43, eye: 208 }, kind: 'pistol', camo: 0x2a2e30, seed: .37,
     decals: [{ t: 'MARTEN 9', s: 'L', u: 26, v: 3.9, h: 4.6, d: 13.12, part: 'slide' }, { t: 'BLACKTIDE ORDNANCE', s: 'R', u: 70, v: -3.4, h: 0.1, d: 13, part: 'slide' }, { t: '9x19', s: 'R', u: 40, v: 4, h: 3.2, d: 13.12, part: 'slide' }, { t: 'SN M9-22816', s: 'R', u: 76, v: -13.4, h: 2.6, d: 12.72 }, { icon: 'mark', s: 'L', u: 88, v: -13.6, h: 6, d: 12.72 }],
   };
 }
