@@ -15,6 +15,17 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    ui_title: () => { pose(0, 0, 32, 0); ctx.ui.demo('title', { foe, steps }); },
+    ui_play: () => { pose(0, 0, 32, 0); ctx.ui.demo('play', { foe, steps }); },
+    ui_loadout: () => { pose(0, 0, 32, 0); ctx.ui.demo('loadout', { foe, steps }); },
+    ui_settings: () => { pose(0, 0, 32, 0); ctx.ui.demo('settings', { foe, steps }); },
+    ui_controls: () => { pose(0, 0, 32, 0); ctx.ui.demo('controls', { foe, steps }); },
+    ui_pause: () => { pose(0, 0, 32, 0); ctx.ui.demo('pause', { foe, steps }); },
+    ui_hud: () => { pose(0, 0, 32, 0); ctx.ui.demo('hud', { foe, steps }); },
+    ui_hud_busy: () => { pose(0, 0, 32, 0); ctx.ui.demo('busy', { foe, steps }); },
+    ui_damage: () => { pose(0, 0, 32, 0); ctx.ui.demo('damage', { foe, steps }); },
+    ui_dead: () => { pose(0, 0, 32, 0); ctx.ui.demo('dead', { foe, steps }); },
+    ui_summary: () => { pose(0, 0, 32, 0); ctx.ui.demo('summary', { foe, steps }); },
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
