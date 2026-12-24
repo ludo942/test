@@ -164,7 +164,7 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 #ui .wp.cur{background:var(--foam);color:var(--ink)}#ui .wp.cur em{color:#3a4a4c}#ui .wp.eq::before{content:'';position:absolute;left:0;top:0;bottom:0;width:.3rem;background:var(--friend)}
 .turn{position:absolute;left:26rem;right:25rem;top:8rem;bottom:6rem;cursor:ew-resize;touch-action:none}.turn span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:1.0625rem;color:var(--steel)}
 .sheet{position:absolute;right:4.6rem;top:50%;transform:translateY(-50%);width:19.5rem}#ui .sheet h3{font:800 4rem/.85 'Hull Stencil',sans-serif;text-transform:uppercase;white-space:nowrap}.sh{display:flex;justify-content:space-between;margin:.6rem 0 1.5rem;font-size:1.1875rem}.fm{color:var(--steel)}
-.stats{display:grid;gap:.95rem}.st{display:grid;grid-template-columns:1fr auto;font-size:1.125rem}.st b{font-weight:600}.st b.up{color:var(--friend)}.st b.dn{color:var(--hostile)}
+.stats{display:grid;gap:.95rem}.st{display:grid;grid-template-columns:1fr auto;font-size:1.125rem}.st b{font-weight:600}.st b.gain{color:var(--friend)}.st b.loss{color:var(--hostile)}
 .st .track{grid-column:1/3;margin-top:.28rem;height:.5rem!important;background:rgba(238,244,240,.14)!important}.st .track u{position:absolute;inset:0;border-left:3px solid var(--amber)}
 .cmp{margin:1.2rem 0 .8rem!important;color:var(--steel);font-size:1.0625rem}#ui .eq.big{width:100%}
 

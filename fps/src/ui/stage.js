@@ -54,7 +54,7 @@ export function createStage(ctx) {
       void main(){ vec2 p=vec2((u.x-.5)*a,u.y-.5); float lamp=exp(-pow(length((p-vec2(.02,.2))*vec2(.85,1.5)),2.)*5.); float rib=smoothstep(.0,.012,abs(fract(p.x*3.2+.5)-.5)-.012); vec3 c=mix(vec3(.0025,.005,.0062),vec3(.026,.038,.040),lamp*lamp); c*=mix(.62,1.,rib); c+=vec3(.10,.055,.02)*exp(-pow(length((p-vec2(.75,-.05))*vec2(1.,1.2)),2.)*7.)*.35; float fl=smoothstep(-.145,-.155,p.y); c=mix(c,vec3(.008,.013,.015)+vec3(.05,.075,.078)*lamp*.9*exp((p.y+.15)*5.),fl); c+=(h(gl_FragCoord.xy)-.5)*.0025; gl_FragColor=vec4(max(c,0.),1.); }` }));
     back.renderOrder = -10; back.frustumCulled = false; g.add(back);
     const lamp = (c, i, x, y, z, a) => { const l = new THREE.SpotLight(c, i, 6, a, .9, 2); l.position.set(x, y, z); g.add(l, l.target); return l; };
-    const L = [lamp(0xe6f4ff, 5, -.7, 1.5, -.9, .9), lamp(0xffb978, 16, 1.7, .5, -3, .9), lamp(0xa8e2ff, 14, -1.7, .7, -3, .9)];
+    const L = [lamp(0xe6f4ff, 7, -.7, 1.5, -.9, .9), lamp(0xffb978, 16, 1.7, .5, -3, .9), lamp(0xa8e2ff, 14, -1.7, .7, -3, .9)];
     const hold = new THREE.Group(), refl = new THREE.Group(), sheen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x060b0d, transparent: true, opacity: .9, depthWrite: false, depthTest: false })); sheen.renderOrder = 5; g.add(hold, refl, sheen);
     return { g, back, hold, refl, sheen, L, key: '' };
   }
@@ -63,7 +63,7 @@ export function createStage(ctx) {
   let day = null; const dim = (on) => { const L = ctx.lighting; if (on) { day ||= { lights: ctx.viewScene.children.filter((o) => o.isDirectionalLight).map((l) => [l, l.intensity]), env: L.viewEnv, rim: L.viewRim, fill: L.viewFill }; for (const [l] of day.lights) l.intensity = 0; L.viewEnv = .22; L.viewRim = L.viewFill = 0; } else if (day) { for (const [l, i] of day.lights) l.intensity = i; L.viewEnv = day.env; L.viewRim = day.rim; L.viewFill = day.fill; day = null; } };
   function weapon(d) {
     def = d; if (mode !== 'bench') return; const m = model(d); m.updateMatrixWorld(true);
-    const bx = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) bx.expandByObject(o); }); const s = bx.getSize(V), long = Math.max(s.x, s.y, s.z, .01), k = (/sidearm|pistol/i.test(d.class) ? .52 : 1) / long;
+    const bx = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) bx.expandByObject(o); }); const s = bx.getSize(V), long = Math.max(s.x, s.y, s.z, .01), k = (/sidearm|pistol/i.test(d.class) ? .44 : 1) / long;
     const wrap = new THREE.Group(); m.scale.setScalar(k); m.position.copy(bx.getCenter(P)).multiplyScalar(-k); wrap.add(m); bench.hold.clear(); bench.hold.add(wrap); bench.low = s.y * k / 2; bench.refl.clear(); const mir = wrap.clone(true); mir.traverse((o) => { o.castShadow = false; }); bench.refl.add(mir); spin = -.42; spinV = 0;
   }
   function pose(dt, calm) {
