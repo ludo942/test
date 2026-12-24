@@ -21,7 +21,7 @@ void main(){
   vL = vec3(dot(uSunV, X), dot(uSunV, Y), uSunV.z); if (iMisc.w > .5) vL.x = -vL.x;
   vSun = uSunC * iMix.w; vTop = ambient(uV2W * Y); vBot = ambient(uV2W * -Y); vSide = ambient(uV2W * fwd);
   vPt = vec3(0.); for (int i = 0; i < 3; i++) { vec3 d = uPL[i].xyz - mv.xyz; float r2 = dot(d, d); float w = max(1. - r2 / (uPL[i].w*uPL[i].w), 0.); vPt += uPC[i] * w * w / (r2 + sz*sz*.5 + .05); }
-  vPt = min(vPt, vec3(uLum * 14.));
+  vPt = vPt / (1. + max(vPt.r, max(vPt.g, vPt.b)) / (uLum * 2.2));
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
@@ -31,16 +31,16 @@ precision highp sampler2DArray; precision highp sampler3D;
 ${SHADE} ${DEPTH}
 uniform sampler2DArray tLit, tAux; uniform float uNear;
 varying vec2 vUv; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ;
-vec3 fire(float t){ vec3 c = mix(vec3(1., .10, .012), vec3(1., .30, .055), smoothstep(.02, .30, t)); c = mix(c, vec3(1., .56, .20), smoothstep(.25, .65, t)); c = mix(c, vec3(1., .82, .55), smoothstep(.6, 1.15, t)); return c * t * t * 1.15; }
+vec3 fire(float t){ vec3 c = mix(vec3(1., .085, .008), vec3(1., .24, .035), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 2.1, t)); return c * t * t * 1.5; }
 void main(){
-  float fade = vMix.x;
+  float fade = 1.;
   #ifndef VIEW
   if (uHasDepth > .5) { float dz = sceneZ() - vZ; if (dz < 0.) discard; fade *= smoothstep(0., 1., dz / vFrame.w); }
   #endif
   fade *= smoothstep(uNear, uNear * 4., vZ);
   vec4 A = texture(tLit, vec3(vUv, vFrame.x)), B = texture(tAux, vec3(vUv, vFrame.x));
   if (vFrame.z > .01 && vFrame.y != vFrame.x) { A = mix(A, texture(tLit, vec3(vUv, vFrame.y)), vFrame.z); B = mix(B, texture(tAux, vec3(vUv, vFrame.y)), vFrame.z); }
-  float a = clamp(A.a * vMisc.x, 0., 1.) * fade; float em = B.a * vMix.y;
+  float a = clamp(A.a * vMisc.x, 0., 1.) * vMix.x * fade; float em = B.a * vMix.y;
   if (a + em < .003) discard;
   vec3 w = vL * vL; float back = max(-vL.z, 0.);
   float sun = w.x * (vL.x > 0. ? A.r : A.b) + w.y * (vL.y > 0. ? A.g : B.r) + w.z * (vL.z > 0. ? B.g : B.b * (1. + 2.2*back*back));
@@ -80,7 +80,7 @@ export function createSprites(frame, atlas, cap, { view = false } = {}) {
       let acc = 0; for (let i = n - 1; i >= 0; i--) { const p = order[i]; if (p.age < 0) { p.area = 0; continue; } const u = p.age / p.life, e = 1 - Math.pow(1 - u, p.grow), s = p.size0 + (p.size1 - p.size0) * e; p.cur = s; p.e = e; const h = s / (Math.sqrt(p.d2) * tanHalf + s); acc += h * h; p.area = Math.min(1, Math.max(0, (budget * 1.4 - acc) / (budget * .4))); }
       const a = buf.array; let o = 0, m = 0;
       for (let i = 0; i < n; i++) {
-        const p = order[i]; if (p.age < 0 || p.area <= 0) continue; const u = p.age / p.life, al = p.alpha * p.area * Math.min(1, p.tin > 0 ? p.age / p.tin : 1) * Math.pow(1 - u, p.fall); const em = p.em * Math.exp(-p.emFall * p.age); if (al < .004 && em < .01) continue;
+        const p = order[i]; if (p.age < 0 || p.area <= 0) continue; const u = p.age / p.life, env = p.area * Math.min(1, p.tin > 0 ? p.age / p.tin : 1) * Math.pow(1 - u, p.fall), al = p.alpha * env, em = p.em * env * Math.exp(-p.emFall * p.age); if (al < .004 && em < .01) continue;
         const fr = p.loop ? (p.age * p.loop + p.f0) % p.frames : p.f0 + (p.f1 - p.f0) * u;
         a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z; a[o + 3] = p.cur; a[o + 4] = p.ax; a[o + 5] = p.ay; a[o + 6] = p.az; a[o + 7] = p.len ? p.len + (p.len1 - p.len) * p.e : 0;
         a[o + 8] = p.roll + p.spin * p.age; a[o + 9] = p.layer; a[o + 10] = fr; a[o + 11] = p.frames; a[o + 12] = al; a[o + 13] = em; a[o + 14] = p.heat; a[o + 15] = p.sun;

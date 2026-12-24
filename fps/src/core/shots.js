@@ -48,14 +48,18 @@ export function installShots(ctx) {
   // Effects freeze-frames: spawn, advance to the wanted age, then hold time still.
   const fxDir = new THREE.Vector3(), fxAt = (age) => { ctx.dt = 0; for (let t = age; t > 1e-5; t -= 1 / 120) ctx.fx.update(Math.min(t, 1 / 120)); ctx.fx.freeze(); };
   const fxImpact = (surface, age, p, n) => { ctx.fx.impact(p, n, fxDir.subVectors(p, ctx.camera.position).normalize(), surface); fxAt(age); };
+  // Surface point under the view at a small screen offset (x right, y up, in tangent units).
+  const fxHit = (x = 0, y = 0) => ctx.physics.raycast(ctx.camera.position.clone(), new THREE.Vector3(x, y, -1).normalize().transformDirection(ctx.camera.matrixWorld), 60);
+  const fxShoot = (surface, age, x, y) => { const h = fxHit(x, y); if (h) fxImpact(surface, age, h.point, h.normal); };
   const fxBoom = (age) => () => { pose(0, 0, 32, 0, 2); steps(2); ctx.fx.explosion(new THREE.Vector3(.6, .1, 22.5), 6); fxAt(age); };
   Object.assign(S, {
     fx_muzzle: () => { pose(0, 0, 32, 0); steps(20); ctx.weapons.fire(); fxAt(.012); },
     fx_muzzle_ads: () => { pose(0, 0, 32, 0); ctx.input.set('ads', true); steps(40); ctx.weapons.fire(); fxAt(.012); },
-    fx_impact_concrete: () => { pose(-20, 0, -37.6, 0, 0); steps(2); fxImpact('concrete', .075, new THREE.Vector3(-19.8, 1.6, -39.5), new THREE.Vector3(0, 0, 1)); },
-    fx_impact_metal: () => { pose(-20, 0, -37.6, 0, 0); steps(2); fxImpact('metal', .05, new THREE.Vector3(-19.8, 1.6, -39.5), new THREE.Vector3(0, 0, 1)); },
+    fx_impact_concrete: () => { pose(-43, .1, 19.5, 0, 0); steps(2); fxShoot('concrete', .075, -.12, .1); },
+    fx_impact_metal: () => { pose(-28, .1, 24, 180, 0); steps(2); fxShoot('metal', .05, -.12, .1); },
+    fx_impacts: () => { pose(0, 0, 32, 0, -24); steps(2); const l = [['concrete', -.75, .12], ['wood', -.4, .12], ['dirt', 0, .12], ['water', .4, .12], ['glass', -.55, -.22], ['flesh', -.12, -.22]].map(([k, x, y]) => [k, fxHit(x, y)]); for (const [k, h] of l) if (h) ctx.fx.impact(h.point, h.normal, fxDir.set(.2, -.8, -.5).normalize(), k); fxAt(.1); },
     fx_explosion1: fxBoom(.035), fx_explosion2: fxBoom(.16), fx_explosion3: fxBoom(.55), fx_explosion4: fxBoom(1.9),
-    fx_decals: () => { pose(-20, 0, -38.2, 0, -4); steps(2); ['concrete', 'metal', 'wood', 'dirt', 'glass'].forEach((k, i) => { for (let j = 0; j < 3; j++) ctx.fx.decal(k, new THREE.Vector3(-20.72 + i * .36, 1.85 - j * .27, -39.5), new THREE.Vector3(0, 0, 1), { concrete: .2, metal: .1, wood: .15, dirt: .28, glass: .32 }[k], { variant: j, roll: k === 'wood' ? 0 : i + j }); }); fxAt(.02); },
+    fx_decals: () => { pose(-28, .1, 24, 180, -4); steps(2); ['concrete', 'metal', 'wood', 'dirt', 'glass'].forEach((k, i) => { for (let j = 0; j < 3; j++) { const h = fxHit(-.62 + i * .17, .2 - j * .17); if (h) ctx.fx.decal(k, h.point, h.normal, { concrete: .2, metal: .1, wood: .15, dirt: .28, glass: .32 }[k], { variant: j, depth: .2, roll: k === 'wood' ? 0 : i + j }); } }); fxAt(.02); },
     fx_tracers: () => { pose(0, 0, 32, 0, 1); foe(16, -3); foe(22, 4); steps(4); ctx.enemies.list.forEach((e, i) => { const o = e.position.clone(); o.y += 1.45; ctx.fx.enemyMuzzle({ origin: o, end: new THREE.Vector3(1.4 - i * 2.6, 1.9 - i * .5, 33) }); }); ctx.fx.tracer(new THREE.Vector3(.2, 1.45, 31), new THREE.Vector3(5, 2.4, -20), { speed: 380 }); fxAt(.022); },
     fx_ambient: () => { pose(-6, 0, 30, -20, 3); const p = ahead(5, 1.4); ctx.fx.addEmitter('fire', p.setY(.88)); ctx.fx.addEmitter('steam', ahead(6, -2.4).setY(.1)); ctx.fx.addEmitter('cable', ahead(6, -.6).setY(2.6)); ctx.fx.addEmitter('mist', ahead(12, 0)); for (let i = 0; i < 260; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
   });

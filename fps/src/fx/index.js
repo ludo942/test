@@ -84,6 +84,6 @@ export async function createFx(ctx) {
 
   // The world module may publish level.fxPoints = [{ type, position, direction?, scale? }].
   for (const p of ctx.level?.fxPoints || []) emitters.add(p.type, p.position, p);
-  events.on('load:done', () => { const orig = ctx.shot; if (!orig) return; ctx.shot = (...a) => { if (api.frozen) { api.frozen = false; ctx.timeScale = 1; } api.clear(); motes.refresh(motes.cap); return orig(...a); }; });
+  events.on('load:done', () => { const orig = ctx.shot; if (!orig) return; ctx.shot = (...a) => { if (api.frozen) { api.frozen = false; ctx.timeScale = 1; ctx.player.ads = 0; } api.clear(); motes.refresh(motes.cap); return orig(...a); }; });
   return api;
 }

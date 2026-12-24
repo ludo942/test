@@ -64,6 +64,6 @@ export function createStreaks(frame, cap) {
     spark(x, y, z, vx, vy, vz, { life = .5, width = .004, gain = 1, grav = 9.8, drag = 1.6, rest = .45, floor = -1e3, shutter = 1 / 70, mode = SPARK, r = 1, g: gg = 1, b = 1, alpha = 1, delay = 0 } = {}, seed = 0) { put(x, y, z, vx, vy, vz, life, r * gain, gg * gain, b * gain, alpha, grav, drag, rest, floor, shutter, mode, width, seed, delay); },
     tracer(from, dir, dist, { speed = 420, length = 9, width = .035, r = 1, g: gg = .52, b = .2, delay = 0 } = {}) { put(from.x, from.y, from.z, dir.x * speed, dir.y * speed, dir.z * speed, (dist + length) / speed, r, gg, b, width, 0, 0, 0, 0, length, TRACER, dist, 0, delay); },
     clear() { for (let i = 0; i < top; i++) buf.array[i * F + 3] = -1e6; lo = 0; hi = Math.max(0, top - 1); until = -1; },
-    update() { const on = frame.u.uTime.value <= until; if (!on) { top = head = 0; } mesh.visible = on; g.instanceCount = top; if (hi >= lo) { buf.clearUpdateRanges(); buf.addUpdateRange(lo * F, (hi - lo + 1) * F); buf.needsUpdate = true; lo = 1e9; hi = -1; } },
+    update() { const on = frame.u.uTime.value <= until; if (!on) { top = head = 0; } mesh.visible = on; g.instanceCount = top; if (hi >= lo) { if (buf.updateRanges.length > 24) { buf.clearUpdateRanges(); lo = 0; hi = cap - 1; } buf.addUpdateRange(lo * F, (hi - lo + 1) * F); buf.needsUpdate = true; lo = 1e9; hi = -1; } },
     dispose() { g.dispose(); mat.dispose(); } };
 }
