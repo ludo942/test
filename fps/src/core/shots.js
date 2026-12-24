@@ -7,6 +7,7 @@ export function installShots(ctx) {
   const steps = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) ctx.update(dt); };
   const ahead = (dist, side = 0) => { const y = ctx.player.yaw; const p = ctx.player.position; const v = new THREE.Vector3(p.x - Math.sin(y) * dist + Math.cos(y) * side, p.y, p.z - Math.cos(y) * dist - Math.sin(y) * side); return ctx.nav.closest(v) || v; };
   const foe = (dist, side = 0) => ctx.enemies.spawn(ahead(dist, side), { frozen: true, yaw: ctx.player.yaw + Math.PI });
+  const k5 = () => { ctx.weapons.reloading = false; ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
   const S = {
     spawn: () => pose(0, 0, 32, 0),
     lane: () => pose(-20, 0, 20, 30),
@@ -15,6 +16,24 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    yard: () => pose(-3.4, 0, 21.5, -14, 5),
+    warehouse: () => pose(-28.6, 1, 14.6, 38, 4),
+    warehouse_mezz: () => pose(-39.6, 4.7, 15, -38, -5),
+    dock: () => pose(12.2, -5.5, -19.6, -68, 10),
+    dock_bow: () => pose(3.6, 0, -14.2, -58, 9),
+    quay: () => pose(43.4, 0, 27.6, 10, 6),
+    alley: () => pose(-46.6, 0, 12.2, 9, 3),
+    lane_shed: () => pose(-17.8, 0, 24.6, 2, 3),
+    overlook: () => pose(15.2, 3.3, 17.3, 38, -5),
+    north: () => pose(-20.6, 0, -36, -148, 3),
+    // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
+    ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, hold(true)]]; })),
+    vm_hip: () => { pose(0, 0, -20, 160); k5(); steps(50); },
+    vm_ads: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('ads', true); steps(60); },
+    ...Object.fromEntries([.33, .67, .84, .785].map((k, i) => [`vm_reload${i + 1}`, () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.current.ammo = i === 3 ? 0 : 5; ctx.input.set('reload', true); const d = ctx.weapons.current.def; steps(Math.max(1, Math.round((i === 3 ? d.reloadEmpty : d.reload) * k * 60) - 8)); }])),
+    vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
+    vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
+    vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
   };
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
