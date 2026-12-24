@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-export const G = { STATIC: 1, PLAYER: 2, ENEMY: 4, PROP: 8, DEBRIS: 16, ALL: 0xffff };
+export const G = { STATIC: 1, PLAYER: 2, ENEMY: 4, PROP: 8, DEBRIS: 16, CLIP: 32, ALL: 0xffff };
 export const groups = (member, filter) => ((member & 0xffff) << 16) | (filter & 0xffff);
 const UP = { x: 0, y: 0, z: 0, w: 1 };
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
@@ -17,7 +17,11 @@ export async function createPhysics() {
   const capsule = (half, radius) => { const k = `${half}|${radius}`; let c = shapes.get(k); if (!c) shapes.set(k, c = new RAPIER.Capsule(half, radius)); return c; };
   const api = {
     RAPIER, world, info,
-    tag(collider, data) { info.set(collider.handle, data); return collider; },
+    tag(collider, data) {
+      info.set(collider.handle, data);
+      if (data.kind === 'clip') collider.setCollisionGroups(groups(G.CLIP, G.PLAYER | G.ENEMY | G.PROP));   // invisible walls stop bodies; sight, bullets and thrown grenades pass
+      return collider;
+    },
     staticBox(pos, half, quat, surface = 'concrete', object = null) {
       const d = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(pos.x, pos.y, pos.z).setCollisionGroups(groups(G.STATIC, G.ALL));
       if (quat) d.setRotation(quat);

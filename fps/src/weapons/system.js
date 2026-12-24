@@ -20,7 +20,7 @@ export async function createWeapons(ctx) {
     explode: frags.explode,
     equip(i) {
       if (!slots[i] || (i === w.index && pending < 0)) return; if (w.state === 'grenade') return; if (w.state === 'reload') cancelReload();
-      if (w.state === 'lower') { pending = i; return; }
+      vm.setWeapon(slots[i].def); if (w.state === 'lower') { pending = i; return; }
       pending = i; w.switching = true; enter('lower', w.current.def.lower); events.emit('weapon:lower', { weapon: w.current.def });
     },
     reload() {
@@ -30,14 +30,14 @@ export async function createWeapons(ctx) {
     cancelReload,
     // One round, right now, if the weapon can fire.
     fire() { const g = gate(); if (g > ctx.time) return false; return shoot(ctx.time); },
-    melee() { if (!['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(MELEE.duration); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
+    melee() { if (!['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
     resupplyOnSpawn: true,
     resupply() { for (const s of slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } w.grenades = FRAG.carry; },
     setLoadout(ids) { slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
     update,
   };
   function enter(state, duration) { w.state = state; w.t = 0; w.duration = duration; if (state !== 'reload') { w.reloading = false; w.reloadStage = null; } }
-  function cancelReload() { if (w.state !== 'reload') return; const done = w.reloadCommitted; enter('ready', 0); vm.cancelReload?.(done); events.emit('weapon:reloadCancel', { weapon: w.current.def, committed: done }); }
+  function cancelReload() { if (w.state !== 'reload') return; const done = w.reloadCommitted; enter('ready', 0); vm.cancel?.(); events.emit('weapon:reloadCancel', { weapon: w.current.def, committed: done }); }
 
   // Earliest moment the next round may leave.
   function gate() {
@@ -89,9 +89,9 @@ export async function createWeapons(ctx) {
     else if (w.grenadePhase === 'cook') w.cookTime += dt;
     if (w.grenadePhase === 'cook') {
       if (w.cookTime >= FRAG.fuse) { w.grenades--; endGrenade(); frags.explode(camera.position.clone().addScaledVector(player.aimDirection(fwd), .4), { source: 'player' }); return; }
-      if (!input.held('grenade')) { w.grenadePhase = 'throw'; w.t = 0; w.duration = FRAG.throwTime; vm.grenade?.('throw', FRAG.throwTime); struck = false; }
+      if (!input.held('grenade')) { w.grenadePhase = 'throw'; w.t = 0; w.duration = FRAG.throwTime; struck = false; }
     } else if (w.grenadePhase === 'throw') {
-      w.cookTime += dt; if (!struck && w.t >= .1) { struck = true; w.cooking = false; release(FRAG.speed, FRAG.lift); }
+      w.cookTime += dt; if (!struck && w.t >= FRAG.release) { struck = true; w.cooking = false; release(FRAG.speed, FRAG.lift); }
       if (w.t >= FRAG.throwTime) endGrenade();
     }
   }
@@ -108,7 +108,8 @@ export async function createWeapons(ctx) {
       const from = pending >= 0 ? pending : w.index; if (input.pressed('swap')) w.equip(last); if (input.pressed('next')) w.equip((from + 1) % slots.length); if (input.pressed('prev')) w.equip((from + slots.length - 1) % slots.length);
       if (input.pressed('reload')) w.reload(); if (input.pressed('melee')) { if (w.melee()) lunge(); }
       if (input.pressed('firemode') && d.modes.length > 1 && w.state === 'ready') { s.mode = d.modes[(d.modes.indexOf(s.mode) + 1) % d.modes.length]; burst = 0; events.emit('weapon:firemode', { weapon: d, mode: s.mode }); }
-      if (input.pressed('grenade') && w.grenades > 0 && ['ready', 'reload', 'raise'].includes(w.state) && !player.mantling) { if (w.state === 'reload') cancelReload(); enter('grenade', FRAG.pull); w.grenadePhase = 'pull'; w.cookTime = 0; vm.grenade?.('pull', FRAG.pull); }
+      if (input.pressed('inspect') && w.state === 'ready' && !player.ads) vm.inspect?.();
+      if (input.pressed('grenade') && w.grenades > 0 && ['ready', 'reload', 'raise'].includes(w.state) && !player.mantling) { if (w.state === 'reload') cancelReload(); enter('grenade', FRAG.pull); w.grenadePhase = 'pull'; w.cookTime = 0; vm.throwGrenade?.(); }
       if (w.state === 'reload' && w.reloadCommitted && (input.pressed('ads') || (input.pressed('sprint') && s.ammo))) cancelReload();
     } else if (w.state === 'reload') cancelReload();
 
@@ -119,7 +120,7 @@ export async function createWeapons(ctx) {
       if (!w.reloadCommitted && k >= (w.reloadEmpty ? d.stages.commitEmpty : d.stages.commit)) { const n = Math.min(d.mag - s.ammo, s.reserve); s.ammo += n; s.reserve -= n; w.reloadCommitted = true; }
       if (k >= 1) { enter('ready', 0); events.emit('weapon:reloadEnd', { weapon: d }); }
     } else if (w.state === 'lower' && w.t >= w.duration) {
-      const over = w.t - w.duration; if (pending !== w.index) last = w.index; w.index = pending; pending = -1; s = w.current; d = s.def; shotIndex = 0; bloom = 0; burst = 0; next = 0; queued = -9; enter('raise', d.raise); w.t = over; vm.setWeapon(d); events.emit('weapon:equip', { weapon: d, duration: d.raise });
+      const over = w.t - w.duration; if (pending !== w.index) last = w.index; w.index = pending; pending = -1; s = w.current; d = s.def; shotIndex = 0; bloom = 0; burst = 0; next = 0; queued = -9; enter('raise', d.raise); w.t = over; events.emit('weapon:equip', { weapon: d, duration: d.raise });
     } else if (w.state === 'raise' && w.t >= w.duration) { w.switching = false; enter('ready', 0); if (bufferedReload) { bufferedReload = false; w.reload(); } }
     else if (w.state === 'melee') { if (!struck && w.t >= MELEE.hitAt) strike(); if (w.t >= w.duration) { enter('ready', 0); if (bufferedReload) { bufferedReload = false; w.reload(); } } }
     else if (w.state === 'grenade') { if (alive) grenadeStep(dt); else { if (w.cooking) release(1, 0); endGrenade(); } }
@@ -137,15 +138,16 @@ export async function createWeapons(ctx) {
 
     const e = ease(player.ads), base = baseFov(ctx), fov = lerp(base + player.fovKick, d.adsFov * base / 65, e); if (Math.abs(camera.fov - fov) > .005) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (++wallTick >= 4) { wallTick = 0; const t = physics.rayDistance(camera.position, player.aimDirection(fwd), .95); wallWant = t === Infinity ? 0 : clamp((.95 - t) / .55, 0, 1); } w.wallNear += (wallWant - w.wallNear) * (1 - Math.exp(-12 * dt));
-    view.ads = e; view.def = d; view.ammo = s.ammo; vm.update(dt, view);
+    view.strafe = clamp(player.localVelocity.x / 4.7, -1, 1); view.firing = now - lastShot < .16; view.ads = e; view.def = d; view.ammo = s.ammo; vm.update(dt, view);
   }
   // What the viewmodel is given each frame. Built once: getters avoid per-frame garbage.
-  const view = { ads: 0, def: null, ammo: 0, dx: 0, dy: 0 }, from = (o, keys) => { for (const [k, f] of Object.entries(keys)) Object.defineProperty(view, k, { get: () => o[f], enumerable: true }); };
-  from(player, { speed: 'speed', sprinting: 'sprinting', tacSprinting: 'tacSprinting', grounded: 'grounded', crouching: 'crouching', prone: 'prone', sliding: 'sliding', slideTime: 'slideTime', mantling: 'mantling', mantle: 'mantle', stance: 'stance', bob: 'bob', landing: 'landing', localVelocity: 'localVelocity', velocity: 'velocity', lookDelta: 'lookDelta', sway: 'sway', recoil: 'recoil', stamina: 'stamina', breath: 'breath', holdingBreath: 'holdingBreath', alive: 'alive' });
-  from(w, { state: 'state', stateTime: 't', stateDuration: 'duration', reloading: 'reloading', reloadStage: 'reloadStage', reloadProgress: 'reloadProgress', reloadEmpty: 'reloadEmpty', switching: 'switching', grenadePhase: 'grenadePhase', cookTime: 'cookTime', sprintBlend: 'sprintBlend', wallNear: 'wallNear', spread: 'spread', fireMode: 'fireMode', heat: 'heat', shotsFired: 'shotsFired' });
+  const view = { ads: 0, strafe: 0, firing: false, def: null, ammo: 0, dx: 0, dy: 0 }, from = (o, keys) => { for (const [k, f] of Object.entries(keys)) Object.defineProperty(view, k, { get: () => o[f], enumerable: true }); };
+  from(player, { speed: 'speed', sprinting: 'sprinting', tacSprint: 'tacSprinting', tacSprinting: 'tacSprinting', landSpeed: 'landSpeed', grounded: 'grounded', crouching: 'crouching', prone: 'prone', sliding: 'sliding', slideTime: 'slideTime', mantling: 'mantling', mantle: 'mantle', stance: 'stance', bob: 'bob', landing: 'landing', localVelocity: 'localVelocity', velocity: 'velocity', lookDelta: 'lookDelta', sway: 'sway', recoil: 'recoil', stamina: 'stamina', breath: 'breath', holdingBreath: 'holdingBreath', alive: 'alive' });
+  from(w, { state: 'state', stateTime: 't', stateDuration: 'duration', reloading: 'reloading', reloadStage: 'reloadStage', reloadProgress: 'reloadProgress', reloadEmpty: 'reloadEmpty', switching: 'switching', grenadePhase: 'grenadePhase', cooking: 'cooking', cookTime: 'cookTime', sprintBlend: 'sprintBlend', wallNear: 'wallNear', spread: 'spread', fireMode: 'fireMode', heat: 'heat', shotsFired: 'shotsFired' });
   Object.defineProperty(view, 'dx', { get: () => input.dx }); Object.defineProperty(view, 'dy', { get: () => input.dy });
 
   function reset() { w.cooking = false; w.cookTime = 0; w.grenadePhase = null; w.switching = false; pending = -1; bufferedReload = false; adsLatch = false; bloom = shotIndex = burst = 0; next = sprintReady = 0; queued = -9; enter('raise', w.current.def.raise); }
+  events.on('player:mantle', (e) => { if (w.state === 'reload' && !w.reloadCommitted) return; vm.mantle?.(Math.max(.5, e.duration)); });
   events.on('player:spawn', () => { w.resupply(); frags.clear(); reset(); });
   vm.setWeapon(slots[0].def); return w;
 }

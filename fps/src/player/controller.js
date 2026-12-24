@@ -24,7 +24,7 @@ export async function createPlayer(ctx) {
   const p = {
     position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, health: 100, maxHealth: 100, alive: true, invulnerable: false, handlesInvertY: true, lastHurt: -99, collider: col, body,
     grounded: true, crouching: false, prone: false, sprinting: false, tacSprinting: false, sliding: false, mantling: false, stance: 'stand', ads: 0, eye: T.stance.stand.eye, speed: 0,
-    stamina: 1, surface: 'concrete', airTime: 0, slideTime: 0, canMantle: false, mantle: null, breath: 1, holdingBreath: false,
+    stamina: 1, surface: 'concrete', airTime: 0, slideTime: 0, landSpeed: 0, canMantle: false, mantle: null, breath: 1, holdingBreath: false,
     recoil: { pitch: 0, yaw: 0 },          // smoothed aim offset, part of where bullets go
     sway: { x: 0, y: 0 },                  // breathing, radians, part of where bullets go
     move: { x: 0, y: 0 }, localVelocity: { x: 0, y: 0 }, lookDelta: { x: 0, y: 0 }, bob: { phase: 0, amp: 0 }, landing: 0, fovKick: 0,
@@ -186,7 +186,8 @@ export async function createPlayer(ctx) {
   function moveBody() {
     const v = p.velocity, was = p.grounded, vy0 = v.y, x0 = pos.x, y0 = pos.y, z0 = pos.z, wantHz = Math.hypot(v.x, v.z) * H;
     if ((unstick += 1) >= 6) { unstick = 0; mover.depenetrate(pos); }
-    const m = mover.move(pos, v.x * H, v.z * H, was ? 0 : v.y * H - .5 * T.gravity * H * H, was, p.speed), g = m.grounded, hz = Math.hypot(pos.x - x0, pos.z - z0); if (!was) v.y = Math.max(-45, v.y - T.gravity * H);
+    let ox = 0, oz = 0; const foes = ctx.enemies?.list; if (foes) for (let i = 0; i < foes.length; i++) { const e = foes[i].position; if (!foes[i].alive || Math.abs(e.y - pos.y) > 1.5) continue; const dx = pos.x - e.x, dz = pos.z - e.z, d2 = dx * dx + dz * dz; if (d2 < .4 && d2 > 1e-6) { const d = Math.sqrt(d2), k = Math.min(.632 - d, 6 * H) / d; ox += dx * k; oz += dz * k; } }   // soldiers are solid but soft
+    const m = mover.move(pos, v.x * H + ox, v.z * H + oz, was ? 0 : v.y * H - .5 * T.gravity * H * H, was, p.speed), g = m.grounded, hz = Math.hypot(pos.x - x0, pos.z - z0); if (!was) v.y = Math.max(-45, v.y - T.gravity * H);
     if (++contactAge > 4) contact.set(0, 0, 0); for (let i = 0; i < m.count; i++) { const n = m.normals[i]; if (was && n.y > .64) continue; if (n.y < .3) { contact.copy(n).setY(0).normalize(); contactAge = 0; } const d = v.x * n.x + v.z * n.z + (was ? 0 : v.y * n.y); if (d < 0) { v.x -= n.x * d; v.z -= n.z * d; if (!was) v.y -= n.y * d; } }
     if (m.ceiling) v.y = Math.min(v.y, 0);
     p.speed = hz / H; p.grounded = g; const dy = pos.y - y0, slope = -(gn.x * (pos.x - x0) + gn.z * (pos.z - z0)) / Math.max(gn.y, .5); if (was && g && Math.abs(dy - slope) > .002) feel.stepUp(dy - slope);
@@ -204,7 +205,7 @@ export async function createPlayer(ctx) {
   }
   function land(height, speed) {
     if (height < .05) return; const hurt = height > T.fall.safe ? Math.round((height - T.fall.safe) / (T.fall.lethal - T.fall.safe) * 100) : 0;
-    feel.land(speed); if (height > .5) tired = 1; if (height > 1.3) slow = Math.min(.55, (height - 1.3) * .16 + .08); stride = 0; phase = Math.round(phase / Math.PI) * Math.PI;
+    p.landSpeed = speed; feel.land(speed); if (height > .5) tired = 1; if (height > 1.3) slow = Math.min(.55, (height - 1.3) * .16 + .08); stride = 0; phase = Math.round(phase / Math.PI) * Math.PI;
     events.emit('player:land', { speed, height, surface: p.surface, damage: hurt, point: pos.clone() }); if (hurt) p.damage(hurt, p.position.clone(), 'fall');
   }
   const cam = { bobPhase: 0, moveAmp: 0, lateral: 0, mantle: null, sway: 0, hold: false };

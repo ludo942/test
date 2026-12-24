@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { G } from '../core/physics.js';
 import { T } from './tuning.js';
 const DOWN = { x: 0, y: -1, z: 0 }, HEIGHTS = [.25, .6, 1, 1.4, 1.8, 2.05];
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 export function createMantle(physics) {
   const o = new THREE.Vector3(), c = new THREE.Vector3(), R = T.radius, M = T.mantle, S = T.stance;
-  const free = (x, y, z, st) => physics.capsuleFree(c.set(x, y + S[st].half + R + T.skin + .01, z), S[st].half, R - .01);
+  const free = (x, y, z, st) => physics.capsuleFree(c.set(x, y + S[st].half + R + T.skin + .01, z), S[st].half, R - .01, G.STATIC | G.PROP | G.CLIP);
 
   // Looks for a ledge in front of feet along the horizontal unit vector (dx, dz). -> move description or null
   function find(feet, dx, dz, airborne, speed) {

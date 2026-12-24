@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, groups } from '../core/physics.js';
 import { T } from './tuning.js';
 // Capsule collide-and-slide on Rapier shape casts. Positions are feet positions; the capsule floats `skin` above them.
-const ID = { x: 0, y: 0, z: 0, w: 1 }, WALK = .64, R = T.radius, SKIN = T.skin, STEP = .42, SNAP = .4, FILTER = groups(G.PLAYER, G.STATIC | G.PROP), DOWN = { x: 0, y: -1, z: 0 };
+const ID = { x: 0, y: 0, z: 0, w: 1 }, WALK = .64, R = T.radius, SKIN = T.skin, STEP = .42, SNAP = .4, FILTER = groups(G.PLAYER, G.STATIC | G.PROP | G.CLIP), DOWN = { x: 0, y: -1, z: 0 };
 
 export function createMover(physics) {
   const { world, RAPIER } = physics, shapes = new Map(), c = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 }, rem = new THREE.Vector3(), n = new THREE.Vector3(), first = new THREE.Vector3(), trial = new THREE.Vector3(), from = new THREE.Vector3(), q = new THREE.Vector3(), block = new THREE.Vector3();
