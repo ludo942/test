@@ -282,6 +282,8 @@ def headmesh(it=10, inf=.003, zlo=1.53):
 EYES = np.array([np.mean([V[v] for i, x in enumerate(G) if x == g for v in F[i]], 0) for g in ('helper-l-eye', 'helper-r-eye')])
 def balaclava(k, S, m='knit', skin=False):
     o = headmesh(14, .0035); bm = bmesh.new(); bm.from_mesh(o.data); mv = [v for v in bm.verts if 1.6 < v.co.z < 1.672 and v.co.y < -.1 and abs(v.co.x) < .05 and not v.is_boundary]
+    ns = [v for v in bm.verts if 1.668 < v.co.z < 1.69 and v.co.y < -.1 and abs(v.co.x) < .024 and not v.is_boundary]
+    for _ in range(26): bmesh.ops.smooth_vert(bm, verts=ns, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     for _ in range(60): bmesh.ops.smooth_vert(bm, verts=mv, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(o.data); bm.free()
     if skin:                                          # bare face in an eye slot, with real lids and eyes behind the knit
@@ -296,6 +298,9 @@ def balaclava(k, S, m='knit', skin=False):
             q = bmesh.ops.extrude_edge_only(bm, edges=e)['geom']; vs = [v for v in q if isinstance(v, bmesh.types.BMVert)]; e = [x for x in q if isinstance(x, bmesh.types.BMEdge)]
             for v in vs: v.co.y += dy; v.co.x *= sc
         bm.to_mesh(o.data); bm.free(); recalc(o, 0); mat_eye = [place(e_, tuple(c)) for c in EYES for e_ in (lathe([(-.0117 * math.cos(t), .0117 * math.sin(t) + 1e-5) for t in np.linspace(0, math.pi, 24)], 32, (0, 0, 0), 'y'),)]
+        fa = co(f)                                    # relaxed lids, and nothing of the face left beyond the slot to poke through the knit
+        for c in EYES: fa[:, 2] -= .0024 * np.exp(-((fa[:, 0] - c[0]) / .013) ** 2 - ((fa[:, 2] - c[2] - .0065) / .0045) ** 2) * (fa[:, 1] < -.07)
+        setco(f, fa); bm = bmesh.new(); bm.from_mesh(f.data); bmesh.ops.delete(bm, geom=[x for x in bm.faces if hole(x.calc_center_median()) > 1.9], context='FACES'); bm.to_mesh(f.data); bm.free()
         k.add('face', HW, [('skin', f)], 1300, cull=True)
         k.add('eyes', HW, lambda hi: [('eye', place(lathe([(-.0117 * math.cos(t), .0117 * math.sin(t) + 1e-5) for t in np.linspace(0, math.pi, 24 if hi else 8)], 40 if hi else 12, (0, 0, 0), 'y'), tuple(c))) for c in EYES]); [bpy.data.objects.remove(x) for x in mat_eye]
     a = co(o); n = normals(o); h = folds.knit_folds(o, 3); rim = 0
