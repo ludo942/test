@@ -2,8 +2,8 @@
 from kit import *
 from scipy.spatial import cKDTree
 
-MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic']
-DENS = {'gun': 1.25, 'gunmag': .9, 'helmet': 1.25, 'goggles': 1.5, 'mask': 1.4, 'visor': 1.4, 'glasses': 1.5, 'cap': 1.3, 'balaclava': 1.3, 'gaiter': 1.1, 'platefront': 1.05, 'admin': 1.3, 'plateback': .8, 'pants': .82, 'shirt': .92, 'pack': .75, 'LeftSole': .7, 'RightSole': .7, 'packfront': .85}
+MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic', 'eye']
+DENS = {'gun': 1.25, 'gunmag': .9, 'helmet': 1.25, 'goggles': 1.5, 'mask': 1.4, 'visor': 1.4, 'glasses': 1.5, 'cap': 1.3, 'balaclava': 1.3, 'face': 2.2, 'eyes': 2.4, 'gaiter': 1.1, 'platefront': 1.05, 'admin': 1.3, 'plateback': .8, 'pants': .82, 'shirt': .92, 'pack': .75, 'LeftSole': .7, 'RightSole': .7, 'packfront': .85}
 def weights(p):
     o, w = p['lo'], p['w']; a = co(o); n = len(a); M = np.zeros((n, len(ALL)), np.float32)
     if isinstance(w, dict):
@@ -17,6 +17,10 @@ def weights(p):
             sp = [ALL.index(x) for x in ('Spine', 'Spine1', 'Spine2')]; M[:, ALL.index('Hips')] += M[:, sp].sum(1); M[:, sp] = 0
         if p['name'].startswith('cargo'): M[:] = M.mean(0)
         if p['name'] == 'shirt': hb = [i for i, x in enumerate(ALL) if 'Hand' in x]; s = 'Left', 'Right'; [M.__setitem__((slice(None), ALL.index(q + 'ForeArm')), M[:, ALL.index(q + 'ForeArm')] + M[:, [i for i in hb if ALL[i].startswith(q)]].sum(1)) for q in s]; M[:, hb] = 0
+    if p['name'] in ('pants', 'shirt', 'cargo1', 'cargo-1') and w == 'body':   # soften the hand-over between bones, most of all in the crotch, so deep bends do not shear
+        me = o.data; E = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); dg = np.bincount(E.ravel(), minlength=n)[:, None] + 1e-6; hip = np.exp(-((a[:, 2] - J['LeftUpLeg']['head'][2] + .03) / .09) ** 2) * ss(.13, .05, np.abs(a[:, 0])) if p['name'] == 'pants' else np.zeros(n)
+        for it in range(14):
+            Q = np.zeros_like(M); np.add.at(Q, E[:, 0], M[E[:, 1]]); np.add.at(Q, E[:, 1], M[E[:, 0]]); f = .5 if it < 4 else .6 * hip[:, None]; M = M * (1 - f) + Q / dg * f
     e = np.argsort(-M, 1)[:, 4:]; np.put_along_axis(M, e, 0, 1); M /= M.sum(1, keepdims=True); return M
 ALL = NAMES + ['weapon', 'mag']
 # cloth around joints stays even when kit covers it at rest: bending slides the kit aside
@@ -59,7 +63,10 @@ def bake(kind, TEX=2048, SS=2):
         for j in np.nonzero(M.max(0) > 0)[0]:
             g = o.vertex_groups.new(name=ALL[j])
             for v in np.nonzero(M[:, j])[0]: g.add([int(v)], float(M[v, j]), 'REPLACE')
-        h = p['hi']; a = h.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', co(h).ravel())
+        h = p['hi']; a = h.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); q = co(h); fo = h.data.attributes.get('fold')
+        if fo: z = np.empty(len(q), np.float32); fo.data.foreach_get('value', z); q = q + np.outer(z, (0, 0, 2.4))   # print slips where the cloth is gathered
+        a.data.foreach_set('vector', q.ravel()); b_ = h.data.attributes.new('tagv', 'FLOAT', 'POINT'); pn = h.data.attributes.get('panel')
+        if pn: y = np.empty(len(q), np.float32); pn.data.foreach_get('value', y); b_.data.foreach_set('value', y + np.clip(z / .02 + .5, 0, 1) * .9)
     ao = [dup(p['lo']) for p in P]; aoj = join(ao, 'assembled')
     for i, p in enumerate(P):
         for o in (p['lo'], p['hi']): setco(o, co(o) + [(i % 10) * 4., (i // 10) * 4., 0]); a = o.data.attributes.new('pid', 'INT', 'POINT'); a.data.foreach_set('value', np.full(len(o.data.vertices), i, np.int32))
@@ -70,7 +77,7 @@ def bake(kind, TEX=2048, SS=2):
     log('packed: use', round(A2, 3), 'area', round(A3, 2), 'px/m', round(math.sqrt(A2 / A3) * TEX)); dens = math.sqrt(A2 / A3)
     for m in bpy.data.materials:
         if m.name not in MATS: print('unknown material', m.name)
-        nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission'); at_ = nt.nodes.new('ShaderNodeAttribute'); at_.attribute_name = 'rest'; geo = nt.nodes.new('ShaderNodeNewGeometry'); cb = nt.nodes.new('ShaderNodeCombineXYZ'); cb.inputs[0].default_value = MATS.index(m.name) / 64 if m.name in MATS else 0; nt.links.new(geo.outputs['Pointiness'], cb.inputs[1]); em.name = 'em'; at_.name = 'at'; cb.name = 'cb'; nt.links.new(em.outputs[0], out.inputs[0])
+        nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission'); at_ = nt.nodes.new('ShaderNodeAttribute'); at_.attribute_name = 'rest'; geo = nt.nodes.new('ShaderNodeNewGeometry'); cb = nt.nodes.new('ShaderNodeCombineXYZ'); cb.inputs[0].default_value = MATS.index(m.name) / 64 if m.name in MATS else 0; nt.links.new(geo.outputs['Pointiness'], cb.inputs[1]); tg = nt.nodes.new('ShaderNodeAttribute'); tg.attribute_name = 'tagv'; nt.links.new(tg.outputs['Fac'], cb.inputs[2]); em.name = 'em'; at_.name = 'at'; cb.name = 'cb'; nt.links.new(em.outputs[0], out.inputs[0])
     lm = bpy.data.materials.new('target'); nt = lm.node_tree; tn = nt.nodes.new('ShaderNodeTexImage'); nt.nodes.active = tn
     for o in (lo, aoj): o.data.materials.clear(); o.data.materials.append(lm)
     s.cycles.use_denoising = False; s.render.bake.margin = 12 * SS; s.render.bake.margin_type = 'EXTEND'; aoj.hide_render = True; R = {}
@@ -90,7 +97,7 @@ def bake(kind, TEX=2048, SS=2):
     setco(lo, co(aoj))
     lods = [mesh(lo)]
     for r in (.36, .11): o = dup(lo); mod(o, 'DECIMATE', ratio=r, use_collapse_triangulate=True); freeze(o); lods.append(mesh(o)); bpy.data.objects.remove(o)
-    log('lods', [len(l['idx']) // 3 for l in lods], [len(l['pos']) for l in lods]); pickle.dump({'maps': R, 'lods': lods, 'points': {a: (np.array(b) + GUNREST).tolist() for a, b in pts.items()}, 'gunrest': GUNREST, 'dens': dens, 'mats': MATS}, open(f'{WORK}/{kind}.pkl', 'wb')); log('done')
+    log('lods', [len(l['idx']) // 3 for l in lods], [len(l['pos']) for l in lods]); pickle.dump({'maps': R, 'lods': lods, 'points': {a: (np.array(b) + GUNREST).tolist() for a, b in pts.items()}, 'gunrest': GUNREST, 'dens': dens, 'mats': MATS, 'eyes': EYES.tolist()}, open(f'{WORK}/{kind}.pkl', 'wb')); log('done')
 def mesh(o):
     """Triangulated, vertex-split arrays with MikkTSpace tangents."""
     mod(o, 'TRIANGULATE'); freeze(o); me = o.data; me.calc_tangents(uvmap='uv'); n = len(me.loops); g = lambda src, at, c, t=np.float32: (lambda a: (src.foreach_get(at, a), a.reshape(-1, c) if c > 1 else a)[1])(np.empty(n * c, t)); vi = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', vi); nn, tt, bs, uv = g(me.loops, 'normal', 3), g(me.loops, 'tangent', 3), g(me.loops, 'bitangent_sign', 1), g(me.uv_layers[0].data, 'uv', 2); P = co(o)[vi]; pid = np.empty(len(me.vertices), np.int32); me.attributes['pid'].data.foreach_get('value', pid)

@@ -18,6 +18,20 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    ui_title: () => { pose(0, 0, 32, 0); ctx.ui.demo('title', { foe, steps }); },
+    ui_play: () => { pose(0, 0, 32, 0); ctx.ui.demo('play', { foe, steps }); },
+    ui_loadout: () => { pose(0, 0, 32, 0); ctx.ui.demo('loadout', { foe, steps }); },
+    ui_settings: () => { pose(0, 0, 32, 0); ctx.ui.demo('settings', { foe, steps }); },
+    ui_controls: () => { pose(0, 0, 32, 0); ctx.ui.demo('controls', { foe, steps }); },
+    ui_pause: () => { pose(0, 0, 32, 0); ctx.ui.demo('pause', { foe, steps }); },
+    ui_hud: () => { pose(0, 0, 32, 0); ctx.ui.demo('hud', { foe, steps }); },
+    ui_hud_busy: () => { pose(0, 0, 32, 0); ctx.ui.demo('busy', { foe, steps }); },
+    ui_damage: () => { pose(0, 0, 32, 0); ctx.ui.demo('damage', { foe, steps }); },
+    ui_dead: () => { pose(0, 0, 32, 0); ctx.ui.demo('dead', { foe, steps }); },
+    ui_summary: () => { pose(0, 0, 32, 0); ctx.ui.demo('summary', { foe, steps }); },
+    slide: () => { pose(0, 0, 32, 0); ctx.weapons.equip(0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(45); ctx.input.set('crouch', true); steps(18); },
+    sprint: () => { pose(0, 0, 32, 0); ctx.weapons.equip(0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
+    grenade: () => { pose(0, 0, 32, 0, -8); ctx.weapons.equip(0); steps(50); ctx.weapons.grenades = 2; ctx.input.set('grenade', true); steps(24); ctx.input.set('grenade', false); steps(12); },
     yard: () => pose(-3.4, 0, 21.5, -14, 5),
     warehouse: () => pose(-28.6, 1, 14.6, 38, 4),
     warehouse_mezz: () => pose(-39.6, 4.7, 15, -38, -5),
@@ -44,6 +58,10 @@ export function installShots(ctx) {
     foe_run: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 5.2, -1.4, 1.1, { carry: 1, velocity: 4.6 }, 1.1); foeAt('breach', 7, 1.2, -.5, { aim: 1, velocity: 2.1 }, -1.4); foeAt('marks', 8.5, -3.2, .5, { velocity: 1.7 }, .5); steps(27); },
     foe_cover: () => { pose(0, 0, 32, 0, -2); foeAt('marks', 3.9, -1.1, -.9, { crouch: 1, aim: 1 }); foeAt('rifle', 4.6, .9, .9, { crouch: 1, aim: .15 }); foeAt('breach', 6, 2.4, .3, { crouch: .2, aim: .3, reload: .36 }); steps(30); },
     foe_dead: () => { pose(0, 0, 32, 0, -10); const l = [foeAt('rifle', 4.2, -1.2, .4, { aim: 1 }), foeAt('breach', 5.4, 1.3, -.3, { aim: 1 }), foeAt('marks', 3.6, .4, 1.4, { carry: 1, velocity: 4.6 }, 1.4)]; steps(10); l.forEach((e, i) => e.damage(999, { part: ['head', 'torso', 'legs'][i], point: e.position.clone().setY(e.position.y + [1.7, 1.3, .7][i]), direction: new THREE.Vector3([.1, -.5, .3][i], 0, -1).normalize() })); steps(170); },
+    ...Object.fromEntries(Object.entries({ materials: 'wide', materials_close: 'close:concrete_wall', materials_graze: 'graze:container_red', materials_mid: 'mid:container_red', materials_ground: 'ground:asphalt_wet', materials_floors: 'floors', materials_puddle: 'puddle', materials_decals: 'decals', materials_signs: 'signs', materials_glass: 'glass' }).map(([k, v]) => [k, () => ctx.materials.gallery(v)])),
+    // gunplay through the real systems
+    ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].map((id) => [`gun_${id}`, () => { pose(0, 0, -20, 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(40); ctx.input.set('fire', true); steps(3); }])),
+    mantle: () => { const c = ctx.level.coverPoints.filter((q) => q.height > .8 && q.height < 1.3).sort((a, b) => a.position.distanceTo(ctx.player.position) - b.position.distanceTo(ctx.player.position))[0]; ctx.player.teleport(c.position.clone().addScaledVector(c.normal, .5), Math.atan2(c.normal.x, c.normal.z)); steps(4); ctx.input.set('forward', true); steps(8); ctx.input.set('jump', true); steps(16); },
   };
   // Effects freeze-frames: spawn, advance to the wanted age, then hold time still.
   const fxDir = new THREE.Vector3(), fxAt = (age) => { ctx.dt = 0; for (let t = age; t > 1e-5; t -= 1 / 120) ctx.fx.update(Math.min(t, 1 / 120)); ctx.fx.freeze(); };
