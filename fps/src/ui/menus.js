@@ -28,7 +28,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
   const btn = (cls, label, fn, desc) => h(`button.${cls}`, { type: 'button', 'data-f': '', onclick: (e) => { sound('ui_click'); fn(e); }, _d: desc }, label);
   const foot = (...items) => h('footer', items.map(([k, label, fn]) => h(fn ? 'button.fk' : 'span.fk', { onclick: fn, type: fn ? 'button' : null, tabIndex: -1 }, kbd(...[].concat(k)), label)));
   const back = () => [[t('k.esc')], t('back'), () => api.back()];
-  const nav = () => [['↑', '↓'], t('select')], ok = () => [t('k.enter'), t('select')];
+  const nav = () => [['↑', '↓'], t('move')], ok = () => [t('k.enter'), t('select')];
 
   // List with a hull draught scale: the waterline settles on the focused entry.
   function drafts(items) {
@@ -67,7 +67,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       const item = (d) => h('button.wp', { type: 'button', 'data-f': '', 'data-id': d.id, onfocus: () => pick(d), onclick: () => { pick(d); equip(d); } }, h('span.wp-i', { html: weaponSvg(d) }), h('b', d.name), h('em', className(d.class)));
       const lists = h('div.arsenal', h('h4', t('loadout.primary')), all.filter((d) => !isSidearm(d)).map(item), h('h4', t('loadout.secondary')), all.filter(isSidearm).map(item));
       const mine = (d) => WEAPONS[isSidearm(d) ? S.secondary : S.primary] || d;
-      const paint = () => { for (const b of lists.querySelectorAll('.wp')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, (cur.modes || [cur.auto ? 'auto' : 'semi']).map((q) => t(`fire.${q}`)).join(', ')); text(cmp, m === cur ? t('loadout.equipped') : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
+      const paint = () => { for (const b of lists.querySelectorAll('.wp')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, (cur.modes || [cur.auto ? 'auto' : 'semi']).map((q) => t(`fire.${q}`)).join(', ')); text(cmp, m === cur ? '\u00a0' : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
         STATS.forEach(([, get, max, fmt], i) => { const a = curve(get(cur), max), b = curve(get(m), max), r = rows[i]; text(r.v, fmt(get(cur) ?? 0, cur)); r.i.style.transform = `scaleX(${a})`; r.g.style.transform = `translateX(${b * 100}%)`; flag(r.v, 'up', a > b + .01); flag(r.v, 'dn', a < b - .01); }); };
       const pick = (d) => { if (d === cur) return; cur = d; stage.weapon(d); paint(); };
       const equip = (d) => { settings.set(isSidearm(d) ? 'secondary' : 'primary', d.id); sound('ui_click'); paint(); };
@@ -114,7 +114,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
           s.weapon && h('div.s-wp', h('span', { html: weaponSvg(s.weapon) }), h('div', h('b', has(`w.${s.weapon.id}`) ? t(`w.${s.weapon.id}`) : s.weapon.name), h('em', t('end.weapon'))))),
         h('div.s-medals', h('h4', t('end.medals')), medals.length ? h('div.mm', medals.map(([id, n]) => h('div.mdl', { title: t(`m.${id}.d`) }, h('i', { html: icon(id) }), h('b', t(`m.${id}`)), h('span', `×${num(n)}`)))) : h('p', t('end.nomedals'))),
         h('div.s-xp', h('div.x-row', xpR, up, xpN, xpT), h('div.xp', xpI, xpG), h('div.x-parts', s.parts.map(([k, v]) => h('span', t(`end.xp.${k}`), h('b', `+${num(v)}`))))),
-        h('div.s-btn', btn('big', t('end.again'), () => actions.deploy()), btn('big.ghost', t('end.menu'), () => actions.quit())), foot([['←', '→'], t('select')], ok()));
+        h('div.s-btn', btn('big', t('end.again'), () => actions.deploy()), btn('big.ghost', t('end.menu'), () => actions.quit())), foot([['←', '→'], t('move')], ok()));
     },
     lock() { return h('section.lock', { onclick: () => actions.resume() }, h('div', h('span.emblem', { html: mark }), h('h2', t('lock.title')), h('p', t('lock.sub')))); },
   };

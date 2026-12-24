@@ -10,7 +10,7 @@ export function createHud(ctx, settings) {
   const { events } = ctx, S = ctx.settings, V = new THREE.Vector3(), D = new THREE.Vector3(), calm = () => S.reducedMotion;
   const E = {}, r = (k, el) => (E[k] = el);
   const key = (k) => h('kbd', k), hudEl = h('div.hud',
-    r('edge', h('canvas.edge')), r('gray', h('div.gray')), r('hurt', h('div.hurt')),
+    r('edge', h('canvas.edge')), r('hurt', h('div.hurt')),
     h('div.safe',
       h('div.top', r('comp', h('canvas.compass')), r('bear', h('div.bear'))),
       r('banner', h('div.banner', h('div.bn-clip', r('bnT', h('div.bn-t'))), r('bnL', h('i.bn-l')), r('bnS', h('div.bn-s')))),
@@ -38,7 +38,7 @@ export function createHud(ctx, settings) {
 
   // --- low-health edge: a dark tide with salt streaks, painted once
   const paintEdge = () => { const c = E.edge, W = c.width = 480, H = c.height = 270, g = c.getContext('2d'); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    const gr = g.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, W * .6); gr.addColorStop(0, 'rgba(4,11,14,0)'); gr.addColorStop(.5, 'rgba(4,11,14,.42)'); gr.addColorStop(1, 'rgba(3,8,10,.96)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const gr = g.createRadialGradient(W / 2, H / 2, H * .62, W / 2, H / 2, W * .62); gr.addColorStop(0, 'rgba(4,11,14,0)'); gr.addColorStop(.5, 'rgba(4,11,14,.34)'); gr.addColorStop(1, 'rgba(3,8,10,.96)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, q = .74 + rnd() ** 1.6 * .5, x = W / 2 + Math.cos(a) * W * .5 * q, y = H / 2 + Math.sin(a) * H * .54 * q, l = 5 + rnd() * 26; g.strokeStyle = `rgba(196,222,222,${.02 + rnd() * .075 * (q - .7) * 4})`; g.lineWidth = .4 + rnd() * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } };
   paintEdge();
   // --- pools
@@ -103,7 +103,7 @@ export function createHud(ctx, settings) {
     if ((ghost.hold -= dt) < 0) ghost.v = Math.max(k, ghost.v - dt * .9); if (k > ghost.v) ghost.v = k;
     move(E.hpF, `scaleY(${k.toFixed(3)})`); move(E.hpG, `scaleY(${ghost.v.toFixed(3)})`); move(E.hpW, `translateY(${((1 - k) * 100).toFixed(1)}%)`); text(E.hp, String(Math.ceil(p.health)));
     const crit = k < .35; flag(E.gHp, 'crit', crit); flag(E.hp, 'crit', crit); text(E.hpS, !p.alive ? '' : regenT > 0 ? t('hud.recover') : crit ? t('hud.critical') : ''); flag(E.hpS, 'regen', regenT > 0);
-    const beat = calm() ? 0 : Math.sin(ctx.time * 6.5) * .08 * low; alpha(E.edge, p.alive ? clamp(low * 1.05 + beat) : 1); alpha(E.gray, p.alive ? low * .75 : .85);
+    const beat = calm() ? 0 : Math.sin(ctx.time * 6.5) * .08 * low; alpha(E.edge, p.alive ? clamp(low * .72 + beat) : .7);
     const st = clamp(p.stamina ?? 1); if (st !== stamina) { stamina = st; move(E.stF, `scaleY(${st.toFixed(3)})`); move(E.stW, `translateY(${((1 - st) * 100).toFixed(1)}%)`); } alpha(E.gSt, p.stamina == null ? 0 : st < .995 ? 1 : .35);
   }
   function matchPanel(m) {
