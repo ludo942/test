@@ -32,7 +32,7 @@ void main() { vec3 d = transpose(vM) * vV; vec2 q = d.xy / max(1e-5, -d.z); floa
   vec2 off = q - vL.xy / .0568; float pupil = smoothstep(1., .90, length(vL.xy / uR + off * 2.2)); float vig = pupil * smoothstep(1., .94, r);
   vec2 a = abs(q); float w = .00042; float line = max((1. - smoothstep(w, w + aa, a.x)) * step(q.y, -.004), (1. - smoothstep(w, w + aa, a.y)) * step(.004, a.x)); float th = max((1. - smoothstep(.0016, .0016 + aa, a.x)) * step(q.y, -.085), (1. - smoothstep(.0016, .0016 + aa, a.y)) * step(.085, a.x));
   float h = 0.; for (int i = 1; i < 6; i++) { float k = float(i) * .0132; h = max(h, step(a.x, .0052 - .0004 * float(i)) * (1. - smoothstep(w, w + aa, abs(q.y + k)))); h = max(h, step(a.y, .0032) * (1. - smoothstep(w, w + aa, abs(a.x - k)))); }
-  float ink = max(max(line, th), h), dot_ = 1. - smoothstep(.0011, .0011 + aa, length(q)); vec3 dark = vec3(.006, .009, .013) + vec3(.05, .09, .16) * pow(1. - abs(normalize(vV).z), 2.) + vec3(.015, .03, .055) * smoothstep(.2, .9, r) * smoothstep(-.6, .8, vL.y / uR);
+  float ink = max(max(line, th), h), dot_ = 1. - smoothstep(.0011, .0011 + aa, length(q)); vec3 dark = vec3(.005, .006, .008) + vec3(.05, .07, .10) * pow(1. - abs(normalize(vV).z), 2.) + vec3(.012, .017, .026) * smoothstep(.2, .9, r) * smoothstep(-.6, .8, vL.y / uR);
   float alpha = mix(1., max(1. - vig, ink * .97), uAds); vec3 c = dark * (1. - uAds) + vec3(.002, .004, .006) * uAds * vig + uCol * 6. * dot_ * uAds * vig; gl_FragColor = vec4(c, alpha); }` })); lens.renderOrder = 11; grp.add(lens);
   grp.position.set(0, spec.y * .001, -spec.uRear * .001); return { group: grp, uniforms: u, setAds(a) { u.uAds.value = THREE.MathUtils.smoothstep(a, .62, .95); mask.visible = near.visible = far.visible = a > .62; } };
 }
