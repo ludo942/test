@@ -9,9 +9,9 @@ const PI = Math.PI, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a
 export const DK = { x0: 8, x1: 50, z0: -36, z1: -16, y: -5.5 };
 export function basin(b, A) {
   const { x0, x1, z0, z1, y } = DK, W = x1 - x0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, C = 'concrete_wall';
-  b.box('concrete', [W, .1, z1 - z0], [cx, y - .1, cz], { uv: 'world', c: 0 }); b.solid(W, 1, z1 - z0, cx, y - 1, cz, { walk: true });
+  b.box('concrete', [W + 1, .1, z1 - z0 + 1], [cx, y - .1, cz], { uv: 'world', c: 0 }); b.solid(W, 1, z1 - z0, cx, y - 1, cz, { walk: true });
   // walls step back above a ledge at -2.6
-  const wall = (w, d, x, z, sx, sz) => { b.box(C, [w, 2.9, d], [x, y, z], { uv: 'world', c: .04 }); b.box(C, [w, -y - 2.9 - .02, d], [x + sx * .5, y + 2.9, z + sz * .5], { uv: 'world', c: .03 }); b.solid(w, 2.9, d, x, y, z); b.solid(w, -y - 2.9 - .02, d, x + sx * .5, y + 2.9, z + sz * .5, { walk: true }); };
+  const wall = (w, d, x, z, sx, sz) => { b.box(C, [w, 2.96, d], [x, y - .06, z], { uv: 'world', c: .04 }); b.box(C, [w, -y - 2.9 - .02, d], [x + sx * .5, y + 2.9, z + sz * .5], { uv: 'world', c: .03 }); b.solid(w, 2.9, d, x, y, z); b.solid(w, -y - 2.9 - .02, d, x + sx * .5, y + 2.9, z + sz * .5, { walk: true }); };
   wall(W, 1, cx, z1 + .5, 0, 1); wall(W, 1, cx, z0 - .5, 0, -1); wall(1, z1 - z0 + 2, x0 - .5, cz, -1, 0);
   for (const [z, s] of [[z1, 1], [z0, -1]]) for (let x = x0 + 3; x < x1; x += 6) { b.box('metal_dark', [.03, 2.88, .02], [x, y, z - s * .004], { c: 0, detail: true }); A.put(b, 'leak' + b.rng.int(0, 1), [x + b.rng.range(-2, 2), -4.2, z - s * .012], { ry: s > 0 ? PI : 0, h: 2.4, w: 1.6 }); A.put(b, 'leak' + b.rng.int(0, 1), [x + b.rng.range(-2, 2), -1.4, z + s * .488], { ry: s > 0 ? PI : 0, h: 2.6, w: 1.5 }); A.put(b, 'moss', [x, y + .24, z - s * .014], { ry: s > 0 ? PI : 0, w: 6 }); A.put(b, 'moss', [x, -2.35, z + s * .486], { ry: s > 0 ? PI : 0, w: 6 }); if (b.rng() < .6) A.put(b, 'rust' + b.rng.int(0, 3), [x + 1.4, -1.2, z + s * .484], { ry: s > 0 ? PI : 0, w: .8, h: 2 }); }
   for (const z of [-20, -26, -32]) { A.put(b, 'leak0', [x0 + .012, -4.2, z], { ry: PI / 2, h: 2.4, w: 2 }); A.put(b, 'moss', [x0 + .014, y + .24, z], { ry: PI / 2, w: 6 }); }

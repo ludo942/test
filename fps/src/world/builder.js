@@ -157,7 +157,7 @@ export class Builder {
   // Sloped floor from the low edge a to the high edge b, `w` wide; also used under stairs so feet glide.
   ramp(a, b, w, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), th = o.th ?? .2, yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = -Math.asin((b[1] - a[1]) / L); const n = [Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)]; return this.solid(w, th, L, (a[0] + b[0]) / 2 - n[0] * th / 2, (a[1] + b[1]) / 2 - n[1] * th / 2, (a[2] + b[2]) / 2 - n[2] * th / 2, { mid: true, ry: yaw, rx: pitch, walk: true, surf: o.surf }); }
   // resolve(name) -> material
-  bake(resolve, { noShadow = [], split = 14000 } = {}) {
+  bake(resolve, { noShadow = [], split = 26000 } = {}) {
     const group = new THREE.Group(); let tris = 0;
     // materials with little geometry are not worth splitting by cell
     const total = new Map(), id = (k) => { const [n, , d] = k.split('|'); return `${n}|all|${d}`; }; for (const [k, b] of this.bufs) total.set(id(k), (total.get(id(k)) || 0) + b.ni / 3);
