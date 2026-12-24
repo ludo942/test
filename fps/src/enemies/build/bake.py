@@ -19,6 +19,8 @@ def weights(p):
         if p['name'] == 'shirt': hb = [i for i, x in enumerate(ALL) if 'Hand' in x]; s = 'Left', 'Right'; [M.__setitem__((slice(None), ALL.index(q + 'ForeArm')), M[:, ALL.index(q + 'ForeArm')] + M[:, [i for i in hb if ALL[i].startswith(q)]].sum(1)) for q in s]; M[:, hb] = 0
     e = np.argsort(-M, 1)[:, 4:]; np.put_along_axis(M, e, 0, 1); M /= M.sum(1, keepdims=True); return M
 ALL = NAMES + ['weapon', 'mag']
+# cloth around joints stays even when kit covers it at rest: bending slides the kit aside
+GUARD = [(np.array(J[a + b]['head']), r) for a in ('Left', 'Right') for b, r in (('Leg', .15), ('ForeArm', .12), ('Arm', .17), ('UpLeg', .19), ('Hand', .07), ('Foot', .11))] + [(np.array(J['Spine']['head']), .22), (np.array(J['Neck']['head']), .1)]
 def cull(pieces):
     P, Fc, c = [], [], 0
     for p in pieces: a = co(p['lo']); P += [Vector(map(float, x)) for x in a]; Fc += [[c + v for v in f.vertices] for f in p['lo'].data.polygons]; c += len(a)
@@ -26,6 +28,7 @@ def cull(pieces):
     for p in pieces:
         me = p['lo'].data; bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); dead = []; far = .055 if p['cull'] else .03
         for f in bm.faces:
+            if p['cull'] and any(np.linalg.norm(np.array(f.calc_center_median()) - c) < r for c, r in GUARD): n0 += 1; continue
             pts = [f.calc_center_median()] + [v.co * .85 + f.calc_center_median() * .15 for v in f.verts]; vis = False
             for q in pts:
                 s = q + f.normal * .0008

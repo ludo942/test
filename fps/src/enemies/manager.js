@@ -80,6 +80,9 @@ export async function createEnemies(ctx) {
   }
   const hear = (p, r) => { if (squad) for (const b of squad.members) if (b.e.alive && !b.e.frozen) b.hear(p, r); };
   events.on('weapon:fire', (e) => hear(player.position, e.weapon?.suppressed ? 18 : 60)); events.on('player:footstep', (e) => hear(player.position, player.crouching ? 2 : e.sprinting ? 15 : 7)); events.on('explosion', (e) => { if (e.source !== 'enemy') hear(e.point, 40); }); events.on('player:spawn', () => { if (squad) { squad.knownAt = Math.min(squad.knownAt, ctx.time - 12); squad.stillAt = ctx.time; } });
-  events.on('match:quit', () => api.clear()); // warm every body's shaders and skeleton textures before play
-  for (const k of kinds) { const b = body(k); pool[k].push(b); } return api;
+  events.on('match:quit', () => api.clear());
+  // draw every soldier once, far below the map, so the first wave does not hitch on shader and texture uploads
+  const warm = kinds.map((k) => { const b = body(k); b.rig.place(new THREE.Vector3(0, -80, 0), 0); b.rig.update(1 / 60); b.root.userData.fade = 1; for (const m of b.meshes) { m.visible = true; m.frustumCulled = false; scene.add(m); } return b; }); let warmed = 0; const tick = api.update;
+  api.update = (dt) => { if (warmed++ > 1) { warm.forEach((b, i) => { for (const m of b.meshes) { scene.remove(m); m.frustumCulled = true; } pool[kinds[i]].push(b); }); api.update = tick; } tick(dt); };
+ return api;
 }

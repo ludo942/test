@@ -62,7 +62,7 @@ def run(kind):
         if n not in ('lens', 'glass'):                        # yard dust and splashes, heaviest at the boots, caught in cavities
             hgt = P[:, 2]; du = ss(.62, .0, hgt) * (.35 + .9 * md) * ss(.3, .62, l + .25 * sm) + .22 * ss(.55, .75, l) * (.4 + md) + .25 * g * md; du = np.clip(du, 0, .8) * (.75 if n in ('gun', 'plastic', 'steel') else 1) * (.35 if P[:, 0].min() < -.55 and n in ('gun', 'steel', 'poly', 'polyt', 'polymag') else 1); dc = lin(srgb('75695a' if kind != 'breach' else '5f5a53')); c = c * (1 - .55 * du[:, None]) + dc * .55 * du[:, None]; r = r + (.92 - r) * .6 * du; mt = mt * (1 - du)
         col[m] += c * w[m][:, None]; rough[m] += r * w[m]; metal[m] += mt * w[m]; weave[m] += wv * w[m]
-    occ = np.clip(ao, 0, 1) ** 1.1 * (.35 + .65 * np.clip(cav, 0, 1)); col *= (.62 + .38 * ss(.1, .8, cav))[:, None]
+    occ = np.clip(ao, 0, 1) ** 1.1 * (.35 + .65 * np.clip(cav, 0, 1)); occ = .26 + .74 * occ; col *= (.62 + .38 * ss(.1, .8, cav))[:, None]
     nrm[bad] = (0, 0, 1); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True) + 1e-6; flip = lambda a: a[::-1]; q = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); os.makedirs(OUT, exist_ok=True)
     b = np.where(metal > .3, .5 + .5 * metal, .42 * weave * (1 - metal))
     Image.fromarray(flip(q(unlin(col)).reshape(T, T, 3))).save(f'{OUT}/{kind}_c.webp', quality=90, method=6); Image.fromarray(flip(q(nrm * .5 + .5))).save(f'{OUT}/{kind}_n.webp', quality=93, method=6, use_sharp_yuv=True)
