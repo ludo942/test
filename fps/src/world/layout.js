@@ -1,0 +1,110 @@
+import { container as cont, L20, L40 } from './kit/containers.js';
+import * as P from './kit/props.js';
+import { boxTruck, forklift } from './kit/vehicles.js';
+import { tubePrim } from './builder.js';
+const PI = Math.PI, HP = PI / 2;
+
+export const BOUNDS = { x0: -50, x1: 50, z0: -40, z1: 40 };
+const ROWS = [
+  // west row, between the shed lane and the middle lane
+  { x: -11, z: 14, len: 40, col: 'blue', logo: 0, code: 0 }, { x: -10.94, z: 11.2, y: 2.591, ry: .02, col: 'orange', logo: 3, code: 3 },
+  { x: -11.2, z: 1.4, ry: .03, col: 'green', doors: 'through', logo: 2, code: 2 },
+  { x: -11, z: -11.6, len: 40, col: 'red', logo: 1, code: 1 }, { x: -11.05, z: -11.5, y: 2.591, len: 40, col: 'white', logo: 4, code: 0 }, { x: -10.9, z: -14.2, y: 5.182, ry: -.03, col: 'blue', logo: 2, code: 2 },
+  // east row
+  { x: 6.6, z: 17.4, ry: HP + .05, col: 'orange', logo: 3, code: 3 }, { x: 8.6, z: 5, len: 40, col: 'grey', logo: 2, code: 2 }, { x: 8.66, z: 1.9, y: 2.591, ry: -.015, col: 'red', logo: 1, code: 1 }, { x: 8.8, z: -7.8, ry: .02, col: 'white', doors: 'open', logo: 4, code: 0 },
+  // middle blocks
+  { x: -1.6, z: 2.2, ry: HP - .04, col: 'red', doors: 'ajar', logo: 1, code: 1 }, { x: -1.2, z: -13.2, ry: .62, col: 'green', logo: 0, code: 2 },
+  // office forecourt and crane apron
+  { x: 17.4, z: 2, len: 40, ry: HP, col: 'blue', logo: 0, code: 0 }, { x: 14.8, z: 2.06, y: 2.591, ry: HP + .015, col: 'green', logo: 2, code: 2 }, { x: 18.6, z: -8.6, ry: HP + .08, col: 'orange', doors: 'through', logo: 3, code: 3 },
+  // north yard
+  { x: -14.6, z: -27, ry: HP, col: 'blue', logo: 0, code: 0 }, { x: -14.3, z: -26.95, y: 2.591, ry: HP - .02, col: 'white', logo: 4, code: 1 }, { x: -3.4, z: -30.2, len: 40, ry: HP - .03, col: 'orange', logo: 3, code: 3 }, { x: -5.4, z: -30.15, y: 2.591, ry: HP, col: 'grey', logo: 2, code: 2 },
+  { x: -39.4, z: -31, ry: HP + .1, col: 'red', doors: 'through', logo: 1, code: 1 }, { x: -46.9, z: -26.4, col: 'green', logo: 2, code: 2 },
+  // south-west
+  { x: -23.6, z: 27.4, len: 40, ry: HP, col: 'white', logo: 4, code: 0 }, { x: -26.2, z: 27.35, y: 2.591, ry: HP + .02, col: 'blue', logo: 0, code: 0 }, { x: -47.3, z: 26.6, col: 'red', doors: 'through', logo: 1, code: 1 }, { x: -38.6, z: 35.6, ry: HP + .1, col: 'orange', logo: 3, code: 3 },
+  // quay
+  { x: 36.6, z: 11, col: 'red', logo: 1, code: 1 }, { x: 36.66, z: 11.1, y: 2.591, ry: .03, col: 'white', logo: 4, code: 0 }, { x: 33.4, z: 24.4, len: 40, ry: HP + .02, col: 'green', logo: 2, code: 2 }, { x: 43.4, z: 32.8, ry: HP - .1, col: 'blue', doors: 'open', logo: 0, code: 0 }, { x: 28.2, z: 33.8, ry: .1, col: 'grey', logo: 2, code: 3 },
+];
+
+export function ground(b, A) {
+  const pl = (m, x0, x1, z0, z1) => b.plane(m, x1 - x0, z1 - z0, [(x0 + x1) / 2, 0, (z0 + z1) / 2], { rx: -HP, uv: 'world', chunk: 'ground' }), so = (x0, x1, z0, z1) => b.solid(x1 - x0, 1, z1 - z0, (x0 + x1) / 2, -1, (z0 + z1) / 2, { walk: true });
+  pl('asphalt_wet', -51, 7.5, -40.6, 40.6); pl('asphalt_wet', 7.5, 26, -12.6, 40.6); pl('quay', 7.5, 50.4, -40.6, -36.5); pl('quay', 7.5, 26, -15.5, -12.6); pl('quay', 26, 50.4, -15.5, 40.6);
+  so(-51, 7.5, -41, 41); so(7.5, 51, -41, -36.5); so(7.5, 51, -15.5, 41);
+  b.noShadow(() => {
+    for (let x = 32; x < 50; x += 6) b.box('rubber', [.025, .004, 56], [x, .0, 12.5], { c: 0 }); for (let z = -10; z < 40; z += 6) b.box('rubber', [24, .004, .025], [38, 0, z], { c: 0 });
+    for (const x of [29, 45]) { b.box('metal_dark', [.36, .006, 55], [x, 0, 12.2], { c: 0 }); b.box('metal', [.075, .018, 55], [x, 0, 12.2], { c: .004 }); }
+    // trench drains and covers
+    for (const [x, z, L, r] of [[-6.4, 8, 26, 0], [-18.6, -3, 30, 0], [0, 28, 30, HP], [24.8, 14, 40, 0]]) b.at(x, 0, z, r, () => { b.box('metal_dark', [.34, .006, L], [0, 0, 0], { c: 0 }); for (let k = -L / 2 + .1; k < L / 2; k += .16) b.box('rust', [.26, .014, .05], [0, 0, k], { c: 0 }); for (const s of [-1, 1]) b.box('metal', [.03, .016, L], [s * .155, 0, 0], { c: 0 }); });
+    for (const [x, z] of [[3, 24], [-15.6, 20], [5, -8], [22, 32], [-32, 32], [-22, -33], [34, 4]]) { b.lathe('metal_dark', [[.36, 0], [.36, .012], [0, .012]], [x, 0, z], { seg: 22 }); b.lathe('concrete', [[.46, 0], [.46, .008], [.35, .008]], [x, 0, z], { seg: 22 }); for (let i = 0; i < 5; i++) b.box('rust', [.5, .006, .03], [x, .011, z - .2 + i * .1], { c: 0 }); }
+  });
+  const g = (n, x, z, r = 0, o) => A.ground(b, n, x, z, r, o);
+  // traffic paint
+  for (const x of [-9.4, 5.2]) for (let z = 34; z > -22; z -= 4.02) if (!(x > 0 && z < -14)) g('line_y', x + (x > 0 && z < 22 ? 1.6 : 0) * 0, z, HP); for (let z = 37; z > -36; z -= 5.4) g('line_w', -16.2, z, HP, { w: 2.6 });
+  g('t_dock9', 0, 27, 0, { s: 1.25 }); g('arrow', -3, 21.5); g('arrow', 3, 21.5, PI); g('t_slow', -14, 23, 0); g('t_slow', 21, -3.4, PI); g('t_keepclear', -18.2, -8, HP, { s: 1.0 }); g('t_keepclear', -18.2, 4, HP); g('t_keepclear', 37, -6, 0, { s: 1.3 }); g('t_9', 0, 14, 0, { s: 1.2 });
+  for (let i = 0; i < 3; i++) { g('hatch', -18.4, -13.8 - i * 3, 0); g('hatch', 29, 6 + i * 3.02, 0, { s: .9 }); } for (let i = 1; i < 6; i++) { g('t_bay' + i, 9 + i * 3.1, 13.2, 0); g('line_w', 7.5 + i * 3.1, 11.1, HP); } for (let z = 6; z < 38; z += 4) { g('line_y', 47.2, z, HP); g('hazard', 30.6, z, HP, { w: 4, h: .26 }); g('hazard', 27.4, z, HP, { w: 4, h: .26 }); } for (let x = 10; x < 48; x += 4) g('line_y', x, -13.9, 0);
+  // wear
+  const R = b.rng; for (let i = 0; i < 74; i++) { const n = R.pick(['oil0', 'oil1', 'oil2', 'crack0', 'crack1', 'crack2', 'damp0', 'damp1', 'patch', 'dirt0', 'crack0', 'crack2']), x = R.range(-49, 49), z = R.range(-39, 39); if (x > 5 && z < -13) continue; if (x < -20 && x > -46 && z > -25 && z < 24) continue; g(n, x, z, R() * 6.28, { s: R.range(.7, 1.6) }); }
+  for (const [x, z, r] of [[-3, 24, .05], [2, 8, -.1], [-15, 12, .02], [-17, -20, .4], [-16, -4, .03], [12, 34, 1.4], [33, 17, .15], [41, 2, -.1], [22, -12, 1.5], [-32, 29, 1.2], [-5, -20, .3], [-29, -31, 1.5]]) g('tyre' + R.int(0, 1), x, z, r, { s: 1.15 });
+  for (let i = 0; i < 10; i++) { const x = R.range(12, 46), z = R.pick([-18, -34, -22, -30]) + R.range(-1, 1); g(R.pick(['damp0', 'damp1', 'oil0', 'dirt0', 'crack1', 'scorch']), x, z, R() * 6, { y: -5.5, s: R.range(.9, 1.6) }); }
+}
+
+function wall(b, A, a, c, h = 4.6, { panel = 3.2, seed = 0, wire = true } = {}) {
+  const L = Math.hypot(c[0] - a[0], c[1] - a[1]), ry = -Math.atan2(c[1] - a[1], c[0] - a[0]), n = Math.round(L / panel), p = L / n;
+  b.at((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2, ry, () => {   // yard side is local +Z
+    for (let i = 0; i < n; i++) { const X = -L / 2 + (i + .5) * p, m = i * 7 % 3; for (let k = 0; k < 4; k++) b.box('concrete_wall', [p - .2, h / 4 - .012, .16], [X, k * h / 4, 0], { uv: 'world', c: .02 }); b.box('concrete', [.26, h + .12, .34], [X - p / 2, 0, 0], { c: .03 }); if (m === 0) A.put(b, 'leak' + i % 2, [X + .3, h - 1.6, .085], { w: 1.6, h: 3 }); if (m === 1) A.put(b, 'rust' + i % 4, [X - .5, h - .9, .086], { w: .8, h: 1.7 }); A.put(b, 'grime', [X, .42, .087], { w: p - .2, h: .84 }); if (i % 2) A.put(b, 'moss', [X, .2, .088], { w: p - .2, h: .4 }); }
+    b.box('concrete', [.26, h + .12, .34], [L / 2, 0, 0], { c: .03 }); b.box('concrete', [L, .12, .3], [0, h - .01, 0], { c: .02, uv: 'world' });
+    if (wire) b.noShadow(() => { for (let i = 0; i <= n; i++) b.beam('metal', [-L / 2 + i * p, h, 0], [-L / 2 + i * p, h + .7, .34], .04, .04, { profile: 'L' }); for (const t of [.3, .65, .95]) b.beam('metal', [-L / 2, h + t * .7, t * .34], [L / 2, h + t * .7, t * .34], .006, .006, { c: 0 }); const pts = []; for (let k = 0, m = Math.round(L * 2.6 * 7); k <= m; k++) { const q = k / 7 * 6.283; pts.push([-L / 2 + k / m * L, h + .5 + Math.sin(q) * .27, .2 + Math.cos(q) * .27]); } b.add(tubePrim(pts, .009, 3), 'metal'); });
+  });
+}
+export function perimeter(b, A) {
+  const { x0, x1, z0, z1 } = BOUNDS; wall(b, A, [x0, z0 - .05], [x1 + .4, z0 - .05]); wall(b, A, [x0 - .05, z1], [x0 - .05, z0]); wall(b, A, [-4.2, z1 + .05], [x0, z1 + .05]); wall(b, A, [x1 + .4, z1 + .05], [4.2, z1 + .05]);
+  b.solid(102, 4.7, .6, 0, 0, z0 - .2); b.solid(102, 4.7, .6, 0, 0, z1 + .2); b.solid(.6, 4.7, 82, x0 - .2, 0, 0);
+  for (const [w, d, x, z] of [[104, 1, 0, z0 - .6], [104, 1, 0, z1 + .6]]) b.solid(w, 40, d, x, 4.7, z, { clip: true, nav: false }); b.solid(1, 40, 84, x0 - .6, 4.7, 0, { clip: true, nav: false }); b.solid(1, 44, 24, x1 + 1.0, 1.05, -26, { clip: true, nav: false }); b.solid(1, 44, 58, x1 + .35, 0, 12, { clip: true, nav: false }); b.solid(1, 44, 5, x1 + .35, 0, -38.4, { clip: true, nav: false });
+  // main gate, shut
+  for (const s of [-1, 1]) { b.box('concrete', [.7, 5.6, .7], [s * 4.35, 0, z1], { c: .05, uv: 'world' }); b.at(s * 2.05, .12, z1 - .1, 0, () => { b.box('metal_painted_blue', [4, 4.2, .05], [0, 0, 0], { c: .008 }); for (const y of [0, 1.4, 2.8, 4.1]) b.box('metal_painted_blue', [4, .12, .1], [0, y, -.05], { c: .012 }); for (let i = 0; i <= 5; i++) b.box('metal_painted_blue', [.08, 4.2, .1], [-1.95 + i * .78, 0, -.05], { c: .012 }); b.beam('metal_painted_blue', [-1.9, .1, -.06], [1.9, 4.1, -.06], .08, .06); A.put(b, 'rust2', [.6, 2.8, -.035], { ry: PI, w: 1.6, h: 2.6 }); }); } b.box('metal', [1.3, .12, .12], [0, 1.4, z1 - .24], { c: .02 }); A.sign(b, 's_ppe', [-5.6, 2.2, z1 - .1], { ry: PI }); A.sign(b, 's_speed', [5.6, 2.3, z1 - .1], { ry: PI }); A.sign(b, 's_dir', [-7.4, 2.4, z1 - .1], { ry: PI }); b.box('metal_painted_blue', [9.4, .5, .3], [0, 5.1, z1], { c: .04 }); A.put(b, 't_dock9', [0, 5.36, z1 - .156], { ry: PI, w: 3, h: .42 });
+  // quay edge: kerb, bollards, fenders, guard rail
+  b.box('concrete', [.7, .22, 55.8], [49.7, 0, 12.4], { c: .04, uv: 'world' }); b.solid(.7, .22, 55.8, 49.7, 0, 12.4, { walk: true }); b.box('concrete_wall', [.6, 6, 56.6], [50.2, -6.02, 12.4], { uv: 'world', c: 0 }); b.box('concrete_wall', [.6, 6, 5], [50.2, -6.02, -38.4], { uv: 'world', c: 0 }); for (let z = -12; z < 40; z += 6.5) { b.cyl('rubber', .42, 1.7, [50.95, -2, z], { seg: 16 }); b.box('metal_dark', [.2, 2, .7], [50.6, -2.1, z]); } for (let z = -10; z < 38; z += 9.6) P.bollard(b, 48.5, z);
+  P.railing(b, [[49.72, .22, -15], [49.72, .22, 6]], { step: 2, kick: false }); P.railing(b, [[49.72, .22, 7.2], [49.72, .22, 39.6]], { step: 2, kick: false }); P.railing(b, [[49.72, 0, -39.6], [49.72, 0, -37]], { step: 1.3 }); for (const z of [2, 20, 34]) A.sign(b, 's_edge', [49.66, .84, z], { ry: -HP, s: .6 });
+  // chain across the ladder gap
+  b.tube('rust', Array.from({ length: 9 }, (_, i) => [49.72, 1.1 - .22 * Math.sin(i / 8 * PI), 6 + i * .15]), .016); b.solid(.05, 1.1, 1.2, 49.72, .2, 6.6, { surf: 'metal' });
+}
+
+export function yard(b, A) {
+  for (const c of ROWS) cont(b, A, c);
+  boxTruck(b, A, -16.1, 1.6, .05); boxTruck(b, A, 14.4, 35.4, HP - .12, { cab: 'metal_painted_blue', body: 'container_grey' }); forklift(b, A, -16.4, -15.6, 2.5); forklift(b, A, 41.4, 17.4, .5, { lift: .5 }); P.pallet(b, 41.4 - Math.sin(.5) * 1.5, .54, 17.4 - Math.cos(.5) * 1.5, .5); P.crate(b, A, 41.4 - Math.sin(.5) * 1.5, .69, 17.4 - Math.cos(.5) * 1.5, .5, [1.1, .8, .9], { solid: false }); forklift(b, A, -33.5, 5.6, 1.9, { y: 1 });
+  const J = (x, z, r, o) => P.jersey(b, A, x, z, r, o), jl = (x, z, r, n, o) => { for (let i = 0; i < n; i++) { const d = (i - (n - 1) / 2) * 2.46; J(x + Math.cos(r) * d, z - Math.sin(r) * d, r + b.rng.range(-.025, .025), { stripe: i % 2 === 0, ...o }); } };
+  // middle lane
+  jl(-6.2, 24.6, .12, 2); jl(4.4, 23.6, -.1, 2); jl(2.2, 10.6, HP + .1, 2); jl(-6.6, -4.6, .05, 2); jl(3.6, -2.4, -.08, 1); P.sandbags(b, -5.8, 10.2, .1, { len: 3 }); P.sandbags(b, 2.6, -8.6, -.2, { len: 3 }); P.sandbags(b, -3.4, -20.6, PI + .1, { len: 3.5, rows: 6 });
+  P.crate(b, A, -7.8, 0, 6.6, .1, [1.3, 1.05, 1.1]); P.crate(b, A, 4.9, 0, -4.9, .5); P.palletStack(b, 3.2, 14.6, .2, 8); P.palletStack(b, -7.4, 17.6, .1, 6); P.reel(b, -4.2, -7.4, .5); P.reel(b, 5.2, 9.4, 1.4, { r: .7 });
+  // shed lane
+  jl(-15.6, 17.4, 0, 2); jl(-16.8, -9.4, .06, 1); P.crate(b, A, -13.7, 0, 9.6, .02, [1.2, 1.1, 1.2]); P.palletStack(b, -18.7, 11.6, 0, 7); P.ibc(b, -13.6, 0, -4, .1); P.ibc(b, -13.7, 0, -2.6, -.05); P.dumpster(b, A, -13.6, -20.2, .1); P.sandbags(b, -18.2, 22.4, .05, { len: 3 }); P.tarpLoad(b, -16.6, -24, .1, [2.4, 1.35, 1.8]); P.gasRack(b, -21.9 + .2, 9.2 + 6.6, HP);
+  // south-west yard
+  P.tarpLoad(b, -33, 31, .2, [3, 1.5, 2]); P.palletStack(b, -43, 29.4, .3, 9); jl(-31.4, 24.4, .1, 2); P.pipeStack(b, -45, 33.4, .1, { len: 5 }); P.crate(b, A, -20.2, 0, 34.2, .3); P.crate(b, A, -18.7, 0, 34.6, .1, [1, .8, 1]); P.reel(b, -14.8, 30.6, .3); P.generator(b, A, -11.4, 36.8, .04); jl(-29.6, 36.4, HP, 1);
+  // spawn apron
+  jl(7.4, 28.6, -.05, 2); P.crate(b, A, -10.6, 0, 27.4, .2, [1.3, 1.1, 1.2]); P.palletStack(b, 9.4, 31.6, .4, 5);
+  // office forecourt
+  jl(17.4, 9.6, .03, 2); P.sandbags(b, 21.6, 12.6, .2, { len: 3 }); P.palletStack(b, 12.4, 7.4, .1, 8); P.crate(b, A, 12.6, 0, 12.4, .15); P.tarpLoad(b, 24.6, 8.4, HP, [2.4, 1.2, 1.7], { mat: 'tarp_blue' }); P.generator(b, A, 25.2, 21.4, HP);
+  // crane apron and quay
+  jl(13.4, -12.2, .05, 1); jl(24.2, -4.6, HP + .1, 2); jl(34.6, -3.8, .1, 2); P.reel(b, 39.6, -9.4, .2, { r: 1.05, w: 1, cable: 'rubber' }); P.reel(b, 41.4, -8.2, 1.1, { r: .8 }); P.pipeStack(b, 34.6, 3.6, HP + .03, { len: 5.4, r: .24 }); P.sandbags(b, 41.6, 5.6, -.1, { len: 3 }); P.palletStack(b, 32.6, 15.6, .1, 9); P.tarpLoad(b, 32, 19, .15, [2.6, 1.3, 1.9]); P.crate(b, A, 40.6, 0, 11.8, .1, [1.4, 1.15, 1.2]); P.crate(b, A, 40.8, 0, 13.2, .4, [1, .9, 1]); jl(42.2, 24.2, .1, 2); P.reel(b, 46.6, 26.6, 0, { r: .9 }); P.ibc(b, 36.4, 0, 28.6, .2); P.crate(b, A, 35.2, 0, 34.4, .1); jl(38, 36.6, .02, 1); P.sandbags(b, 24.6, 30.8, HP, { len: 3 });
+  // north yard
+  jl(-6.8, -24.4, .05, 2); jl(-21.2, -29.4, HP, 2); P.crate(b, A, -9.8, 0, -23.2, .3); P.palletStack(b, 3.2, -23.4, .1, 8); P.reel(b, 4.2, -26.8, .4); P.pipeStack(b, -26.4, -36.2, HP, { len: 5 }); P.sandbags(b, -24.8, -29.6, .3, { len: 3 }); P.tarpLoad(b, -33.8, -35.2, .1, [2.6, 1.4, 1.8], { mat: 'tarp_blue' }); P.ibc(b, -20.4, 0, -36.8, 0); P.dumpster(b, A, 3.4, -37.8, 0); jl(12, -38.2, HP, 1); P.crate(b, A, 21, 0, -38.9, .1, [1.2, 1.1, 1]); P.crate(b, A, 33.6, 0, -38.7, .2); jl(40.6, -38.4, HP, 1);
+  // back alley
+  P.dumpster(b, A, -48.9, 13.4, HP, 'metal_painted_blue'); P.palletStack(b, -46, 7.4, .1, 7); P.crate(b, A, -49, 0, -8, .1); P.crate(b, A, -45.9, 0, -13.6, 0, [1, 1, 1]); P.gasRack(b, -45.55, 4, HP); P.ibc(b, -49.1, 0, 2.6, 0); P.reel(b, -48.8, -17.6, HP, { r: .75 });
+  // basin floor
+  P.crate(b, A, 13.4, -5.5, -29.6, .3); P.palletStack(b, 13.2, -20.4, .2, 7, { y: -5.5 }); P.at?.(); for (const [x, z, r] of [[33.5, -17.4, .2], [21, -34.3, 1.5], [44.6, -20.6, .4]]) P.crate(b, A, x, -5.5, z, r, [1.1, 1, 1]);
+  b.at(0, -5.5, 0, 0, () => { P.gasRack(b, 27.8, -17.0, 0); P.generator(b, A, 41, -34.4 + 1.6, .1); P.reel(b, 17.6, -18.4, .4, { r: .7 }); });
+}
+
+export function overhead(b, A) {
+  P.mast(b, A, 25.6, 14.6, 17); P.mast(b, A, -20.8, 30.4, 17, { ry: .4 }); P.mast(b, A, 5.2, -33.6, 17, { ry: .2 }); P.mast(b, A, 46.6, 37.4, 17, { ry: .7 });
+  const po = [[-20.6, 24.4], [-19.6, -21.4], [11.4, 29.8], [2, -36.8], [-46.4, 37.6]]; for (const [x, z] of po) P.pole(b, x, z, x === 2 ? HP : 0, 8.4);
+  const run = (a, c, n = 3) => { for (let i = 0; i < n; i++) { const o = -.6 + i * .6; P.cableRun(b, [a[0] + o * .7, a[1] - (i % 2) * .05, a[2]], [c[0] + o * .7, c[1], c[2]], .9 + i * .22, .013); } };
+  run([-20.6, 8, 24.5], [-19.6, 8, -21.3]); run([-20.6, 8, 24.5], [11.4, 8, 29.9]); run([-19.6, 8, -21.3], [2, 8, -36.8]); run([-20.6, 7.2, 24.5], [-28, 8.4, 18.2], 1); run([11.4, 7.6, 29.9], [18, 7.4, 27.8], 2); run([-20.6, 8, 24.5], [-46.4, 8, 37.6], 2);
+  // slack festoon with work lamps over the middle lane
+  const lx = [[-9.8, 5.3, 13], [7.4, 5.1, 8]]; P.cableRun(b, lx[0], lx[1], .7, .016, 16); for (let i = 1; i < 8; i++) { const t = i / 8, x = lx[0][0] + (lx[1][0] - lx[0][0]) * t, y = lx[0][1] + (lx[1][1] - lx[0][1]) * t - .7 * 4 * t * (1 - t), z = lx[0][2] + (lx[1][2] - lx[0][2]) * t; b.cyl('rubber', .03, .09, [x, y - .1, z], { seg: 8 }); b.lathe('lamp_warm', [[0, 0], [.035, .02], [.045, .05], [.02, .09]], [x, y - .19, z], { seg: 10, detail: true }); }
+  // process pipes along the back alley wall
+  for (const [y, r, m] of [[3.05, .11, 'metal'], [3.4, .075, 'metal_painted_green'], [2.72, .06, 'rust']]) b.tube(m, [[-45.42, y, 17], [-45.42, y, -4.6 + 6], [-45.42, y + 1.4, 1.4], [-45.42, y + 1.4, -5.4], [-45.42, y, -5.4], [-45.42, y, -19]], r, { bend: .25 }); for (let z = -18; z < 17; z += 2.6) if (z < -6 || z > 2) b.box('metal_dark', [.36, .9, .06], [-45.36, 2.55, z], { c: .008 }); P.valve(b, -45.7, 1.5, 9, -HP); b.tube('rust', [[-45.42, 2.7, 9], [-45.42, 1.5, 9], [-45.42, .1, 9]], .06); for (const z of [-12, 14.5]) { b.box('container_white', [.4, .8, 1.1], [-45.36, 3.9, z], { c: .04 }); b.lathe('metal_dark', [[.3, 0], [.33, 0], [.33, .03], [.3, .03]], [-45.57, 4.3, z], { rz: HP, seg: 16 }); } P.lamp(b, -45.18, 4.4, 12, -HP); P.lamp(b, -45.18, 4.4, -16, -HP);
+  P.post(b, A, -20.6 + .9, -14.6); P.post(b, A, -19.4, 15.2); for (const x of [13, 18.5, 23.8]) P.post(b, A, x, 15.9);
+  for (const [x, z, r, n] of [[-13.4, 21.6, 0, 's_dir'], [11.6, 14.4, .3, 's_crane'], [26.6, 1.4, -HP, 's_crane'], [5.4, -16.6, .2, 's_edge']]) b.at(x, 0, z, r, () => { for (const s of [-1, 1]) b.beam('metal', [s * .4, 0, -.05], [s * .4, 2.7, -.05], .05, .05, { profile: 'tube', seg: 8 }); A.sign(b, n, [0, 2.2, 0], {}); b.solid(.9, 2.6, .1, 0, 0, -.05, { surf: 'metal' }); });
+  A.sign(b, 's_ppe', [-22.83, 2.9 + .4, -13], { ry: HP }); A.sign(b, 's_fire', [-22.84, 3.1, 7.4], { ry: HP }); A.put(b, 'g_a', [-46.68 + 0, 1.5, 23.55], { ry: PI, s: .8 }); A.put(b, 'g_a', [-7.6, 1.4, -31.42], { ry: PI, s: 1 }); A.put(b, 'g_b', [-49.85, 1.7, -2], { ry: HP }); A.put(b, 'g_a', [-49.85, 1.6, 18.6], { ry: HP, s: 1.1 }); A.put(b, 'g_b', [10, 1.4, -39.85], {});
+}
+export { L20, L40 };
