@@ -21,12 +21,12 @@ export function reflexGlass(spec, { reticle = 'ring', color = 0xff2a10, tint = 0
 }
 // Eyepiece for a magnified optic. A depth-only disc punches the tube out of the way while aiming, so the magnified world fills the ocular.
 export function scopeGlass(spec, { color = 0xff3010 } = {}) {
-  const grp = new THREE.Group(), R = spec.r * .001, geo = new THREE.CircleGeometry(R, 48), u = { uAds: { value: 0 }, uCol: { value: new THREE.Color(color) }, uR: { value: R } };
-  const mask = new THREE.Mesh(new THREE.CircleGeometry(R * 1.0, 48), new THREE.MeshBasicMaterial({ colorWrite: false })); mask.renderOrder = -20; mask.position.z = -.0012; mask.visible = false; grp.add(mask);
+  const grp = new THREE.Group(), R = spec.r * .001, geo = new THREE.CircleGeometry(R * 1.07, 64), u = { uAds: { value: 0 }, uCol: { value: new THREE.Color(color) }, uR: { value: R } };
+  const mask = new THREE.Mesh(new THREE.CircleGeometry(R * 1.07, 64), new THREE.MeshBasicMaterial({ colorWrite: false })); mask.renderOrder = -20; mask.position.z = -.0012; mask.visible = false; grp.add(mask);
   const lens = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: `varying mat3 vM; ${vs.replace('vL = position;', 'vL = position; vM = mat3(modelViewMatrix);')}`,
     fragmentShader: /* glsl */`varying vec3 vV, vL; varying mat3 vM; uniform float uAds, uR; uniform vec3 uCol;
 void main() { vec3 d = transpose(vM) * vV; vec2 q = d.xy / max(1e-5, -d.z); float r = length(vL.xy) / uR, aa = max(fwidth(q.x), 1e-6);
-  vec2 off = q - vL.xy / .075; float pupil = smoothstep(1., .90, length(vL.xy / uR + off * 2.2)); float vig = pupil * smoothstep(1., .955, r);
+  vec2 off = q - vL.xy / .0616; float pupil = smoothstep(1., .90, length(vL.xy / uR + off * 2.2)); float vig = pupil * smoothstep(1., .955, r);
   vec2 a = abs(q); float w = .00042; float line = max((1. - smoothstep(w, w + aa, a.x)) * step(q.y, -.004), (1. - smoothstep(w, w + aa, a.y)) * step(.004, a.x)); float th = max((1. - smoothstep(.0016, .0016 + aa, a.x)) * step(q.y, -.085), (1. - smoothstep(.0016, .0016 + aa, a.y)) * step(.085, a.x));
   float h = 0.; for (int i = 1; i < 6; i++) { float k = float(i) * .0132; h = max(h, step(a.x, .0052 - .0004 * float(i)) * (1. - smoothstep(w, w + aa, abs(q.y + k)))); h = max(h, step(a.y, .0032) * (1. - smoothstep(w, w + aa, abs(a.x - k)))); }
   float ink = max(max(line, th), h), dot_ = 1. - smoothstep(.0011, .0011 + aa, length(q)); vec3 dark = vec3(.006, .009, .013) + vec3(.05, .09, .16) * pow(1. - abs(normalize(vV).z), 2.) + vec3(.015, .03, .055) * smoothstep(.2, .9, r) * smoothstep(-.6, .8, vL.y / uR);

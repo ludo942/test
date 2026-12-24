@@ -3,7 +3,7 @@ import { createGunMaterials } from './models/materials.js';
 import { buildVolume } from './models/volume.js';
 import { buildDecals } from './models/decals.js';
 import { reflexGlass, scopeGlass, objectiveGlass } from './models/glass.js';
-import { loadHand, Hand, clothMaterial, sleeveGeometry, CHAIN } from './models/hand.js';
+import { loadHand, Hand, clothMaterial, CHAIN } from './models/hand.js';
 import { buildWatch, buildGrenade } from './models/props.js';
 import kestrel from './models/kestrel.js';
 import { RIGS } from './viewmodel-rigs.js';
@@ -16,9 +16,9 @@ const MOD = import.meta.glob('./models/{marten,swift,heron}.js', { eager: true, 
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'viewmodel'; ctx.viewScene.add(root); root.add(rig);
-  const mats = createGunMaterials(), hands = await loadHand((import.meta.env?.BASE_URL || './') + 'assets/models/hand.glb', ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4();
+  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4();
   const empty = buildVolume([new THREE.BoxGeometry(.004, .004, .004).translate(0, 50, 0)]);
-  const skin = clothMaterial(hands.tex, hands.cloth, empty, [26, 26]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = sleeveGeometry();
+  const skin = clothMaterial(hands.tex, hands.cloth, empty, [26, 26]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
   const R = arm(false), L = arm(true); const watch = new THREE.Mesh(buildWatch(), mats.make(empty, { dust: .4 })); watch.castShadow = watch.receiveShadow = true; watch.position.y = .026; L.s.add(watch);
   const nade = new THREE.Mesh(buildGrenade(), mats.make(empty)); nade.castShadow = nade.receiveShadow = true; nade.visible = false; nade.matrixAutoUpdate = false; root.add(nade);
@@ -97,9 +97,9 @@ export async function createViewmodel(ctx) {
     for (const m of [skin, cloth]) m.userData.u.uToGun.value.copy(GI); for (const q of gun.glass) q.setAds(e);
   }
   function limb(a, left) {
-    a.h.group.matrix.copy(a.m); a.h.group.matrixWorldNeedsUpdate = true; a.h.apply(a.pose); a.m.extractBasis(X, Y, Z); v.setFromMatrixPosition(a.m); const el = gun.K.elbow[left ? 1 : 0]; v2.set(el[0] + (v.x) * .35, el[1] + (v.y + .16) * .55, el[2] + (v.z + .4) * .35).sub(v).normalize();
+    a.h.group.matrix.copy(a.m); a.h.group.matrixWorldNeedsUpdate = true; a.m.extractBasis(X, Y, Z); v.setFromMatrixPosition(a.m); const el = gun.K.elbow[left ? 1 : 0]; v2.set(el[0] + (v.x) * .35, el[1] + (v.y + .16) * .55, el[2] + (v.z + .4) * .35).sub(v).normalize();
     // forearm leaves the wrist between the hand axis and the elbow line so the joint never folds
-    Y.lerp(v2, .80).normalize(); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); a.s.matrix.makeBasis(X, Y, Z).setPosition(v.x + Y.x * .009, v.y + Y.y * .009, v.z + Y.z * .009); a.s.matrixWorldNeedsUpdate = true;
+    { const an = Math.acos(MathUtils.clamp(Y.dot(v2), -1, 1)); Y.lerp(v2, an > .01 ? Math.min(.86, .72 / an) : 0).normalize(); } v3.copy(Y).applyQuaternion(q1.setFromRotationMatrix(a.m).invert()); a.h.bend(v3.x, v3.y, v3.z, .72); a.h.apply(a.pose); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); a.s.matrix.makeBasis(X, Y, Z).setPosition(v.x + Y.x * .009, v.y + Y.y * .009, v.z + Y.z * .009); a.s.matrixWorldNeedsUpdate = true;
   }
   const frame = (k, out) => { if (k.cam) { out.compose(v.set(...k.cam), q1.setFromEuler(E.set(...k.rot, 'YXZ')), s1.set(1, 1, 1)); return; } const g = gun.G[k.g]; m1.copy(g.m); if (k.p) { m1.elements[12] += k.p[0] * .001; m1.elements[13] += k.p[1] * .001; m1.elements[14] += k.p[2] * .001; } if (k.r) { m3.makeRotationFromEuler(E.set(...k.r, 'YXZ')); m1.multiply(m3); } out.multiplyMatrices(GM, m1); };
   function leftKeys(keys, t) {

@@ -4,7 +4,7 @@ import { mat } from './geo.js';
 // Detail layers: 0 blasted anodise, 1 moulded polymer, 2 parkerised steel, 3 grip stipple, 4 rubber, 5 turned metal, 6 bead cerakote, 7 polished
 export const M = {
   black: mat(0x1d1f22, .46, .55, .75, 0), graphite: mat(0x2e3135, .44, .6, .8, 0), grey: mat(0x55595d, .5, .3, .7, 6, 0),
-  tan: mat(0x8a7355, .56, .0, .85, 6), olive: mat(0x4c5140, .58, 0, .8, 6), teal: mat(0x1d3a42, .5, .1, .8, 6), sand: mat(0x9b8a6c, .58, 0, .8, 6, 1), slate: mat(0x3d464c, .54, .1, .85, 6, 1),
+  tan: mat(0x8a7355, .56, .0, .85, 6), olive: mat(0x434739, .58, 0, .8, 6), teal: mat(0x1d3a42, .5, .1, .8, 6), sand: mat(0x857a66, .58, 0, .8, 6, 1), slate: mat(0x3d464c, .54, .1, .85, 6, 1),
   poly: mat(0x1a1b1d, .62, 0, .3, 1), polyTan: mat(0x7a664b, .64, 0, .35, 1), polyGrey: mat(0x34383a, .62, 0, .35, 1), grip: mat(0x161718, .74, 0, .25, 3), rubber: mat(0x0f1011, .82, 0, .1, 4),
   steel: mat(0x25272a, .4, .85, .75, 2), barrel: mat(0x202225, .36, .9, .5, 5), bolt: mat(0x8d9094, .26, 1, .3, 5), chrome: mat(0xb9bcc0, .16, 1, .2, 7), dark: mat(0x050506, .9, 0, 0, 4), pin: mat(0x3a3d41, .33, .95, .9, 2),
   brass: mat(0xb8863f, .24, 1, .15, 7), copper: mat(0xa8603c, .27, 1, .15, 7), orange: mat(0xb8480f, .5, 0, .3, 1), red: mat(0x8e1512, .45, 0, .2, 7), white: mat(0xd6d6d0, .5, 0, .1, 7), lume: mat(0x9fe8c0, .4, 0, 0, 7),
@@ -69,7 +69,7 @@ float gR, gM, gAO; vec3 gN;`)
   vec3 T = ax == 0 ? vec3(0., 0., 1.) : ax == 1 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = ax == 0 ? vec3(0., 1., 0.) : ax == 1 ? vec3(1., 0., 0.) : vec3(0., 1., 0.);
   vec2 uv = ax == 0 ? vRP.zy : ax == 1 ? vRP.zx : vRP.xy; vec2 dx = dFdx(uv), dy = dFdy(uv); float layer = floor(vMt.a * 15. + .5);
   if (layer == 5.) { uv = uv.yx; dx = dx.yx; dy = dy.yx; vec3 t_ = T; T = B; B = t_; }
-  float sc = layer == 3. ? 62. : layer == 1. ? 48. : layer == 5. ? 46. : 88.; vec4 det = textureGrad(tDetail, vec3(uv * sc, layer), dx * sc, dy * sc);
+  float sc = layer == 3. ? 62. : layer == 1. ? 48. : layer == 5. ? 150. : 88.; vec4 det = textureGrad(tDetail, vec3(uv * sc, layer), dx * sc, dy * sc);
   vec2 gu = uv * 5.6 + uSeed + float(ax) * .37; vec4 gr = textureGrad(tGrunge, gu, dx * 5.6, dy * 5.6); vec4 gr2 = textureGrad(tGrunge, gu.yx * 3.1 + .21, dx.yx * 17.4, dy.yx * 17.4);
   gAO = mix(1., sdfAO(vRP, rn), uAO); float convex = clamp((sdfMm(vRP - rn * .0055) + 5.5) / 5.5, 0., 1.), cav = 1. - gAO;
   vec3 base = vC.rgb; float metal = vMt.g, rough = vMt.r;
@@ -82,9 +82,9 @@ float gR, gM, gAO; vec3 gN;`)
   vec3 under = plastic ? base * 1.7 + .012 : painted ? mix(vec3(.10, .105, .11), vec3(.42), smoothstep(.55, .9, bare)) : mix(base * 2., vec3(.46, .47, .48), .55);
   base = mix(base, under, bare * (plastic ? .55 : .85)); metal = mix(metal, plastic ? 0. : 1., bare * .9); rough = mix(rough, plastic ? rough - .12 : .34, bare * .7);
   // dust settles in recesses, grease burnishes handled areas
-  float dust = uDust * clamp(cav * 1.3 - .42, 0., 1.) * smoothstep(.35, .8, gr.r + det.b * .15) * .42 + uDust * smoothstep(.62, .95, gr.r) * .06; dust *= 1. - bare; base = mix(base, vec3(.13, .112, .088), dust * .75); metal *= 1. - dust * .9; rough = mix(rough, .92, dust);
+  float dust = .6 * uDust * clamp(cav * 1.3 - .42, 0., 1.) * smoothstep(.35, .8, gr.r + det.b * .15) * .42 + uDust * smoothstep(.62, .95, gr.r) * .06; dust *= 1. - bare; base = mix(base, vec3(.13, .112, .088), dust * .75); metal *= 1. - dust * .9; rough = mix(rough, .92, dust);
   rough += (det.a - .5) * .22 + (gr.r - .5) * .20 + (gr2.r - .5) * .08; rough = mix(rough, rough * .72, gr.b * .55 * (1. - dust)); gR = clamp(rough, .09, 1.); gM = clamp(metal, 0., 1.);
-  float ds = (layer == 3. ? 1. : layer == 1. ? .7 : .55) * (1. - bare * .5); vec2 dn = (det.xy * 2. - 1.) * ds; dn += (vec2(gr2.a, gr2.r) - .5) * chip * (1. - chip) * 1.6; gN = normalize(normalMatrix * normalize(rn + T * dn.x + B * dn.y));
+  float ds = (layer == 3. ? 1. : layer == 1. ? .7 : .55) * (1. - bare * .5) * clamp(length(vViewPosition) * 5.5, .2, 1.); vec2 dn = (det.xy * 2. - 1.) * ds; dn += (vec2(gr2.a, gr2.r) - .5) * chip * (1. - chip) * 1.6; gN = normalize(normalMatrix * normalize(rn + T * dn.x + B * dn.y));
   diffuseColor.rgb = base;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <normal_fragment_maps>', 'normal = gN;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .16, .02) * uHeat * uHeat * (layer == 5. ? smoothstep(.16, .42, -vRP.z) : 0.);')

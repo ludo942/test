@@ -86,3 +86,33 @@ export function serrate(b, u0, n, pitch, v0, v1, half, lean = 3, d = 1.2, wd = 1
 export function slingLoop(b, x, y, u, ry = 90) { b.at(x, y, -u, () => { b.set(M.steel); b.tube([[-9, 0, 0], [-9, -7, 0], [-6, -11, 0], [6, -11, 0], [9, -7, 0], [9, 0, 0]], 1.6, { n: 28 }); b.at(0, 1, 0, () => b.prism(rect(-11, -2.4, 11, 3, 2), { plane: 'front', d: 5, b: .8, bs: 2 })); }, 0, ry); }
 export function backupSight(b, u, y, front) { b.set(M.black); b.prism([[-9.6, y + .4], [9.6, y + .4], [9.6, y + 5, 1.5], [-9.6, y + 5, 1.5]], { plane: 'front', d: 27, w: -u, b: .7 }); b.set(M.graphite); b.at(0, y + 6.4, -u + (front ? 2 : -2), () => { b.prism(rect(-10, -6, 10, 6, 2), { plane: 'top', d: 3.4, b: .6, holes: [circle(3.4, 16)] }); }); screw(b, 9.6, y + 2.8, -u, 0, 90, 2, 'slot'); b.set(M.black); b.mirror(() => b.prism(rect(u - 10, y - 4.6, u + 10, y + 2, 1), { d: 2.6, w: 11, b: .4 })); }
 export { circle, rect, slot, sring };
+
+// Octagonal free-float fore-end from eight pierced plates. Shape matches the KESTREL section.
+export function forend(b, u0, u1, C, A, { n = 6, cap = true, vents = 9, s = 1 } = {}) {
+  const uc = (u0 + u1) / 2, L = u1 - u0, p = L / (n + .3), ml = (k, pt, len, h, o = 0) => Array.from({ length: k }, (_, i) => slot((i - (k - 1) / 2) * pt + o, 0, len, h));
+  const pl = (x, y, rz, h, holes) => { b.set(C); b.at(x * s, y * s, -uc, () => b.prism(rect(-L / 2, -h * s / 2, L / 2, h * s / 2, 1), { d: 2.8, b: .55, holes }), 0, 0, rz); };
+  b.mirror(() => { pl(20.2, -5, 0, 19.6, ml(n, p, p * .72, 7.4)); pl(15.2, 11.5, 39, 17.4, ml(vents, L / (vents + .4), L / vents * .56, 5.4)); pl(15.6, -21.8, -34, 17.6, ml(n, p, p * .62, 6)); b.set(C); for (let i = 1; i < n; i++) { const u = uc + (i - n / 2) * p; b.prism([[u - 3, -13.4 * s], [u + 1, -13.4 * s], [u + 3, 3.4 * s], [u - 1, 3.4 * s]], { d: .9, w: 21.7 * s, b: .35 }); } });
+  b.set(C); b.at(0, -29.2 * s, -uc, () => b.prism(rect(-L / 2, -11.4 * s, L / 2, 11.4 * s, 1), { plane: 'top', d: 2.8, b: .55, holes: ml(n, p, p * .7, 7) }));
+  const oct = (g) => [[-11 - g, -30.4 - g], [11 + g, -30.4 - g], [21.4 + g, -15], [21.4 + g, 5], [10.2 + g, 20], [-10.2 - g, 20], [-21.4 - g, 5], [-21.4 - g, -15]].map((q) => [q[0] * s, q[1] * s, 2]);
+  b.set(A); if (cap) b.prism(oct(.6), { plane: 'front', d: 7, w: -u1 + 1, b: 1, bs: 2, holes: [circle(12.6 * s, 32)] }); b.prism(oct(.7), { plane: 'front', d: 5, w: -u0, b: .8, bs: 2 });
+}
+// Low-power variable scope: tube, bell, turrets, throw lever, cantilever mount.
+export function scope(b, u0, u1, y, base, { m = M.black, r = 15 } = {}) {
+  b.set(m); const o = { seg: 64, y, b: .9 };
+  b.lathe([[u0, 18.4], [u0, 21.6], [u0 + 5, 22.6], [u0 + 30, 22.6], [u0 + 36, 20.4], [u0 + 40, 20.4]], o); b.set(M.rubber).lathe([[u0 + 6, 22.4], [u0 + 7, 23.6], [u0 + 26, 23.6], [u0 + 27, 22.4]], { ...o, b: .5 }); for (let i = 0; i < 40; i++) b.at(0, y, 0, () => b.box(1.7, .9, 17, 0, 23.8, -u0 - 16.5, .3), 0, 0, i * 9);
+  b.set(m).lathe([[u0 + 40, 19.4], [u0 + 41, 21.2], [u0 + 60, 21.2], [u0 + 61, 19.4]], o); for (let i = 0; i < 30; i++) b.at(0, y, 0, () => b.box(2, 1, 16, 0, 21.4, -u0 - 50.5, .35), 0, 0, i * 12);
+  b.lathe([[u0 + 61, 18.6], [u0 + 70, r], [u1 - 36, r], [u1 - 26, 17], [u1 - 2, 17.4], [u1, 16.8], [u1, 14.6], [u1 - 9, 14.4]], o); b.set(M.dark).lathe([[u0 + 2, 18.4], [u0 + 2, 17.6], [u0 + 1.9, .1]], { seg: 48, y }); b.lathe([[u1 - 9, 14.5], [u1 - 9, .1]].reverse(), { seg: 40, y });
+  const ut = (u0 + u1) / 2 + 12; b.set(m).prism([[-17, y - 17, 3], [17, y - 17, 3], [17, y + 17, 3], [-17, y + 17, 3]], { plane: 'front', d: 32, w: -ut, b: 2.4, bs: 3 });
+  const turret = (rx, ry) => b.at(0, y, -ut, () => { b.set(m).prism(circle(11.5, 40), { plane: 'front', d: 6, w: 18, b: .8 }); b.set(M.graphite).prism(circle(13.4, 48), { plane: 'front', d: 11, w: 26, b: 1, bs: 2 }); for (let i = 0; i < 30; i++) b.at(0, 0, 26, () => b.box(1.3, 1.1, 8, 0, 13.4, 0, .3), 0, 0, i * 12); b.set(M.white); for (let i = 0; i < 12; i++) b.at(0, 0, 21.2, () => b.box(.5, .3, i % 3 ? 1.4 : 2.4, 0, 11.6, 0, 0), 0, 0, i * 30); screw(b, 0, 0, 31.4, 0, 0, 4, 'slot'); }, rx, ry); turret(-90, 0); turret(0, 90); b.at(0, y, -ut, () => { b.set(m).prism(circle(10.5, 40), { plane: 'front', d: 13, w: 22, b: 1 }); b.set(M.orange).prism(circle(4.4, 24), { plane: 'front', d: .6, w: 28.6, b: .1 }); }, 0, -90);
+  b.set(M.pin); b.at(0, y, -u0 - 50, () => b.prism([[-3, 19], [3, 19], [2.2, 33, 2], [-2.2, 33, 2]], { plane: 'front', d: 8, b: .9 }), 0, 0, 58);
+  for (const u of [ut - 34, ut + 34]) { b.set(M.black).prism(circle(r + 4.6, 40, 0, y), { plane: 'front', d: 15, w: -u, b: .8, holes: [circle(r - .4, 40, 0, y)] }); b.prism([[-12, base + 2], [12, base + 2], [15, y - 8, 3], [-15, y - 8, 3]], { plane: 'front', d: 15, w: -u, b: .8 }); b.mirror(() => { b.set(M.black).box(6, 11, 15, r + 5.4, y, -u, .8); for (const k of [-4, 4]) screw(b, r + 3.4 + 2, y + 5.6, -u + k, -90, 0, 2, 'torx'); }); }
+  b.set(M.black).prism([[ut - 46, base], [ut + 46, base], [ut + 46, base + 9, 2], [ut - 46, base + 9, 2]], { d: 27, b: 1 }); for (const k of [-24, 24]) { screw(b, 13.6, base + 3, -ut + k, 0, 90, 4, 'hex'); b.set(M.pin).box(5, 6, 16, -14.6, base + 3, -ut + k, .8, 2); }
+}
+// Compact enclosed slide-mounted reflex.
+export function microReflex(b, u, base, { m = M.black } = {}) {
+  const y = base + 15.6, W = 12, H = 9.2, win = [[-W, y - H, 2.4], [W, y - H, 2.4], [W, y + H - 3, 3], [W - 4.5, y + H, 4], [-W + 4.5, y + H, 4], [-W, y + H - 3, 3]];
+  b.set(m).prism([[u - 22, base - .4], [u + 22, base - .4], [u + 23, base + 3.6, 1.4], [u + 14, base + 6.4, 1.4], [u - 14, base + 6.4, 1.4], [u - 23, base + 3.8, 1.4]], { d: 25.6, b: .7, bs: 2 }); b.set(m).prism([[-W - 2.9, y - H - 2.6, 1], [W + 2.9, y - H - 2.6, 1], [W + 3.3, y, 2], [W + 2.7, y + H - 1, 3], [W - 3.4, y + H + 3, 3], [-W + 3.4, y + H + 3, 3], [-W - 2.7, y + H - 1, 3], [-W - 3.3, y, 2]], { plane: 'front', d: 24, w: -u, b: .8, bs: 2, holes: [win] });
+  b.set(M.graphite); for (let i = 0; i < 3; i++) b.box(15, .9, 1.7, 0, y + H + 3, -u - 5 + i * 3.4, .3); b.mirror(() => { b.set(M.rubber).box(1.4, 5, 8, W + 3.4, y - 3, -u + 2, .5, 1.6); }); for (const x of [-9, 9]) screw(b, x, base + 6.2, -u - 17.5 + 4, -90, 0, 1.9, 'torx'); b.set(M.red).box(1.6, 1.2, .5, 0, y - H + .9, -u + 7, .1);
+  return { kind: 'reflex', y, w: 2 * W + .5, h: 2 * H + .5, uFront: u + 8, uRear: u - 10, u };
+}
+export function rods(b, u0, u1, x, y, r, m = M.steel) { b.set(m); b.mirror(() => b.lathe([[u0, .1], [u0, r], [u1, r], [u1, .1]], { x, y, seg: 20, b: .6 })); }
