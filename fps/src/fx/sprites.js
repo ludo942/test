@@ -52,7 +52,7 @@ void main(){
   vec3 col = vAlb * lit * a;
   if (vMisc.y > 0.) { float g = B.b; col += (vTop * .5 + vSide * .3 + vSun * (g*g*.5 + pow(max(-vL.z, 0.), 6.) * 1.6)) * a * vMisc.y; }
   // Pure light sources carry no opacity, so their density slot holds a colour-temperature floor instead.
-  float t = em; t *= vMix.z; col += fire(t, t + (vMix.x > 0. ? 0. : vMisc.x - 1.)) * uLum * fade * step(.0001, em) * 1.0;
+  float t = em; t *= vMix.z; col += fire(t, t + (vMix.x > 0. ? 0. : vMisc.x - 1.)) * uLum * (vFrame.x > 999. ? uFire : sqrt(uFire)) * fade * step(.0001, em) * 1.0;
   gl_FragColor = vec4(col, a);
   ${FOG}
 }`;
