@@ -54,6 +54,10 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - By hand: `town.begin(); town.put(kind, matrix, seed); town.end()`. Kinds (`OUTSKIRTS`): `dalle` `tour` (1970s, balconies), `brique` `angle` (brick, mansard), `verre` `bureaux` (glass offices, whole floors lit), `pignon` (blind gables with an invented painted advertisement), `rue` (24 m street front). `town.info[kind] = { w, d, h, tris, lit }`. The front faces +Z, the back is plain.
 - Vertex alpha carries the sodium light of the road on the lowest storeys; it needs no lamp.
 
+## Paris on the low tier
+- `src/world/assets/vis-paris.bin` removes triangles no reachable eye can see and hides whole meshes per 6 m zone (`level.visibility`). After ANY change to Paris geometry run `node src/world/tools/visibility.mjs paris` (about 10 minutes); a stale file is ignored, the map is drawn whole and the audit fails on `visibility set matches the map`. `?vis=0` switches it off.
+- Shadows come from plain stand-ins: `b.cast(draw, stand)` with `src/world/kit/casters.js`.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.
