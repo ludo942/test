@@ -10,7 +10,7 @@ import { createEffects } from './effects.js';
 import { createMotes, createEmitters, createFixtures } from './ambient.js';
 
 const Q = {
-  low: { atlas: 96, blast: 160, sprites: 260, streaks: 500, motes: 90, scale: .4, decals: 48, budget: 4 },
+  low: { atlas: 96, blast: 160, half: true, marks: 128, sprites: 160, streaks: 360, motes: 60, scale: .4, decals: 40, budget: 2.2 },
   medium: { atlas: 128, blast: 256, sprites: 520, streaks: 1100, motes: 220, scale: .7, decals: 96, budget: 7 },
   high: { atlas: 192, blast: 320, sprites: 900, streaks: 2600, motes: 420, scale: 1, decals: 160, budget: 11 },
   ultra: { atlas: 256, blast: 384, sprites: 1400, streaks: 4000, motes: 700, scale: 1.3, decals: 256, budget: 16 },
@@ -18,8 +18,8 @@ const Q = {
 
 export async function createFx(ctx) {
   const cfg = Q[ctx.settings.quality] || Q.high, { events, camera } = ctx; let rng0 = makeRng(4711); const rng = () => rng0(); rng.range = (a, b) => a + rng0() * (b - a); rng.int = (a, b) => Math.floor(a + rng0() * (b - a + 1));
-  const frame = createFrame(ctx), atlas = await bakeAtlas(ctx.renderer, { size: cfg.atlas, blast: cfg.blast });
-  const W = createSprites(frame, atlas, cfg.sprites), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals), motes = createMotes(ctx, frame, rng, cfg.motes);
+  const frame = createFrame(ctx), atlas = await bakeAtlas(ctx.renderer, { size: cfg.atlas, blast: cfg.blast, half: cfg.half });
+  const W = createSprites(frame, atlas, cfg.sprites), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals, cfg.marks), motes = createMotes(ctx, frame, rng, cfg.motes);
 
   // Transparent layer. Drawn over the finished world (after its occlusion and fog) and under the weapon, by riding on the
   // first moment of the view-model pass. Depth against the world is tested in the shaders with the copy taken in the main pass.
@@ -47,9 +47,10 @@ export async function createFx(ctx) {
   const fire = (e) => {
     const c = e.weapon?.class === 'Sidearm', s = (c ? .72 : 1) * rng.range(.86, 1.16), ads = e.ads || 0; camera.updateMatrixWorld(); camera.matrixWorld.extractBasis(right, upv, dir); dir.negate(); const p = muzzleView();
     if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 + .35 * ads), 1); vl.position.copy(p); vl.position.z -= .05; vl.position.y += .03; vpeak = 1.5 * lumK(); vt = .045; }
-    const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s, 1, veil); vent = veil; fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
-    lights.flash(0, w.x + dir.x * .25, w.y + dir.y * .25 + .05, w.z + dir.z * .25, 1, .62, .30, 11 * s, 11, .05);
-    tmp.copy(e.end).sub(w); const d = tmp.length(); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
+    const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); vent = veil; fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
+    tmp.copy(e.end).sub(w); const d = tmp.length();
+    // Against a wall the light backs off toward the shooter and dims, or the inverse square burns every raised edge white.
+    const gap = THREE.MathUtils.clamp(d / 3, .12, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, 11 * s * gap, 11, .05); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
     const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; fxs.brass(q.x, q.y, q.z, u.x + (v?.x || 0), u.y + 1.1, u.z + (v?.z || 0), ej.length / .045, ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z, veil); }
     heat = Math.min(1, heat + .11); last = sys.time;
   };
@@ -68,7 +69,7 @@ export async function createFx(ctx) {
   let slideT = 0;
 
   const api = {
-    explosion: boom, shake, lights: L, emitters, stats: () => ({ sprites: W.live + V.live, streaks: K.live, debris: D.live, decals: C.live, motes: motes.cap }), sys, atlas,
+    explosion: boom, skin, shake, lights: L, emitters, stats: () => ({ sprites: W.live + V.live, streaks: K.live, debris: D.live, decals: C.live, motes: motes.cap, layers: +W.layers.toFixed(2) }), sys, atlas,
     impact: (point, normal, direction, surface = 'concrete', body = null) => fxs.impact(point, normal, direction, skin(point, normal, surface), body), tracer: (from, to, o) => { tmp.copy(to).sub(from); const d = tmp.length(); K.tracer(from, tmp.divideScalar(d), d, o); }, enemyMuzzle: enemyFire, footDust: fxs.footDust,
     decal: (kind, point, normal, size, o) => C.add(point, normal, kind, size, o), addEmitter: (type, position, o) => emitters.add(type, position, o),
     trail(o, seconds = 6) { trails.push({ o, t: seconds, a: 0 }); },
@@ -80,7 +81,7 @@ export async function createFx(ctx) {
       sys.time += dt; keep = 1e9; held = false; frame.probe();
       for (let i = 0; i < 3; i++) { const s = LS[i]; if (s.t > 0) { const u = s.t / s.life; L[i].intensity = s.peak * u * u; s.t -= dt; } else if (dt > 0) L[i].intensity = 0; } if (vt > 0) { vl.intensity = vpeak * Math.min(1, vt / .03); vt -= dt; } else if (dt > 0) vl.intensity = 0;
       frame.u.uTime.value = sys.time; emitters.update(dt);
-      if (heat > 0 && ctx.weapons) { heat = Math.max(0, heat - dt * .28); wisp += dt * (sys.time - last > .12 ? 16 : 0) * Math.min(1, heat * 2.4); if (wisp > 1) { wisp = 0; ctx.weapons.viewmodel.muzzleWorld(m); W.emit({ x: m.x, y: m.y, z: m.z, vx: rng.range(-.04, .04), vy: rng.range(.18, .34), vz: rng.range(-.04, .04), drag: 1, buoy: .22, turb: 1.1, wind: .35, size0: .009, size1: rng.range(.05, .10), grow: 1.4, life: rng.range(.8, 1.5), alpha: .16 * vent * Math.min(1, heat * 2), tin: .1, fall: 1.4, layer: fxs.smoke(), roll: rng.range(0, 6.28), spin: rng.range(-.8, .8), r: .72, g: .71, b: .70, soft: .05 }); } }
+      if (heat > 0 && ctx.weapons) { heat = Math.max(0, heat - dt * .28); wisp += dt * (sys.time - last > .12 ? 16 : 0) * Math.min(1, heat * 2.4); if (wisp > 1) { wisp = 0; ctx.weapons.viewmodel.muzzleWorld(m); W.emit({ x: m.x, y: m.y, z: m.z, vx: rng.range(-.04, .04), vy: rng.range(.18, .34), vz: rng.range(-.04, .04), drag: 1, buoy: .22, turb: 1.1, wind: .35, size0: .009, near: .2, size1: rng.range(.05, .10), grow: 1.4, life: rng.range(.8, 1.5), alpha: .16 * vent * Math.min(1, heat * 2), tin: .1, fall: 1.4, layer: fxs.smoke(), roll: rng.range(0, 6.28), spin: rng.range(-.8, .8), r: .72, g: .71, b: .70, soft: .05 }); } }
       for (let i = trails.length - 1; i >= 0; i--) { const r = trails[i], o = r.o; r.t -= dt; if (r.t <= 0 || (o.isObject3D && !o.parent) || (o.isValid && !o.isValid())) { trails.splice(i, 1); continue; } const p = o.position || o.translation(); if ((r.a += dt) > .02) { r.a = 0; W.emit({ x: p.x, y: p.y, z: p.z, vy: .15, drag: 1.4, wind: .7, turb: .7, size0: .022, size1: rng.range(.13, .22), grow: 1.8, life: rng.range(.7, 1.3), alpha: .34, tin: .02, fall: 1.5, layer: fxs.smoke(), roll: rng.range(0, 6.28), spin: rng.range(-1, 1), r: .66, g: .65, b: .63, soft: .1 }); } }
       if (ctx.player?.sliding && dt > 0 && (slideT -= dt) < 0) { slideT = .045; fxs.footDust(ctx.player.position, 'concrete', 1.5); }
       if (dt > 0) D.update(dt); shake.update(dt); if (vt > 0) { const p = muzzleView(); if (p) vroot.position.copy(p); }

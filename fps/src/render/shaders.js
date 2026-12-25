@@ -111,8 +111,11 @@ export const GRADE = /* glsl */`
   // AgX display transform (after Troy Sobotka, polynomial fit by Benjamin Wrensch)
   vec3 agx( vec3 c ) { const mat3 A = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104 ); c = A * c; c = clamp( log2( max( c, 1e-10 ) ), -12.47393, 4.026069 ); c = ( c + 12.47393 ) / 16.5; vec3 x2 = c * c, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232; }
   vec3 agxOut( vec3 c ) { const mat3 B = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 ); return B * c; }
+  // Heat haze: two octaves of rising value noise as a displacement, so there is no ribbon and no rim.
+  vec2 hh( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ) - 0.5; }
+  vec2 haze( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 ); return mix( mix( hh( i ), hh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hh( i + vec2( 0.0, 1.0 ) ), hh( i + 1.0 ), f.x ), f.y ); }
   void main() {
-    vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); uv += k * 0.004 * vec2( sin( vUv.y * 190.0 - time * 9.0 + sin( vUv.x * 70.0 + time * 3.0 ) * 1.5 ), cos( vUv.x * 150.0 + time * 5.0 ) * 0.4 ); }
+    vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); vec2 p = d / heat[ i ].z; uv += min( k, 1.0 ) * min( heat[ i ].z, 0.35 ) * 0.022 * ( haze( p * 5.0 + vec2( 0.0, -time ) ) + 0.6 * haze( p * 11.0 + vec2( 3.7, -time * 2.1 ) ) ) * vec2( 1.0, 0.6 ); }
     vec2 r = uv - 0.5; float r2 = dot( r, r ); vec2 ca = r * r2 * ( aberration + 0.012 * hurt ); vec3 c;
     c.r = textureLod( t, uv - ca, 0.0 ).r; c.g = textureLod( t, uv, 0.0 ).g; c.b = textureLod( t, uv + ca, 0.0 ).b;
     vec3 b = textureLod( bloom, uv, 0.0 ).rgb; c = mix( c, b, bloomAmt );
