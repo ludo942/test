@@ -64,7 +64,7 @@ const C = THREE.ShaderChunk;
 C.common += '\nuniform highp vec2 btCover;\n';
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
-swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING
+swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING // lifted with a neutral warm light, against the blue shade behind them
   diffuseColor.a = btCover.y;
 #else
   diffuseColor.a = btCover.x;
@@ -133,12 +133,12 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
   iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5 * ( 1.0 - btNight.x );
   if ( btNight.x > 0.0 ) {
-    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.9, 2.4, 3.6 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
+    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.9, 2.2, 2.9 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
     #ifdef BT_MOVING
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.15, 0.16, 0.18 ) * btCount.w * 9.0; totalEmissiveRadiance += vec3( 0.50, 0.68, 1.0 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * 24.0; totalEmissiveRadiance += vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`

@@ -26,7 +26,7 @@ export async function createLighting(ctx) {
   const envScene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer); envScene.add(sky.mesh); const envs = {}, capture = (name) => { if (envs[name]) return envs[name]; const parent = sky.mesh.parent; envScene.add(sky.mesh); sky.uniforms.disc.value = 0; envs[name] = pm.fromScene(envScene, 0, .1, 100, { size: ctx.settings.quality === 'low' ? 128 : 256 }); sky.uniforms.disc.value = 1; parent?.add(sky.mesh); return envs[name]; }, env = capture('dusk');
   scene.environment = viewScene.environment = env.texture; scene.environmentIntensity = viewScene.environmentIntensity = 1; scene.add(sky.mesh);
 
-  const files = {}, fetchBake = (n) => (files[n] ??= FILES[`./assets/${n}.bin`] ? loadAmbient(FILES[`./assets/${n}.bin`]).then((b) => (files[n].data = b)) : Object.assign(Promise.resolve(null), { data: null })), forced = MOODS[ctx.params?.get('mood')] ? ctx.params.get('mood') : null, firstMap = ctx.params?.get('map') || 'port';
+  const files = {}, fetchBake = (n) => (files[n] ??= FILES[`./assets/${n}.bin`] ? loadAmbient(FILES[`./assets/${n}.bin`]).then((b) => (files[n].data = b)) : Object.assign(Promise.resolve(null), { data: null })), forced = MOODS[ctx.params?.get('mood')] ? ctx.params.get('mood') : null, firstMap = ctx.params?.get('map') || ctx.settings?.map || 'paris';
   const stored = fetchBake(bakeName(firstMap, forced ?? (firstMap === 'port' ? 'dusk' : 'night')));
   const sun = new CascadedSun(sunColor, SUN_INTENSITY); sun.position.copy(dir); sun.name = 'sun'; scene.add(sun);
   shared.btSun.value.set([dir.x, dir.y, dir.z, 1]);
