@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
+import { MATERIALS } from '../materials/manifest.js';
 
 // Collects thousands of small modelled parts and bakes them into one mesh per material and map cell.
 // Every primitive carries UVs in metres. Boxes are chamfered with face-weighted normals, so edges catch light for 32 extra triangles.
@@ -13,6 +14,8 @@ function grain(g) { for (let f = 0; f < 24; f += 4) { const u = [0, 1, 2, 3].map
 const UP = new THREE.Vector3(0, 1, 0);
 // Stone carries a per-vertex tone on every tier: Builder.tone colours the building, a primitive's `s` darkens recesses and undersides.
 const STONE = { limestone: ['stone_v', [255, 255, 255]] };
+// Car paint too: colour on the vertices, a primitive's `d` lays road dirt (alpha) over it.
+const VERTEX = { ...STONE }; { const c = new THREE.Color(); for (const n in MATERIALS) if (n.startsWith('car_')) { c.setHex(MATERIALS[n].color); VERTEX[n] = ['car_v', [c.r * 255, c.g * 255, c.b * 255].map(Math.round)]; } }
 
 class Buf {
   constructor(tint) { this.c = tint ? new Uint8Array(4096 * 4) : null; this.v = new Float32Array(4096 * 8); this.i = new Uint32Array(8192); this.nv = 0; this.ni = 0; }
@@ -57,7 +60,7 @@ export function boxPrim(w, h, d, c = 0) {
 
 // profile: [[r, y], ...] from bottom to top, outward facing. Creases sharper than ~35 degrees stay hard.
 export function lathePrim(profile, seg = 12, o = {}) {
-  if (low) seg = lowSeg(seg, Math.max(...profile.map((p) => p[0])));
+  if (low && !o.exact) seg = lowSeg(seg, Math.max(...profile.map((p) => p[0])));
   const g = prim(), a0 = o.start ?? 0, a1 = a0 + (o.sweep ?? Math.PI * 2), N = [];
   for (let k = 0; k < profile.length - 1; k++) { const dr = profile[k + 1][0] - profile[k][0], dy = profile[k + 1][1] - profile[k][1], l = Math.hypot(dr, dy) || 1; N.push([dy / l, -dr / l, l]); }
   let vv = 0;
@@ -123,11 +126,11 @@ export class Builder {
   // o.uv: 'world' projects from world position (seamless across parts), 'keep' leaves the authored values, default offsets each part randomly. o.rot swaps U and V.
   add(g, name, matrix = null, o = {}) {
     const M = matrix ? _m2.multiplyMatrices(this.mat, matrix) : _m2.copy(this.mat), e = M.elements, nv = g.p.length / 3, cx = Math.floor((e[12] + 50) / this.chunk), cz = Math.floor((e[14] + 50) / this.chunk);
-    const ext = extents(g), det = this.detail || o.detail || sliver(ext), tiny = this.proxy && ext.hi < .6 && ext.mid < .12 && this.alias.tiny[name], cell = tiny ? `${Math.floor((e[12] + 50) / 12.5)},${Math.floor((e[14] + 50) / 12.5)}` : o.chunk ?? `${cx},${cz}`, al = tiny || this.alias?.[name] || STONE[name], mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7;
+    const ext = extents(g), det = this.detail || o.detail || sliver(ext), tiny = this.proxy && ext.hi < .6 && ext.mid < .12 && this.alias.tiny[name], cell = tiny ? `${Math.floor((e[12] + 50) / 12.5)},${Math.floor((e[14] + 50) / 12.5)}` : o.chunk ?? `${cx},${cz}`, al = tiny || this.alias?.[name] || VERTEX[name], mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7;
     this.hash = (Math.imul(this.hash ^ Math.round(e[12] * 97 + e[13] * 61 + e[14] * 31 + name.length * 7), 16777619) >>> 0) % 1e7; if (low && ext.hi < .075) return this;
     // low tier: every caster of a cell shares one depth-only mesh, whatever its material
     if (this.proxy && !det && ext.mid > .07 && !/^(decal|glass|lamp|puddle|water)/.test(name)) { const P = this.buf(`shadow|${shadowCell(e[12], e[14])}|0`); P.need(nv, g.i.length); const flip = M.determinant() < 0; for (let i = 0, k = P.nv * 8; i < nv; i++, k += 8) { const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2]; P.v[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; P.v[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P.v[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } for (let i = 0; i < g.i.length; i += 3) { P.i[P.ni++] = g.i[i] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 2 : 1)] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 1 : 2)] + P.nv; } P.nv += nv; }
-    const b = this.buf(`${al ? al[0] : name}|${cell}|${tiny ? 2 : (this.alias ? this.proxy : det) ? 1 : 0}`, !!al?.[1]); b.need(nv, g.i.length); if (al?.[1]) for (let i = 0, k = b.nv * 4; i < nv; i++, k += 4) { const t = STONE[name] ? this.tone : null, f = g.s ? g.s[i] : 1; b.c[k] = al[1][0] * f * (t ? t[0] : 1); b.c[k + 1] = al[1][1] * f * (t ? t[1] : 1); b.c[k + 2] = al[1][2] * f * (t ? t[2] : 1); b.c[k + 3] = 255; }
+    const b = this.buf(`${al ? al[0] : name}|${cell}|${tiny ? 2 : (this.alias ? this.proxy : det) ? 1 : 0}`, !!al?.[1]); b.need(nv, g.i.length); if (al?.[1]) for (let i = 0, k = b.nv * 4; i < nv; i++, k += 4) { const t = STONE[name] ? this.tone : null, f = g.s ? g.s[i] : 1; b.c[k] = al[1][0] * f * (t ? t[0] : 1); b.c[k + 1] = al[1][1] * f * (t ? t[1] : 1); b.c[k + 2] = al[1][2] * f * (t ? t[2] : 1); b.c[k + 3] = g.d ? 255 - g.d[i] * 255 : 255; }
     const v = b.v, flip = M.determinant() < 0; let k = b.nv * 8;
     for (let i = 0; i < nv; i++, k += 8) {
       const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], a = g.n[i * 3], c = g.n[i * 3 + 1], d = g.n[i * 3 + 2];
