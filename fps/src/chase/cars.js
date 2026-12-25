@@ -4,10 +4,12 @@ import { CARS, carBody, carGlass, carLights, carWheel, carDoors, wheelSpots } fr
 import { HALF } from './road.js';
 import { BOOK } from '../fx/atlas.js';
 import { CLOSE } from '../vehicles/index.js';
+import { createGlass } from '../vehicles/glass.js';
+import { createShell } from '../vehicles/shell.js';
 
 // Pursuers. Driving is simulated along the road (distance s, lateral x) with a spring body on top, then thrown into free spin, roll or wreck when it goes wrong.
 const puff = () => BOOK.smoke + Math.floor(Math.random() * BOOK.smokeV) * BOOK.smokeN;
-const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), CAP = 14, WALL = HALF - .15;
+const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), CAP = 14, THROUGH = .22, WALL = HALF - .15;
 export const KINDS = {
   hatch: { ...CARS.hatch, mass: 1, tyre: 42, engine: 240, driver: 80, grip: 1.1, crew: [{ x: .78, y: .12, z: .1, lean: -.35, kind: 'breach' }] },
   sedan: { ...CARS.sedan, mass: 1.3, tyre: 48, engine: 300, driver: 90, grip: 1, crew: [{ x: .84, y: .1, z: .05, lean: -.35, kind: 'rifle' }, { x: -.84, y: .1, z: .75, lean: .35, kind: 'rifle' }] },
@@ -17,36 +19,38 @@ export const KINDS = {
 const COLORS = [0x1c2127, 0x5b1318, 0x3a4048, 0x14304a, 0x6a6c6a, 0x23282a, 0x3f3a30], BURNT = 0x0d0c0b;
 
 export function createCars(ctx, K, road) {
-  const root = new THREE.Group(), { path } = road, list = []; root.name = 'chase-cars'; const kinds = {}; let ids = 0;
+  const root = new THREE.Group(), { path } = road, list = []; root.name = 'chase-cars'; const kinds = {}, glass = createGlass(ctx, K.resolve('car_glass'), CAP, K.low); let ids = 0;
   const M = new THREE.Matrix4(), W = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new V3(), S1 = new V3(1, 1, 1), A = new V3(), B = new V3(), C = new V3(), col = new THREE.Color(), hitBest = { enemy: null, part: 'torso', distance: 0, point: new V3(), normal: new V3(), surface: 'metal', stop: true };
   const inst = (geo, mat, cap, name) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.castShadow = !K.low; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.moving = true; root.add(m); return m; };
   const proto = (f, cap, name, paint) => { const b = new Builder(5, { chunk: 1e5, alias: K.alias && { ...K.alias, ...K.alias.vehicle } }); f(b); return b.bake((n) => K.resolve(n), { split: 1e9, cell: 0 }).children.map((c) => { const m = inst(c.geometry, c.material, cap, `${name}_${c.name}`); if (paint && /^(car_white|car_v)/.test(c.name)) { m.setColorAt(0, col.setHex(0xffffff)); m.userData.tint = true; } return m; }); };
-  for (const k in KINDS) { const s = KINDS[k]; kinds[k] = { spec: s, n: 0, lit: 0, body: proto((b) => { carBody(b, s, 'car_white'); carGlass(b, s); carDoors(b, s, 'car_white', 0); }, CAP, k, true), lamps: proto((b) => carLights(b, s, { head: true, tail: true }), CAP, `${k}_l`) }; }
+  for (const k in KINDS) { const s = KINDS[k]; kinds[k] = { spec: s, n: 0, lit: 0, body: proto((b) => { carBody(b, s, 'car_white'); if (k === 'moto') carGlass(b, s); carDoors(b, s, 'car_white', 0); }, CAP, k, true), glass: k === 'moto' ? [] : proto((b) => carGlass(b, s), CAP, `${k}_g`), lamps: proto((b) => carLights(b, s, { head: true, tail: true }), CAP, `${k}_l`) };
+    const q = kinds[k]; q.panes = q.glass.map((m) => { m.material = glass.material; m.castShadow = false; return glass.prepare(m.geometry); }); q.shell = createShell([...q.body.map((m) => ({ geometry: m.geometry })), ...q.glass.map((m, i) => ({ geometry: m.geometry, tag: q.panes[i].tag }))]); }
   const wheels = [proto((b) => carWheel(b, { r: .35, tw: .24 }, 1), 60, 'wheel'), proto((b) => carWheel(b, CARS.moto, 1), 24, 'mwheel')], wn = [0, 0], spots = {}; for (const k in KINDS) spots[k] = wheelSpots(KINDS[k]);
   const blob = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; void main(){ vec2 d=max(abs(q)-vec2(.55),0.)/.45; float a=1.-clamp(length(d),0.,1.); gl_FragColor=vec4(0.,0.,0.,a*a*.78); }' }), CAP * 2, 'chase_contact'); blob.castShadow = false; let bn = 0;
   const bk = ctx.lighting.lamps;
 
   function emitImpact(point, normal, surface, dir) { ctx.fx.impact(point, normal, dir, surface); ctx.events.emit('chase:hit', { point, normal, surface, direction: dir }); }
   const api = {
-    root, list, contacts: { car: 0, wall: 0, worst: 0 }, stats: { spawned: 0, wrecked: 0 },
+    root, list, glass, kinds, contacts: { car: 0, wall: 0, worst: 0 }, stats: { spawned: 0, wrecked: 0 },
     spawn(kind, s, x, van, o = {}) {
       const spec = KINDS[kind], c = { id: ++ids, kind, spec, s, x, v: o.v ?? van.v, vx: 0, y: 0, vy: 0, yaw: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, bob: Math.random() * 9, spin: 0, steer: 0, motion: 'drive', state: 'intact', by: null, byAt: -99, t: 0, gap: o.gap ?? 14, lane: x, laneAt: 0, mode: 'chase', modeT: 0, engine: spec.engine, driver: spec.driver, tyres: spec.axle.flatMap(() => [spec.tyre, spec.tyre]), flat: 0, fire: 0, smokeT: 0, crew: [], color: o.color ?? COLORS[ids % COLORS.length], burnt: false, done: false, blown: false, pos: new V3(), quat: new THREE.Quaternion(), mat: new THREE.Matrix4(), inv: new THREE.Matrix4(), vel: new V3(), lamps: [], zones: [], ramAt: 0, pull: 0, sparks: 0, hits: 0, wet: 0 };
       const zone = (id, x0, y0, z0, x1, y1, z1) => { const z = { id, car: c, isVehicle: true, min: [x0, y0, z0], max: [x1, y1, z1], alive: true, position: c.pos, damage: (n, h) => api.damage(c, z, n, h) }; c.zones.push(z); }, w = spec.W / 2, l = spec.L / 2, e = .06;
       if (kind === 'moto') { zone('body', -.24, .2, -l, .24, 1, l); spec.axle.forEach((z, i) => { const t = `tyre${i * 2}`; zone(t, -.16, 0, z - .36, .16, .66, z + .36); }); }
       else { zone('body', -w, .2, -l, w, spec.belt, l); zone('body', -spec.rw, spec.belt, spec.cab[1], spec.rw, spec.roof, spec.cab[3]); zone('engine', -w * .9, .32, -l - e, w * .9, spec.belt + .05, spec.cab[0]); zone('driver', -spec.rw - .06, spec.belt - .04, spec.cab[0] + .1, 0, spec.roof, spec.cab[1] + .7); zone('glass', 0, spec.belt, spec.cab[0] + .12, spec.rw + .06, spec.roof, spec.cab[1] + .6); spec.axle.forEach((z, i) => [-1, 1].forEach((q, j) => zone(`tyre${i * 2 + j}`, q * w - .3 - (q > 0 ? 0 : e * 2), 0, z - spec.r - .1, q * w + .3 - (q > 0 ? .0 : .0) + (q > 0 ? e * 2 : 0) - (q < 0 ? 0 : .0), spec.r * 2 + .1, z + spec.r + .1))); }
       for (const q of kind === 'moto' ? [0] : [-1, 1]) { const m = bk.add({ position: new V3(), color: 0xdfe8ff, intensity: 0, range: kind === 'moto' ? 30 : 34, angle: .5, size: .8 }); m.side = q; c.lamps.push(m); }
-      pose(c, 0); list.push(c); api.stats.spawned++; return c;
+      c.anchor = new THREE.Object3D(); c.anchor.matrixAutoUpdate = c.anchor.matrixWorldAutoUpdate = false; c.anchor.matrix = c.anchor.matrixWorld = c.mat; glass.take(c); pose(c, 0); list.push(c); api.stats.spawned++; return c;
     },
     damage(c, z, n, h) {
-      const dir = h?.direction, blast = h?.kind === 'explosion'; if (h?.point && dir && !blast) { const m = dirNormal(c, h); emitImpact(h.point, m, z.id === 'driver' || z.id === 'glass' ? 'glass' : 'metal', dir); }
+      const dir = h?.direction, blast = h?.kind === 'explosion'; if (h?.point && dir && !blast) { const m = dirNormal(c, h); emitImpact(h.point, m, h.surface || 'metal', dir); }
+      if (h?.pane >= 0) { const broken = glass.hit(c, h.pane, h.paneX, h.paneY, clamp(n / 28, .6, 2)); shattered(c, h.pane, h.point, h.normal, broken); if (z.id === 'driver') n *= THROUGH; } else if (blast && n > 60) burst(c, n > 200 ? 1 : .6);
       const by = h?.by || (blast ? 'explosion' : h ? 'bullet' : null); if (h?.point) ctx.events.emit('vehicle:hit', { vehicle: c, zone: z.id, point: h.point, normal: h.normal || dirNormal(c, h), critical: !c.done && (z.id === 'engine' || z.id === 'driver' || !!h.struck), surface: blast ? 'metal' : h.surface || 'metal' });
       if (c.motion === 'wreck') return; if (by && !c.done) { c.by = by; c.byAt = ctx.time; } c.hits++; c.bobV = (c.bobV || 0) - .12; ctx.events.emit('chase:damage', { car: c, zone: z.id });
-      if (z.id.startsWith('tyre')) { const i = +z.id.slice(4); if (c.tyres[i] > 0 && (c.tyres[i] -= n) <= 0) blow(c, i); } else if (z.id === 'driver') { if (c.driver > 0 && (c.driver -= n) <= 0) lose(c, 'driver'); } else c.engine -= n * (z.id === 'engine' ? 1 : blast ? 1 : .3);
+      if (z.id.startsWith('tyre')) { const i = +z.id.slice(4); if (c.tyres[i] > 0 && (c.tyres[i] -= n) <= 0) blow(c, i); } else if (z.id === 'driver') { if (c.driver > 0 && (c.driver -= n) <= 0) { c.man?.kill(h); lose(c, 'driver'); } } else c.engine -= n * (z.id === 'engine' ? 1 : blast ? 1 : .3);
       if (c.engine <= 0 && !c.fire && !c.blown) { c.fire = 1e-3; c.fuse = blast && h.struck ? .02 : blast && c.engine < -c.spec.engine * .5 ? rnd(.12, .35) : c.kind === 'moto' ? .3 : rnd(1.6, 3); ctx.events.emit('chase:fire', { car: c }); } else if (c.fire && blast && h.struck) c.fuse = Math.min(c.fuse, c.fire + .02);
       ctx.vehicles?.grade(c);
     },
     explode(c, launch = 1) {
-      if (c.blown) return; c.blown = true; c.burnt = true; c.engine = 0; A.copy(c.pos); A.y += .5; ctx.weapons.explode(A, { radius: 6.5, inner: 1.6, damage: 70, source: 'chase', kind: 'vehicle' }); for (const m of c.lamps) m.remove(); c.lamps.length = 0; for (const z of c.zones) z.alive = z.id === 'body';
+      if (c.blown) return; c.blown = true; c.burnt = true; c.engine = 0; burst(c, 1); c.man?.gone(); A.copy(c.pos); A.y += .5; ctx.weapons.explode(A, { radius: 6.5, inner: 1.6, damage: 70, source: 'chase', kind: 'vehicle' }); for (const m of c.lamps) m.remove(); c.lamps.length = 0; for (const z of c.zones) z.alive = z.id === 'body';
       c.motion = 'roll'; c.t = 0; c.vy = (c.kind === 'moto' ? 6 : 6.4) * launch; c.wr = rnd(2.2, 4.6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.6, .4); c.wy = rnd(-1.5, 1.5); wrecked(c, 'explosion');
     },
     // Nearest vehicle zone along a ray.
@@ -54,12 +58,14 @@ export function createCars(ctx, K, road) {
       let best = null, bt = max;
       for (const c of list) {
         A.subVectors(c.pos, o); const t0 = A.dot(d), R = c.spec.L * .62; if (t0 < -R || t0 > bt + R || A.lengthSq() - t0 * t0 > R * R) continue; A.copy(o).applyMatrix4(c.inv); B.copy(d).transformDirection(c.inv);
-        for (const z of c.zones) { let a = 0, b = bt, ax = -1; for (let i = 0; i < 3; i++) { const p = A.getComponent(i), v = B.getComponent(i); if (Math.abs(v) < 1e-7) { if (p < z.min[i] || p > z.max[i]) { b = -1; break; } continue; } let u = (z.min[i] - p) / v, w = (z.max[i] - p) / v; if (u > w) { const k = u; u = w; w = k; } if (u > a) { a = u; ax = i; } if (w < b) b = w; if (a > b) break; } if (a > b || ax < 0) continue; if (a < bt - (z.id === 'body' ? 0 : -.12)) { bt = Math.min(a, bt); best = z; C.set(0, 0, 0).setComponent(ax, -Math.sign(B.getComponent(ax))).transformDirection(c.mat); hitBest.normal.copy(C); hitBest.distance = a; } }
+        let cand = null, ct = bt, cx = 0; for (const z of c.zones) { let a = 0, b = bt, ax = -1; for (let i = 0; i < 3; i++) { const p = A.getComponent(i), v = B.getComponent(i); if (Math.abs(v) < 1e-7) { if (p < z.min[i] || p > z.max[i]) { b = -1; break; } continue; } let u = (z.min[i] - p) / v, w = (z.max[i] - p) / v; if (u > w) { const k = u; u = w; w = k; } if (u > a) { a = u; ax = i; } if (w < b) b = w; if (a > b) break; } if (a > b || ax < 0) continue; if (a < ct - (z.id === 'body' ? 0 : -.12)) { ct = Math.min(a, ct); cand = z; cx = ax; } }
+        if (!cand) continue; const tyre = cand.id.startsWith('tyre'), q = tyre ? null : kinds[c.kind].shell.trace(A, B, bt, c.gone); if (!tyre && !q) continue; const at = tyre ? ct : q.t; if (at >= bt) continue; bt = at; best = cand; hitBest.distance = at; hitBest.pane = -1; hitBest.surface = 'metal';
+        if (tyre) C.set(0, 0, 0).setComponent(cx, -Math.sign(B.getComponent(cx))); else { C.copy(q.normal); if (q.tag) { const [px, py] = kinds[c.kind].panes[q.part - kinds[c.kind].body.length].coord(q); hitBest.pane = q.tag - 1; hitBest.paneX = px; hitBest.paneY = py; hitBest.surface = 'glass'; if (best.id === 'body') best = c.zones.find((z) => z.id === 'glass') || best; } } hitBest.normal.copy(C).transformDirection(c.mat);
       }
-      if (!best) return null; hitBest.enemy = best; hitBest.part = best.id === 'driver' ? 'torso' : 'torso'; hitBest.surface = best.id === 'driver' || best.id === 'glass' ? 'glass' : 'metal'; hitBest.point.copy(o).addScaledVector(d, hitBest.distance); return { ...hitBest, point: hitBest.point.clone(), normal: hitBest.normal.clone() };
+      if (!best) return null; hitBest.enemy = best; hitBest.point.copy(o).addScaledVector(d, hitBest.distance); return { ...hitBest, point: hitBest.point.clone(), normal: hitBest.normal.clone() };
     },
-    remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); ctx.vehicles?.drop(c); },
-    clear() { while (list.length) api.remove(list[0]); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps]) m.count = 0; },
+    remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); ctx.vehicles?.drop(c); c.man?.gone(); glass.give(c); },
+    clear() { while (list.length) api.remove(list[0]); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps, ...kinds[k].glass]) m.count = 0; },
     update(dt, van) {
       if (!(dt > 0)) { for (const c of list) pose(c, 0); return; }
       const n = Math.max(1, Math.ceil(dt / (1 / 60) - .01)), h = dt / n; for (let i = 0; i < n; i++) { for (const c of list) step(c, h, van); collide(h, van); }
@@ -67,18 +73,21 @@ export function createCars(ctx, K, road) {
     },
     // Writes every instance: pursuers first, then the parked ones of the road.
     draw() {
-      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn[0] = wn[1] = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.motion !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1);
+      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn[0] = wn[1] = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.motion !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1, c);
       for (const d of road.dress) { path.point(d.s, d.x, 0, P); M.compose(P, Q.setFromEuler(E.set(0, path.heading(d.s) + d.ry, 0)), S1); emit(d.kind, M, COLORS[d.seed % COLORS.length], 0, .1, false, 0, null, 1); }
-      for (const k in kinds) { const q = kinds[k]; for (const m of q.body) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = true; } } for (let i = 0; i < 2; i++) for (const m of wheels[i]) { m.count = wn[i]; m.visible = wn[i] > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
+      for (const k in kinds) { const q = kinds[k]; for (const m of q.body) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.glass) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aSlot.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = true; } } for (let i = 0; i < 2; i++) for (const m of wheels[i]) { m.count = wn[i]; m.visible = wn[i] > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
     },
-    dispose() { api.clear(); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); blob.material.dispose(); root.removeFromParent(); },
+    dispose() { api.clear(); glass.dispose(); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); blob.material.dispose(); root.removeFromParent(); },
   };
-  function emit(kind, mat, color, spin, steer, lit, flat, tyres, ground) {
-    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++; for (const m of k.body) { m.setMatrixAt(i, mat); if (m.userData.tint) m.setColorAt(i, col.setHex(color).multiplyScalar(2.2)); } if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); k.lit++; }
+  function emit(kind, mat, color, spin, steer, lit, flat, tyres, ground, c = null) {
+    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++; for (const m of k.body) { m.setMatrixAt(i, mat); if (m.userData.tint) m.setColorAt(i, col.setHex(color).multiplyScalar(2.2)); } for (const m of k.glass) { m.setMatrixAt(i, mat); m.geometry.attributes.aSlot.array[i] = c ? c.slot : glass.blank; } if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); k.lit++; }
     const bike = kind === 'moto' ? 1 : 0, sc = bike ? 1 : s.r / .35, cap = bike ? 24 : 60, W0 = wheels[bike];
     for (let w = 0; w < spots[kind].length; w++) { if (wn[bike] >= cap) break; const [x, y, z, q, steers] = spots[kind][w], dead = tyres && tyres[bike ? w * 2 : w] <= 0, f = sc * (dead ? .86 : 1); E.set(-spin * q, (q < 0 ? Math.PI : 0) + (steers ? steer : 0), 0); P.set(x, y - (dead ? s.r * .22 : 0), z); T.compose(P, Q.setFromEuler(E), A.set(bike ? 1 : s.tw / .24, f, f)); W.multiplyMatrices(mat, T); for (const m of W0) m.setMatrixAt(wn[bike], W); wn[bike]++; }
     if (ground && bn < CAP * 2) { T.makeScale(s.W * 1.28, 1, s.L * 1.12); W.multiplyMatrices(mat, T); W.elements[13] = .012; blob.setMatrixAt(bn++, W); }
   }
+  // A pane was struck or fell out: `shattered` tells the others, `burst` empties a car of its glass.
+  function shattered(c, pane, point, normal, broken) { if (broken) c.bobV = (c.bobV || 0) - .1; ctx.events.emit('vehicle:glass', { vehicle: c, pane, point, normal, velocity: c.vel, broken }); }
+  function burst(c, share) { for (const g of kinds[c.kind].panes) for (const p of g.panes) if (Math.random() <= share && glass.smash(c, p.id)) { P.set(p.x, (c.spec.belt + c.spec.roof) / 2, p.z).applyMatrix4(c.mat); C.set(p.side ? Math.sign(p.x) : 0, 0, p.side ? 0 : p.id ? 1 : -1).transformDirection(c.mat); shattered(c, p.id, P.clone(), C.clone(), true); } }
   const dirNormal = (c, h) => h.normal ? h.normal.clone() : A.copy(h.direction).negate().clone();
   function crewOut(c, dir) { for (const m of c.crew) if (m.e.alive) m.kill(dir); }
   function wrecked(c, why) { if (c.done) return; c.done = true; api.stats.wrecked++; crewOut(c, why); const by = c.by && ctx.time - c.byAt < 8 ? c.by : why === 'explosion' ? 'explosion' : 'crash'; ctx.vehicles?.grade(c); ctx.events.emit('chase:wreck', { car: c, why, point: c.pos.clone(), by, close: c.pos.distanceTo(ctx.camera.position) < CLOSE }); }

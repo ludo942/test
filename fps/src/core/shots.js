@@ -95,7 +95,10 @@ export function installShots(ctx) {
   });
   // The chase at a given point of the road, with a given set of pursuers: [kind, gap, lane]. after(cars) may then break something.
   const chase = (beat, s, foes, yaw = 0, pitch = 0, n = 70, after, m = 0) => () => { ctx.match.mode = 'mission'; ctx.match.phase = 'chase'; ctx.enemies.clear(); const c = ctx.chase; c.start(beat); c.cars.clear(); ctx.enemies.clear(); c.marks.length = 0; c.hold = true; c.van.s = s; ctx.player.invulnerable = true; ctx.weapons.equip(0); steps(1); const l = foes.map((f) => c.arrive(f[0], f[1], f[2])); steps(n); after?.(l); if (after) steps(m); ctx.player.yaw = c.mount.yaw + yaw * Math.PI / 180; ctx.player.pitch = pitch * Math.PI / 180; };
+  const crack = (l, n) => { const c = l[0], q = [[.02, .06], [-.34, -.1], [.36, .12], [-.12, .18], [.2, -.16], [-.5, .14], [.52, -.08]]; for (let i = 0; i < n; i++) ctx.chase.cars.glass.hit(c, 0, q[i][0], q[i][1], .9); };
   Object.assign(S, {
+    chase_cracks1: chase(1, 520, [['sedan', 10, 1.6]], 0, -2, 40, (l) => crack(l, 1), 2), chase_cracks3: chase(1, 520, [['sedan', 10, 1.6]], 0, -2, 40, (l) => crack(l, 3), 2), chase_cracks6: chase(1, 520, [['sedan', 10, 1.6]], 0, -2, 40, (l) => crack(l, 6), 2),
+    chase_cracks: chase(1, 520, [['sedan', 11, 1.6], ['hatch', 11, 4.2], ['suv', 12, -1.4]], 0, -2, 40, (l) => { crack([l[0]], 3); crack([l[1]], 6); ctx.chase.cars.glass.smash(l[2], 0); }, 2),
     chase_first: chase(0, 361, [['sedan', 12, 1.2]], 0, 0, 27), chase_open: chase(0, 420, [['sedan', 12, 1.2], ['hatch', 24, -3.4]], 0, 0, 100), chase_tunnel: chase(1, 2160, [['sedan', 15, 3.4], ['moto', 9, -1.5], ['moto', 13, .4]]), chase_moto: chase(1, 1780, [['moto', 9, 3], ['moto', 11, -1], ['hatch', 22, 1]]),
     chase_suv: chase(2, 3200, [['suv', 13, 1.8], ['moto', 17, -3]]), chase_crash: chase(0, 900, [['sedan', 13, 1.5], ['hatch', 22, -2.5]], 0, -1, 100, (l) => { l[0].zones.find((z) => z.id === 'tyre0').damage(200, null); l[1].engine = -1; l[1].zones[0].damage(5, null); }, 105),
     chase_exit: chase(2, 4450, [], 0, 1, 40), chase_side: chase(0, 1200, [['hatch', 11, 4]], 38, -2, 100),

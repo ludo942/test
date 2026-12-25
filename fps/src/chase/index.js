@@ -8,6 +8,7 @@ import { createChaseSound } from './sound.js';
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
+const CUSHION = .085;                                                  // hip point of a seat above its cushion
 export const SPEED = 27.5, BURST = { rifle: [4, 6, .095, 6], breach: [2, 3, .3, 9], marks: [1, 2, .5, 13] };
 // Each beat: who comes, how many at once (against the share of the beat already driven), least time between arrivals.
 const PLAN = [
@@ -38,7 +39,7 @@ export function createChase(ctx) {
       drive(0); road.update(van.s); player.mountOn(mount, mount.yaw); if (beat === 0) { arrive('sedan', 12.5, 1.8); nextAt = 7; } else { arrive(beat === 1 ? 'moto' : 'hatch', 26, -1); } cars.update(0, van); crews(0); cars.draw(); ctx.pipeline.snapExposure?.(); events.emit('chase:start', { checkpoint: beat });
     },
     update(dt) {
-      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); ctx.vehicles?.update(dt); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
+      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); ctx.vehicles?.update(dt); for (const c of cars.list) c.man?.e.steer?.(clamp(c.steer * 2.5, -1, 1)); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
       const w = ctx.weapons.current; if (w) w.reserve = Math.max(w.reserve, w.def.reserve);
     },
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
@@ -61,7 +62,7 @@ export function createChase(ctx) {
   }
 
   function arrive(kind, gap, lane) {
-    const spec = KINDS[kind], c = cars.spawn(kind, van.s - gap, lane ?? rnd(-5.6, 5.6), van, { v: van.v + (gap > 40 ? 9 : 0) }); c.home = c.gap = kind === 'moto' ? rnd(9, 15) : spec.boss ? 15 : rnd(12, 19); c.laneAt = rnd(1.5, 4); if (lane == null) c.lane = c.x;
+    const spec = KINDS[kind], c = cars.spawn(kind, van.s - gap, lane ?? rnd(-5.6, 5.6), van, { v: van.v + (gap > 40 ? 9 : 0) }); c.home = c.gap = kind === 'moto' ? rnd(9, 15) : spec.boss ? 15 : rnd(12, 19); c.laneAt = rnd(1.5, 4); if (lane == null) c.lane = c.x; if (kind !== 'moto') driver(c);
     for (const seat of spec.crew) {
       A.set(seat.x, seat.y, seat.z).applyMatrix4(c.mat); const e = ctx.enemies.spawn(A, { frozen: true, kind: seat.kind, yaw: road.path.heading(c.s), pose: { aim: 1, crouch: seat.rider ? 1 : seat.stand ? .15 : .55, lean: seat.lean, carry: 0 } }), r = e.rig, base = Object.getPrototypeOf(r).update, hurt = e.damage; e.health = e.maxHealth = seat.rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c;
       r.update = function (dt, g, f) { return base.call(this, dt, flat, undefined); };          // seated: feet stay on the seat, never on the road
@@ -70,6 +71,12 @@ export function createChase(ctx) {
       e.damage = (n, hit) => { r.vel.copy(c.vel); if (hit?.kind === 'explosion' && hit.source === 'chase' && n < 999) n *= .5; hurt(n, hit); m.wind = Math.max(m.wind, .35); after(); }; c.crew.push(m); marks.push(m);
     }
     return c;
+  }
+  // The man at the wheel. He shares the health of the driver's zone and can be hit directly once the glass is gone.
+  function driver(c) {
+    const [x, y, z] = c.spec.seats[0], e = ctx.enemies.createSoldier({ kind: 'breach', seat: 'driver', anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, zone = c.zones.find((q) => q.id === 'driver'); let out = false;
+    e.vehicle = c; e.health = e.maxHealth = 1e6; c.man = { e, kill(h) { if (out) return; out = true; hurt(1e7, { part: 'torso', point: e.position, direction: h?.direction || c.vel, kind: h?.kind || 'crash', weapon: h?.weapon }); }, gone() { out = true; e.remove(); c.man = null; } };
+    e.damage = (n, h) => { if (h?.kind === 'explosion') return; if (out || c.driver <= 0) return; c.by = 'bullet'; c.byAt = ctx.time; cars.damage(c, zone, n, { ...h, pane: -1, surface: 'flesh', kind: 'flesh' }); };
   }
   const flat = (x, z, y) => y;
 
