@@ -8,7 +8,7 @@ import { createChaseSound } from './sound.js';
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
-const CUSHION = .085;                                                  // hip point of a seat above its cushion
+const CUSHION = .01;                                                   // hip point of a seat above its cushion
 export const SPEED = 27.5, BURST = { rifle: [4, 6, .095, 6], breach: [2, 3, .3, 9], marks: [1, 2, .5, 13] };
 // Each beat: who comes, how many at once (against the share of the beat already driven), least time between arrivals.
 const PLAN = [

@@ -26,7 +26,7 @@ export function createVehicles(ctx) {
         let n = Math.pow(1 - Math.max(0, d - inner) / (radius - inner), 1.35) * damage * (source === 'chase' ? BLAST.chain : heavy && c !== direct ? BLAST.splash : BLAST.vehicle); const struck = c === direct && heavy;
         if (struck) n = Math.max(n * BLAST.direct, c.spec.engine * (c.spec.boss ? BLAST.boss : 1.05)); if (n >= 5) hit.push([c, n, struck]);
       }
-      for (const [c, n, struck] of hit) { A.copy(c.pos); A.y += .7; B.subVectors(A, point).normalize(); ctx.chase.cars.damage(c, c.zones[0], n, { kind: 'explosion', by, source, struck, point: A.clone(), direction: B.clone() }); }
+      for (const [c, n, struck] of hit) { A.copy(c.pos); A.y += .7; B.subVectors(A, point).normalize(); ctx.chase.cars.damage(c, c.zones[0], n, { kind: 'explosion', by, source, struck, spot: struck ? point : null, point: A.clone(), direction: B.clone() }); }
       return hit.length;
     },
     // Where to aim on the armoured car, for the marker.
