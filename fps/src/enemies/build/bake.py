@@ -2,7 +2,7 @@
 from kit import *
 from scipy.spatial import cKDTree
 
-MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic', 'eye']
+MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic', 'eye', 'denim', 'accent', 'solew']
 DENS = {'gun': 1.25, 'gunmag': .9, 'helmet': 1.25, 'goggles': 1.5, 'mask': 1.4, 'visor': 1.4, 'glasses': 1.5, 'cap': 1.3, 'balaclava': 1.3, 'face': 2.2, 'eyes': 2.4, 'gaiter': 1.1, 'platefront': 1.05, 'admin': 1.3, 'plateback': .8, 'pants': .82, 'shirt': .92, 'pack': .75, 'LeftSole': .7, 'RightSole': .7, 'packfront': .85}
 def weights(p):
     o, w = p['lo'], p['w']; a = co(o); n = len(a); M = np.zeros((n, len(ALL)), np.float32)
@@ -64,7 +64,7 @@ def bake(kind, TEX=2048, SS=2):
             g = o.vertex_groups.new(name=ALL[j])
             for v in np.nonzero(M[:, j])[0]: g.add([int(v)], float(M[v, j]), 'REPLACE')
         h = p['hi']; a = h.data.attributes.new('rest', 'FLOAT_VECTOR', 'POINT'); q = co(h); fo = h.data.attributes.get('fold')
-        if fo: z = np.empty(len(q), np.float32); fo.data.foreach_get('value', z); q = q + np.outer(z, (0, 0, 2.4))   # print slips where the cloth is gathered
+        if fo: z = np.empty(len(q), np.float32); fo.data.foreach_get('value', z); q = q + np.outer(z, (0, 0, 1.1))   # print slips where the cloth is gathered
         a.data.foreach_set('vector', q.ravel()); b_ = h.data.attributes.new('tagv', 'FLOAT', 'POINT'); pn = h.data.attributes.get('panel')
         if pn: y = np.empty(len(q), np.float32); pn.data.foreach_get('value', y); b_.data.foreach_set('value', y + np.clip(z / .02 + .5, 0, 1) * .9)
     ao = [dup(p['lo']) for p in P]; aoj = join(ao, 'assembled')
@@ -96,8 +96,21 @@ def bake(kind, TEX=2048, SS=2):
     s.world = s.world or bpy.data.worlds.new('w'); s.world.light_settings.distance = .06; R['cav'] = run('cav', 'AO', TEX, 24, True)[..., 0].astype(np.float16); s.world.light_settings.distance = .5; R['ao'] = run('ao', 'AO', TEX, 40, False)[..., 0].astype(np.float16)
     setco(lo, co(aoj))
     lods = [mesh(lo)]
-    for r in (.36, .11): o = dup(lo); mod(o, 'DECIMATE', ratio=r, use_collapse_triangulate=True); freeze(o); lods.append(mesh(o)); bpy.data.objects.remove(o)
+    n0 = len(lods[0]['idx']) // 3
+    for r in LODS: o = dup(lo); mod(o, 'DECIMATE', ratio=r / n0, use_collapse_triangulate=True); freeze(o); lods.append(mesh(o)); bpy.data.objects.remove(o)
+    lods.append(proxy(lo, lods[0], [i for i, p in enumerate(P) if p['name'] in ('gun', 'gunmag')]))
     log('lods', [len(l['idx']) // 3 for l in lods], [len(l['pos']) for l in lods]); pickle.dump({'maps': R, 'lods': lods, 'points': {a: (np.array(b) + GUNREST).tolist() for a, b in pts.items()}, 'gunrest': GUNREST, 'dens': dens, 'mats': MATS, 'eyes': EYES.tolist()}, open(f'{WORK}/{kind}.pkl', 'wb')); log('done')
+LODS = (16000, 9200, 4400, 2600)                          # the last entry of the file is a closed low shadow hull
+def proxy(lo, full, guns):
+    r = dup(lo); q = np.empty(len(r.data.vertices), np.int32); r.data.attributes['pid'].data.foreach_get('value', q); g = dup(lo); parts = []
+    for o, keep, n in ((r, ~np.isin(q, guns), 760), (g, np.isin(q, guns), 130)):
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(~keep)[0]], context='VERTS'); bm.to_mesh(o.data); bm.free()
+        if o is r: mod(o, 'REMESH', mode='VOXEL', voxel_size=.014)
+        freeze(o); mod(o, 'DECIMATE', ratio=min(1, n / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))), use_collapse_triangulate=True); mod(o, 'TRIANGULATE'); freeze(o); f = np.array([list(p.vertices) for p in o.data.polygons], np.int32); parts.append((co(o) - (normals(o) * .012 if o is r else 0), f, o is g))   # pulled in so it never shades the body it stands for
+    P_, Fs, W_, J_, off = [], [], [], [], 0; gw = np.isin(full['j'][:, 0], [ALL.index(x) for x in ('weapon', 'mag')])
+    for a, f, gun in parts:
+        ix = np.nonzero(gw if gun else ~gw)[0]; _, i = cKDTree(full['pos'][ix]).query(a); i = ix[i]; P_.append(a); W_.append(full['w'][i]); J_.append(full['j'][i]); Fs.append(f + off); off += len(a)
+    bpy.data.objects.remove(r); bpy.data.objects.remove(g); a = np.concatenate(P_); z = np.zeros((len(a), 4), np.float32); z[:, 0] = 1; return {'pos': a, 'nrm': z[:, :3] * 1, 'tan': z, 'uv': z[:, :2] * 0, 'w': np.concatenate(W_), 'j': np.concatenate(J_), 'idx': np.concatenate(Fs).ravel(), 'bones': ALL}
 def mesh(o):
     """Triangulated, vertex-split arrays with MikkTSpace tangents."""
     mod(o, 'TRIANGULATE'); freeze(o); me = o.data; me.calc_tangents(uvmap='uv'); n = len(me.loops); g = lambda src, at, c, t=np.float32: (lambda a: (src.foreach_get(at, a), a.reshape(-1, c) if c > 1 else a)[1])(np.empty(n * c, t)); vi = np.empty(n, np.int32); me.loops.foreach_get('vertex_index', vi); nn, tt, bs, uv = g(me.loops, 'normal', 3), g(me.loops, 'tangent', 3), g(me.loops, 'bitangent_sign', 1), g(me.uv_layers[0].data, 'uv', 2); P = co(o)[vi]; pid = np.empty(len(me.vertices), np.int32); me.attributes['pid'].data.foreach_get('value', pid)

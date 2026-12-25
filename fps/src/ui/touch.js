@@ -20,7 +20,7 @@ export const prefersTouch = () => !!globalThis.matchMedia?.('(pointer: coarse)')
 
 export function createTouch(ctx, { pause, playing }) {
   const { input } = ctx, el = h('div.touch.off'), rootEl = document.getElementById('ui');
-  const base = h('div.t-stick', h('i')), knob = base.firstChild, tip = h('p.t-tip'), btn = {}; let on = false, visible = false, aiming = false, stick = null; const looks = new Map();
+  const base = h('div.t-stick', h('i')), knob = base.firstChild, tip = h('p.t-tip'), btn = {}; let riding = false, on = false, visible = false, aiming = false, stick = null; const looks = new Map();
   const pulse = (a) => { input.set(a, true); setTimeout(() => input.set(a, false), 90); };
   const setAim = (v) => { if (aiming === v) return; aiming = v; if (ctx.settings.adsToggle) pulse('ads'); else input.set('ads', v); flag(btn.ads, 'on', v); };
   const letGo = () => { stick = null; looks.clear(); input.touch.x = input.touch.y = 0; for (const a of ['fire', 'sprint', 'jump', 'crouch', 'grenade', 'interact']) input.set(a, false); if (aiming) setAim(false); base.classList.remove('live', 'run'); base.style.left = base.style.top = knob.style.transform = ''; for (const b of Object.values(btn)) b.classList.remove('down'); };
@@ -43,7 +43,7 @@ export function createTouch(ctx, { pause, playing }) {
   }
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); input.device = 'touch'; try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-    if (e.clientX < innerWidth * .42 && !stick) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY, run: false }; base.style.left = `${e.clientX}px`; base.style.top = `${e.clientY}px`; base.classList.add('live'); }
+    if (e.clientX < innerWidth * .42 && !stick && !ctx.chase?.active) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY, run: false }; base.style.left = `${e.clientX}px`; base.style.top = `${e.clientY}px`; base.classList.add('live'); }
     else looks.set(e.pointerId, [e.clientX, e.clientY]);
   });
   el.addEventListener('pointermove', (e) => { if (stick?.id === e.pointerId) steer(e); else turn(e); });
@@ -64,7 +64,7 @@ export function createTouch(ctx, { pause, playing }) {
     el, get on() { return on; },
     enable() { if (on) return; on = true; input.useTouch = true; rootEl.classList.add('touching'); },
     update() {
-      const v = on && playing(); if (v !== visible) { visible = v; show(el, v); if (!v) letGo(); } if (!v) return;
+      const v = on && playing(), rides = !!ctx.chase?.active; if (rides !== riding) { riding = rides; if (visible) letGo(); } if (v !== visible) { visible = v; show(el, v); if (!v) letGo(); } if (!v) return;
       if (aiming && !ctx.player.alive) setAim(false);
       show(btn.interact, !!rootEl.querySelector('.prompt:not(.off)'));
       const q = ctx.match.streaks || []; show(btn.streak1, !!q[0]?.ready); show(btn.streak2, !!q[1]?.ready); show(tip, innerHeight > innerWidth * 1.3 && ctx.time < 12);
