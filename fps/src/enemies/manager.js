@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { G } from '../core/physics.js';
 import { loadSoldiers } from './soldier.js';
-import { Rig, prepare, clamp, ss } from './rig.js';
+import { Rig, SEATS, prepare, clamp, ss } from './rig.js';
 import { Ragdoll, boneOwners, bulk } from './ragdoll.js';
 import { Brain, Squad, KINDS } from './brain.js';
 import { buildCover } from './cover.js';
 const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: 'regular', aim: 1, react: 1 }, hardened: { id: 'hardened', aim: 1.25, react: .8 }, blacktide: { id: 'blacktide', aim: 1.5, react: .6 } };
 // [part, bone, end bone, radius, extension past the end bone]
 const CAPS = [['head', 'Head', null, .118, 0], ['torso', 'Spine1', 'Neck', .185, -.06], ['torso', 'Hips', 'Spine1', .17, 0], ['arms', 'LeftArm', 'LeftForeArm', .068, 0], ['arms', 'LeftForeArm', 'LeftHand', .055, .1], ['arms', 'RightArm', 'RightForeArm', .068, 0], ['arms', 'RightForeArm', 'RightHand', .055, .1], ['legs', 'LeftUpLeg', 'LeftLeg', .098, 0], ['legs', 'LeftLeg', 'LeftFoot', .075, .05], ['legs', 'RightUpLeg', 'RightLeg', .098, 0], ['legs', 'RightLeg', 'RightFoot', .075, .05]];
-const LOD = { low: [9, 22], medium: [13, 30], high: [17, 40], ultra: [24, 60] };
+// Detail level counted back from the shadow hull (4: 9.2k triangles, 3: 4.4k, 2: 2.6k), and how far it reaches. Only the few nearest get the first one.
+const LOD = { low: [[4, 6.5], [3, 14.5], [2, 1e9]], medium: [[5, 8], [4, 15], [3, 30], [2, 1e9]], high: [[6, 7], [5, 14], [4, 26], [3, 45], [2, 1e9]], ultra: [[6, 13], [5, 28], [4, 48], [3, 1e9]] }, SHADOW = { low: 1, medium: 1, high: 2, ultra: 3 };
 export async function createEnemies(ctx) {
   const { scene, events, player, physics, nav } = ctx, { RAPIER } = physics, models = await loadSoldiers(ctx), kinds = Object.keys(models), list = [], pool = {}, blasts = []; let ids = 0, cover = null, squad = null;
   for (const k of kinds) { const md = models[k]; md.shared = prepare(md); md.shared.owners = boneOwners(md.shared); md.shared.bulk = bulk(md); pool[k] = []; md.shared.caps = CAPS.map(([part, a, b, r, x]) => ({ part, a: md.shared.ix[a], b: b ? md.shared.ix[b] : -1, r, x })); }
@@ -17,27 +18,54 @@ export async function createEnemies(ctx) {
 
   function body(kind) {
     const b = pool[kind].pop(); if (b) { b.rig.reset(); return b; } const md = models[kind], rig = new Rig(md.shared), root = new THREE.Group(); root.name = `enemy_${kind}`;
-    const meshes = md.lods.map((g, i) => { const m = new THREE.SkinnedMesh(g, md.material); m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.visible = i === 0; m.onBeforeRender = () => { const u = md.material.userData.uni.uFade; if (u.value !== root.userData.fade) { u.value = root.userData.fade; md.material.uniformsNeedUpdate = true; } }; return m; });
-    return { rig, root, meshes };
+    const g = md.geometry, m = new THREE.SkinnedMesh(g, md.material), n = md.lods.length, uni = md.material.userData.uni.uFade, use = (k) => { const l = md.lods[Math.max(0, n - k)]; g.setDrawRange(l.start, l.count); }; m.name = `enemy_${kind}`; m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.userData.lod = 4;
+    m.onBeforeRender = () => { use(m.userData.lod); if (uni.value !== root.userData.fade) { uni.value = root.userData.fade; md.material.uniformsNeedUpdate = true; } }; m.onBeforeShadow = (...a) => { THREE.Object3D.prototype.onBeforeShadow.apply(m, a); use(SHADOW[ctx.settings.quality] || 2); };
+    return { rig, root, mesh: m };
   }
-  function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); for (const m of e.meshes) scene.remove(m); if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, meshes: e.meshes }); }
+  function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); scene.remove(e.mesh); if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, mesh: e.mesh }); }
   function newSquad() { cover ||= buildCover(ctx); squad = new Squad(ctx, cover); for (const c of cover) { c.owner = null; c.bad = 0; } }
+  const base = new THREE.Matrix4(), inv = new THREE.Matrix4(), local = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+  // vehicle crews: see "Seated soldiers" in ARCHITECTURE.md
+  function seated(e) {
+    const r = e.rig;
+    e.setSeat = (name, anchor = e.anchor, o = {}) => { if (!name) return e.dismount(e.position.clone(), e.yaw); r.seat = SEATS[name]; if (!r.seat) throw new Error(`unknown seat ${name}`); e.seat = name; e.frozen = e.posed = true; e.anchor = anchor; r.gun = r.seat.hands ? 0 : 1; if (o.position || o.yaw != null || !e.offset) { const p = o.position || [0, 0, 0]; (e.offset ||= new THREE.Matrix4()).makeRotationY(o.yaw || 0).setPosition(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); } e.last = null; ride(e, 0); return e; };
+    e.aimAt = (p) => { if (p) (e.target ||= new THREE.Vector3()).copy(p); e.aiming = !!p; return e; };
+    e.steer = (x) => { r.steer += (clamp(x, -1, 1) - r.steer) * .2; };
+    // one shot at `end` (default: where the rifle points). hit: true also wounds the player. Returns false while the rifle is not up.
+    e.fire = (end, hit = false, dmg) => { if (!e.alive || r.seat?.hands || r.aim < .8 || r.reload >= 0) return false; const k = KINDS[e.kind], origin = r.point('muzzle', new THREE.Vector3()), to = end ? end.clone() : origin.clone().addScaledVector(r.forward(C), 90); r.recoil(e.kind === 'rifle' ? 1 : 2.1); events.emit('enemy:fire', { enemy: e, origin, muzzle: origin, end: to, hit, weapon: k.weapon, direction: to.clone().sub(origin).normalize() }); if (hit) player.damage(dmg ?? k.dmg, origin); return true; };
+    e.reload = () => { if (r.reload < 0) { r.reload = 0; events.emit('enemy:reload', { enemy: e, duration: KINDS[e.kind].reload }); } };
+    e.eject = (v) => { if (e.doll) return; e.damage(1e9, { part: 'torso', ragdoll: true, velocity: v }); if (!e.doll) fall(e, null, v); };
+    e.remove = () => { const i = list.indexOf(e); if (i >= 0) { drop(e); list.splice(i, 1); } };
+    e.dismount = (pos, yaw = e.yaw) => { r.seat = null; r.gun = 1; r.bq = r.bp = undefined; e.seat = null; e.anchor = null; e.aiming = false; e.position.copy(pos); r.vel.set(0, 0, 0); r.place(e.position, yaw); r.steer = 0; e.homeYaw = yaw; e.frozen = e.posed = false; if (!squad) { newSquad(); squad.diff = e.diff; } e.brain ||= new Brain(ctx, squad, e, e.diff); e.brain.last.copy(e.position); squad.report(player.position, false, 4); return e; };
+    return e;
+  }
+  function fall(e, hit, v) { const r = e.rig; r.seat && (r.seat = null); r.gun = 1; if (v) r.vel.copy(v); e.doll = new Ragdoll(ctx, r, r.vel, hit); e.anchor = null; }
+  function ride(e, dt) {
+    const r = e.rig, a = e.anchor; if (a) { a.updateWorldMatrix(true, false); base.copy(a.matrixWorld).multiply(e.offset); r.setBase(base); } else if (!r.bq) r.setBase(base.copy(e.offset).setPosition(e.position));
+    if (e.last && dt > 0) A.subVectors(r.bp, e.last).divideScalar(dt), A.lengthSq() < 1e4 && r.vel.lerp(A, Math.min(1, dt * 8)); (e.last ||= new THREE.Vector3()).copy(r.bp); e.position.copy(r.bp); e.position.y -= .72; A.set(0, 0, -1).applyQuaternion(r.bq); e.yaw = Math.atan2(-A.x, -A.z);
+    const k = 1 - Math.exp(-7 * dt), aim = e.alive && e.aiming && !r.seat.hands; r.aim += ((aim ? 1 : 0) - r.aim) * k; if (!e.alive) r.slump += (1 - r.slump) * (1 - Math.exp(-6 * dt)); if (r.reload >= 0 && (r.reload += dt / KINDS[e.kind].reload) >= 1) r.reload = -1;
+    let y = r.steer * .25, p = 0; if (e.target && e.aiming) { inv.compose(r.bp, r.bq, N.set(1, 1, 1)).invert(); A.copy(e.target).applyMatrix4(inv); A.y -= .55; y = Math.atan2(-A.x, -A.z); p = Math.atan2(A.y, Math.hypot(A.x, A.z)); } if (r.seat.hands) { y = clamp(y, -.9, .9); p = clamp(p, -.2, .2); }
+    r.aimYaw = Math.atan2(Math.sin(r.aimYaw), Math.cos(r.aimYaw)); y = clamp(y, -2.5, 2.5); r.aimYaw += (y - r.aimYaw) * (1 - Math.exp(-11 * dt)); r.aimPitch += (clamp(p, -.7, .8) - r.aimPitch) * (1 - Math.exp(-11 * dt)); const v = B.copy(r.vel); r.vel.set(0, 0, 0); r.yaw = 0; r.update(dt || 1 / 60, null); r.vel.copy(v);
+  }
   const api = { list, models, usesDifficulty: false, difficulty: DIFF.regular, get alive() { return list.filter((e) => e.alive); }, get squad() { return squad; }, get cover() { return (cover ||= buildCover(ctx)); },
     // opts: { frozen, yaw, kind: 'rifle' | 'breach' | 'marks', difficulty, pose: { aim, crouch, carry, lean, velocity } }
     spawn(pos, opts = {}) {
-      const n = ids++, w = opts.wave || ctx.match?.wave || 1, kind = models[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', diff = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty; if (!squad) newSquad(); squad.diff = diff; const { rig, root, meshes } = body(kind);
-      root.position.copy(pos); root.userData.fade = 1; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; for (const m of meshes) { m.castShadow = true; scene.add(m); }
-      const e = { id: ids, isEnemy: true, kind, root, rig, meshes, health: KINDS[kind].hp, maxHealth: KINDS[kind].hp, weapon: KINDS[kind].weapon, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
+      const n = ids++, w = opts.wave || ctx.match?.wave || 1, kind = models[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', diff = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty; if (!opts.rides) { if (!squad) newSquad(); squad.diff = diff; } const { rig, root, mesh } = body(kind);
+      root.position.copy(pos); root.userData.fade = 1; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; mesh.castShadow = true; scene.add(mesh);
+      const e = { id: ids, isEnemy: true, kind, root, rig, mesh, health: KINDS[kind].hp, maxHealth: KINDS[kind].hp, weapon: KINDS[kind].weapon, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
         eye(o) { return rig.local(rig.sh.ix.Head, 0, .09, -.11, o); }, muzzle(o = new THREE.Vector3()) { return rig.point('muzzle', o); },
         damage(amount, hit) {
           if (!e.alive || !(amount > 0)) return; e.health -= amount; const dead = e.health <= 0; events.emit('enemy:hit', { enemy: e, amount, part: hit?.part, point: hit?.point, direction: hit?.direction, killed: dead });
           if (!dead) { if (hit?.direction) rig.flinch(hit.part, hit.direction, clamp(amount / 34, .4, 1.6)); e.brain?.hurt(hit?.direction); return; }
-          e.alive = false; e.deadAt = ctx.time; if (e.brain?.cov) e.brain.cov.owner = null; squad?.release(e.brain); if (rig.toss > 0 && rig.toss < .5) toss(e, true); e.doll = new Ragdoll(ctx, rig, rig.vel, hit); for (const b of squad?.members || []) if (b !== e.brain && b.e.alive && !b.e.frozen && b.e.position.distanceTo(e.position) < 14) { b.aware = 1; if (hit?.direction) squad.report(player.position, false, 4); }
+          e.alive = false; e.deadAt = ctx.time; if (e.brain?.cov) e.brain.cov.owner = null; squad?.release(e.brain); if (rig.toss > 0 && rig.toss < .5) toss(e, true); if (rig.seat && !rig.seat.falls && !hit?.ragdoll) { rig.toss = rig.reload = -1; } else fall(e, hit, hit?.velocity); for (const b of squad?.members || []) if (b !== e.brain && b.e.alive && !b.e.frozen && b.e.position.distanceTo(e.position) < 14) { b.aware = 1; if (hit?.direction) squad.report(player.position, false, 4); }
           events.emit('enemy:death', { enemy: e, part: hit?.part, point: hit?.point, direction: hit?.direction, weapon: hit?.weapon, kind: hit?.kind });
         } };
       if (opts.pose) { const p = opts.pose; Object.assign(rig, { aim: p.aim ?? 0, crouch: p.crouch ?? 0, tuck: p.tuck ?? 0, carry: p.carry ?? 0, lean: p.lean ?? 0 }); if (p.velocity) rig.vel.copy(p.velocity); if (p.reload != null) rig.reload = p.reload; if (p.aimYaw != null) rig.aimYaw = p.aimYaw; e.posed = true; } else if (e.frozen) rig.aim = .0;
+      e.diff = diff; seated(e); if (opts.rides) { list.push(e); return e; }
       e.brain = new Brain(ctx, squad, e, diff); if (!e.frozen && ctx.time - squad.knownAt > 20) squad.report(player.position, false, 9); list.push(e); rig.update(1 / 60, ground); return e;
     },
+    // one soldier for a vehicle: { kind, seat, anchor: Object3D, position: [x,y,z] | Vector3, yaw, difficulty }
+    createSoldier(o = {}) { const e = api.spawn(A.set(0, -50, 0).clone(), { kind: o.kind || 'rifle', difficulty: o.difficulty, frozen: true, pose: {}, rides: true }); return e.setSeat(o.seat || 'passenger', o.anchor, o); },
     clear() { for (const e of list) drop(e); list.length = 0; for (const b of blasts) { scene.remove(b.object); physics.remove(b.rec); } blasts.length = 0; squad = null; },
     raycast(o, d, max = 500) {
       let best = null, bt = max; for (const e of list) {
@@ -51,9 +79,10 @@ export async function createEnemies(ctx) {
     update(dt) {
       ctx.frame & 1 || (pm.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse), frustum.setFromProjectionMatrix(pm)); squad?.update(); const lim = LOD[ctx.settings.quality] || LOD.high, cam = ctx.camera.position, zoom = 65 / ctx.camera.fov;
       for (let i = list.length - 1; i >= 0; i--) {
-        const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), rank = nearer(e), lod = dist < lim[0] - (e.lod === 0 ? 0 : 1) && rank < (e.lod === 0 ? 5 : 4) ? 0 : dist < lim[1] - (e.lod === 2 ? 2 : 0) ? 1 : 2; if (lod !== e.lod || !e.meshes[lod].visible) { e.lod = lod; e.meshes.forEach((m, k) => { m.visible = k === lod; }); } const mesh = e.meshes[lod]; mesh.boundingSphere.center.copy(sph.center);
+        const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), rank = nearer(e), mesh = e.mesh; let l = 0; while (dist > lim[l][1] - (e.lod > l ? .8 : 0) || l === 0 && rank > 2) l++; e.lod = l; mesh.userData.lod = lim[l][0]; mesh.boundingSphere.center.copy(sph.center);
+        if (r.seat) { ride(e, dt); continue; }            // riding, or slumped in the seat until the vehicle goes
         if (!e.alive) {
-          const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) for (const m of e.meshes) m.castShadow = false; if (age > 13) { drop(e); list.splice(i, 1); } continue;
+          const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) e.mesh.castShadow = false; if (age > 13) { drop(e); list.splice(i, 1); } continue;
         }
         if (!e.frozen) e.brain.update(dt); else if (!e.posed) { r.vel.set(0, 0, 0); const w = wrapTo(e, player.position); r.aimYaw = e.homeYaw + clamp(w, -.5, .5); r.yaw = e.homeYaw; r.aim += (.0 - r.aim) * .1; }
         e.position.x += r.vel.x * dt; e.position.z += r.vel.z * dt;
@@ -84,7 +113,7 @@ export async function createEnemies(ctx) {
   events.on('weapon:fire', (e) => hear(player.position, e.weapon?.suppressed ? 18 : 60)); events.on('player:footstep', (e) => hear(player.position, player.crouching ? 2 : e.sprinting ? 15 : 7)); events.on('explosion', (e) => { if (e.source !== 'enemy') hear(e.point, 40); }); events.on('player:spawn', () => { if (squad) { squad.knownAt = Math.min(squad.knownAt, ctx.time - 12); squad.stillAt = ctx.time; } });
   events.on('match:quit', () => api.clear());
   // draw every soldier once, far below the map, so the first wave does not hitch on shader and texture uploads
-  const warm = kinds.map((k) => { const b = body(k); b.rig.place(new THREE.Vector3(0, -80, 0), 0); b.rig.update(1 / 60); b.root.userData.fade = 1; for (const m of b.meshes) { m.visible = true; m.frustumCulled = false; scene.add(m); } return b; }); let warmed = 0; const tick = api.update;
-  api.update = (dt) => { if (warmed++ > 1) { warm.forEach((b, i) => { for (const m of b.meshes) { scene.remove(m); m.frustumCulled = true; } pool[kinds[i]].push(b); }); api.update = tick; } tick(dt); };
+  const warm = kinds.map((k) => { const b = body(k); b.rig.place(new THREE.Vector3(0, -80, 0), 0); b.rig.update(1 / 60); b.root.userData.fade = 1; b.mesh.frustumCulled = false; scene.add(b.mesh); return b; }); let warmed = 0; const tick = api.update;
+  api.update = (dt) => { if (warmed++ > 1) { warm.forEach((b, i) => { scene.remove(b.mesh); b.mesh.frustumCulled = true; pool[kinds[i]].push(b); }); api.update = tick; } tick(dt); };
  return api;
 }

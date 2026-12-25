@@ -121,9 +121,9 @@ export const RECIPES = {
     float ck=rm(fbm2(uv+vec2(wob,0),ivec2(50,2),2,.5,11),.6,.75); s.h-=.003*ck; s.a*=1.-.6*ck; float di=rm(fbm(uv,5,6,12),.1,.9); s.a=mix(s.a,s.a*vec3(.48,.44,.40),di*.6); float sm=scr(uv,ivec2(4,5),.4,1.5,1.5,.05,13); s.a*=1.-.3*sm;` },
   // Paris facade stone: courses of 0.5 m, tight joints, soft weathering, chisel marks and rain runs under the ledges
   limestone: { tile: 4, res: 2048, ao: 1.1, height: [-.012, .004], glsl: `
-    vec2 g=uv*vec2(4.,8.); float row=floor(g.y); g.x+=.5*mod(row,2.); vec4 h=hs(ivec2(floor(g)),ivec2(4,8),3); vec2 f=fract(g), q=(abs(f-.5)-.5)*vec2(1.,.5); q+=.0012*vec2(fbm(uv,40,4,1),fbm(uv,40,4,2)); float d=-max(q.x,q.y), br=rm(d,.0035,.0085);
+    vec2 g=uv*vec2(4.,8.); float row=floor(g.y); g.x+=.5*mod(row,2.); vec4 h=hs(ivec2(floor(g)),ivec2(4,8),3); vec2 f=fract(g), q=(abs(f-.5)-.5)*vec2(1.,.5); q+=.0012*vec2(fbm(uv,40,4,1),fbm(uv,40,4,2)); float d=-max(q.x,q.y), br=rm(d,.002,.006);
     float cl=fbm(uv,3,5,4), fi=fbm(uv,130,4,5), mo=fbm(uv,18,5,6); vec3 st=mix(mix(hx(0xa5967a),hx(0xc4b595),h.x),hx(0xb5aa92),h.y*.6)*(1.+.07*mo+.06*fi+.10*(h.z-.5));
-    s.a=mix(st*.52,st,br); s.r=mix(.95,.84,br)+.03*fi; s.h=mix(-.008,.0012*(h.w-.5)+.0006*mo+.0004*fi,br); float pk=pits(uv,70,.36,.35,7)*br; s.h-=.0016*pk; s.a*=1.-.28*pk;
+    s.a=mix(st*.68,st,br); s.r=mix(.95,.84,br)+.03*fi; s.h=mix(-.008,.0012*(h.w-.5)+.0006*mo+.0004*fi,br); float pk=pits(uv,70,.12,.35,7)*br*rm(cl,.05,.5); s.h-=.0012*pk; s.a*=1.-.14*pk;
     float so=rm(cl+.35*mo,-.05,.9); s.a=mix(s.a,s.a*vec3(.62,.58,.52),so*.6); float dr=drip(uv,ivec2(15,2),.6,.35,15).x; s.a*=mix(vec3(1),vec3(.62,.58,.52),dr*.55); float ch=br*rm(fbm(uv,26,4,8)+.8*(1.-rm(d,.0,.016)),1.02,1.2); s.h-=.004*ch; s.a=mix(s.a,s.a*1.14,ch);` },
   // granite setts laid in arcs that fit a 3 m tile; joints hold sand and water
   setts: { tile: 3, res: 2048, ao: 1.5, height: [-.014, .006], glsl: `
