@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from '../core/physics.js';
 import { FRAG } from '../weapons/defs.js';
 
+const SHELL = .3;                                                       // share of a blast that reaches somebody inside the van
 const BLAST = { id: 'grenade', name: 'Frag grenade', class: 'explosive' };
 
 function buildFrag() {
@@ -23,14 +24,14 @@ export function createGrenades(ctx) {
       const g = { rec, object: m, position: m.position, fuse, source, last: new THREE.Vector3().copy(velocity), bounces: 0, quiet: 0 }; live.push(g); events.emit('grenade:throw', { grenade: g, object: m, body: rec.body, origin: m.position.clone(), velocity: v.copy(velocity).clone(), fuse, source }); return g;
     },
     // Damage by distance and line of sight from several body points. Also usable for barrels and scripted blasts.
-    explode(position, { radius = FRAG.radius, inner = FRAG.inner, damage = FRAG.damage, source = 'world', kind = 'frag' } = {}) {
+    explode(position, { radius = FRAG.radius, inner = FRAG.inner, damage = FRAG.damage, source = 'world', kind = 'frag', direct = null } = {}) {
       const c = position.clone(); c.y += .12; const fall = (d) => d >= radius ? 0 : Math.pow(1 - Math.max(0, d - inner) / (radius - inner), 1.35) * damage, list = [];
       for (const e of ctx.enemies?.list ?? []) { if (!e.alive) continue; const n = exposure(c, e.position, [1.55, 1.1, .4]); a.copy(e.position); a.y += 1; const d = a.distanceTo(c), hurt = fall(d) * n; if (hurt >= 1) list.push([e, hurt, a.clone(), v.subVectors(a, c).normalize().clone()]); }
-      if (ctx.chase?.active) for (const k of ctx.chase.cars.list) { a.copy(k.pos); a.y += .7; const d = Math.max(0, a.distanceTo(c) - 1.2), hurt = fall(d) * (source === 'chase' ? 1.2 : 2.6); if (hurt >= 5 && !k.blown) k.zones[0].damage(hurt, { point: a.clone(), direction: v.subVectors(a, c).normalize().clone(), kind: 'explosion', source }); }
       const p = ctx.player, seen = p.alive ? exposure(c, p.position, [p.eye, p.eye * .6, .25]) : 0; a.copy(p.position); a.y += p.eye * .6; const self = fall(a.distanceTo(c)) * seen;
       ctx.fx?.explosion?.(position.clone(), radius); events.emit('explosion', { point: position.clone(), radius, damage, source, kind });
       for (const [e, hurt, point, direction] of list) e.damage(hurt, { part: 'torso', point, direction, kind: 'explosion', weapon: BLAST, source });
-      if (self >= 1) p.damage(self, position.clone(), 'explosion');
+      ctx.vehicles?.blast(position, { radius, inner, damage, source, kind, direct });
+      if (self >= 1) p.damage(self * (p.mount ? SHELL : 1), position.clone(), 'explosion');
     },
     clear() { for (const g of live) drop(g); live.length = 0; },
     update(dt) { for (let i = live.length - 1; i >= 0; i--) { const g = live[i]; if ((g.fuse -= dt) > 0) continue; live.splice(i, 1); drop(g); api.explode(g.position, { source: g.source }); } },

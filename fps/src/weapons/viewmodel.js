@@ -4,15 +4,15 @@ import { buildVolume } from './models/volume.js';
 import { buildDecals } from './models/decals.js';
 import { reflexGlass, scopeGlass, objectiveGlass } from './models/glass.js';
 import { loadHand, Hand, clothMaterial, CHAIN } from './models/hand.js';
-import { buildWatch, buildGrenade } from './models/props.js';
+import { buildWatch, buildGrenade, buildC4, buildDetonator } from './models/props.js';
 import kestrel from './models/kestrel.js';
-import { RIGS } from './viewmodel-rigs.js';
+import { RIGS, HELD } from './viewmodel-rigs.js';
 import GRIPS from './viewmodel-grips.js';
 import { Spring, sampleTrack, wrist, solveGrip, smooth, smoother, clamp01, damp } from './viewmodel-anim.js';
 
 const { Vector3, Quaternion, Matrix4, Euler, MathUtils } = THREE;
 const MODELS = { kestrel };
-const MOD = import.meta.glob('./models/{marten,swift,heron}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
+const MOD = import.meta.glob('./models/{marten,swift,heron,pelican}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
 
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
@@ -22,7 +22,10 @@ export async function createViewmodel(ctx) {
   const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
   const R = arm(false), L = arm(true); const watch = new THREE.Mesh(buildWatch(), mats.make(empty, { dust: .4 })); watch.castShadow = watch.receiveShadow = true; watch.position.y = .026; L.s.add(watch);
-  const nade = new THREE.Mesh(buildGrenade(), mats.make(empty)); nade.castShadow = nade.receiveShadow = true; nade.visible = false; nade.matrixAutoUpdate = false; root.add(nade); const nadeSeat = new Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.PI, 0, -.5)).setPosition(.040, -.082, -.004);
+  // Things held in the left hand. seat: the object in the hand's frame; grip: the hand in the object's frame.
+  const lamp = () => { const m = new THREE.Mesh(new THREE.CircleGeometry(.0042, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, .5, .3) })); m.visible = false; return m; }, item = (geos, seat) => { const o = new THREE.Group(); for (const g of geos) { const m = new THREE.Mesh(g, mats.make(empty)); m.castShadow = m.receiveShadow = true; o.add(m); } o.visible = false; o.matrixAutoUpdate = false; root.add(o); return { o, seat }; }, held = {}, HG = {};
+  for (const n in HELD) { const q = HELD[n], B = GRIPS[n]?.mag, M = B ? new Matrix4().fromArray(B.m) : wrist(q.p, q.f, q.d, true), geos = n === 'c4' ? [buildC4()] : Object.values(buildDetonator()); HG[n] = { m: M, pose: B ? Float32Array.from(B.pose) : solveGrip(L.h, M, buildVolume(geos).dist, q.solve) }; const p = held[n] = item(geos, M.clone().invert()), l = p.lamp = lamp(); l.position.set(...(n === 'c4' ? [.018, .012, .0326] : [-.011, .0535, .0282])); p.o.add(l); }
+  held.nade = item([buildGrenade()], new Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.PI, 0, -.5)).setPosition(.040, -.082, -.004));
 
   function build(id) {
     const d = MODELS[id](), K = RIGS[id], geos = {}, group = new THREE.Group(), parts = {}; for (const k in d.parts) geos[k] = d.parts[k].build();
@@ -30,8 +33,8 @@ export async function createViewmodel(ctx) {
     for (const k in geos) { const p = parts[k] = new THREE.Group(), m = new THREE.Mesh(geos[k], k === 'mag' ? loose : main); m.castShadow = m.receiveShadow = true; const pv = d.pivots?.[k]; if (pv) { p.position.set(...pv).multiplyScalar(.001); m.position.copy(p.position).negate(); } p.userData.home = p.position.clone(); p.add(m); if (dec[k]) { dec[k].position.copy(m.position); p.add(dec[k]); } group.add(p); }
     const spare = parts.mag.clone(); spare.visible = false; group.add(spare); const glass = d.glass.map((s) => { const q = (s.kind === 'scope' ? scopeGlass : reflexGlass)(s, s.style); (s.part ? parts[s.part] : group).add(q.group); if (s.kind === 'scope') group.add(objectiveGlass({ r: s.rf, y: s.y, uFront: s.uFront })); return q; });
     // grips are baked by build/grips.mjs; unbaked ones are solved here
-    const G = {}; for (const n in K.grips) { const q = K.grips[n], left = n !== 'right', H = left ? L.h : R.h, B = GRIPS[id]?.[n], M = B ? new Matrix4().fromArray(B.m) : wrist(q.p, q.f, q.d, left); G[n] = { m: M, pose: B ? Float32Array.from(B.pose) : q.pose ? Float32Array.from(q.pose) : solveGrip(H, M, vol.dist, q.solve) }; }
-    group.visible = false; rig.add(group); const s = d.sight, ads = new Vector3(0, -s.y * .001, s.u * .001 - s.eye * .001); return { id, d, K, group, parts, spare, glass, G, vol, main, loose, ads, tri, lastRound: 1 };
+    const G = {}; for (const n in K.grips) { const q = K.grips[n], left = n !== 'right', H = left ? L.h : R.h, B = GRIPS[id]?.[n], M = B ? new Matrix4().fromArray(B.m) : wrist(q.p, q.f, q.d, left); G[n] = { m: M, pose: B ? Float32Array.from(B.pose) : q.pose ? Float32Array.from(q.pose) : solveGrip(H, M, vol.dist, q.solve) }; } Object.assign(G, HG);
+    group.visible = false; rig.add(group); const s = d.sight, ads = new Vector3(-(s.x || 0) * .001, -s.y * .001, s.u * .001 - s.eye * .001); return { id, d, K, group, parts, spare, glass, G, vol, main, loose, ads, tri, lastRound: 1 };
   }
   for (const id in MODELS) if (RIGS[id]) guns[id] = build(id);
 
@@ -46,9 +49,11 @@ export async function createViewmodel(ctx) {
     root, guns, hands: { left: L.h, right: R.h }, eject: { position: new Vector3(), velocity: new Vector3(), length: .045, radius: .0048 }, throwAt: .56,
     get weapon() { return gun.id; }, get action() { return act?.name || null; }, get busy() { return !!act; }, get boltTime() { return boltT; },
     setWeapon(d) { def = d; const g = guns[d.id] || guns.kestrel; if (!root.userData.ready) { root.userData.ready = true; show(g); equipT = 1; return; } if (g === gun && !pending) { equipT = 0; return; } pending = g; holster = Math.max(holster, .001); act = null; },
-    fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; vm.ejectWorld(vm.eject); },
+    fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; if (!K.single) vm.ejectWorld(vm.eject); },
     reload(duration, e) { play(e ? 'reloadEmpty' : 'reload', duration); empty_ = e; },
-    inspect() { if (!act) play('inspect'); }, melee() { play('melee'); }, mantle(d) { play('mantle', d); }, throwGrenade() { play('grenade'); }, cancel() { act = null; },
+    inspect() { if (!act) play('inspect'); }, melee() { play('melee'); }, mantle(d) { play('mantle', d); }, throwGrenade() { play('grenade'); },
+    // Charge and detonator. play holds at the action's `hold` until release() (throw) or lower() (put away).
+    hold: { led: false, pressing: false, play(n, d) { play(n, d); act.held = true; vm.hold.pressing = false; }, release() { if (act?.held) { act.held = false; act.t = act.ev = Math.max(act.t, act.A.hold); } }, lower() { vm.hold.release(); }, press() { vm.hold.pressing = true; push = 1; jolt.hit(0, -.06, .03, -.4, .1, .1); }, stop() { if (act?.A.hold) act = null; vm.hold.pressing = false; } }, cancel() { act = null; },
     // Screen-accurate world position: same NDC as seen through the view camera, same depth.
     toWorld(o) { const c = ctx.camera, k = Math.tan(MathUtils.degToRad(c.fov) / 2) / c.zoom / (Math.tan(MathUtils.degToRad(ctx.viewCamera.fov) / 2) / ctx.viewCamera.zoom); o.x *= k; o.y *= k; return o.applyMatrix4(c.matrixWorld); },
     muzzleWorld(o = new Vector3()) { return vm.toWorld(vm.muzzleView(o)); },
@@ -56,7 +61,7 @@ export async function createViewmodel(ctx) {
     ejectWorld(e) { const d = gun.d; vm.toWorld(e.position.set(...d.eject).multiplyScalar(.001).applyMatrix4(GM)); e.velocity.set(...d.ejectDir).normalize().multiplyScalar(2.6 + Math.random() * .9); turn(turn(e.velocity, GM), ctx.camera.matrixWorld); e.length = d.caseMm * .001; e.radius = d.caseR * .001; return e; },
     update, dispose() { mats.dispose(); root.removeFromParent(); },
   };
-  let lastAds = 0;
+  let lastAds = 0, push = 0;
   function play(name, dur) { const A = gun.K.actions[name]; if (!A) return; act = { name, t: 0, dur: dur || A.dur, A, ev: 0, stage: 0 }; gun.spare.visible = false; }
   function turn(o, m) { const l = o.length(); return o.transformDirection(m).multiplyScalar(l); }
 
@@ -67,6 +72,7 @@ export async function createViewmodel(ctx) {
     if (pending) { holster += dt / .16; if (holster >= 1) { show(pending); pending = null; holster = 0; equipT = 0; } } else if (equipT < 1) equipT = Math.min(1, equipT + dt / equipDur);
     if (act) { act.t += dt / act.dur; for (const e of act.A.events || []) if (act.t >= e.t && act.ev < e.t) { if (e.jolt) jolt.hit(...e.jolt); if (e.shake) kick.hit(...e.shake); } act.ev = act.t; if (act.t >= 1) { act = null; gun.spare.visible = false; dirty = 1; } }
     if (s.cooking && !act) play('grenade'); if (act?.name === 'grenade' && s.cooking && act.t > .40) act.t = act.ev = .40;
+    if (act?.held && act.t > act.A.hold) act.t = act.ev = act.A.hold; push = damp(push, vm.hold.pressing && act ? 1 : 0, 30, dt); if (!act) vm.hold.pressing = false;
     const A = act?.A, at = act ? act.t : 0, calm = 1 - ads;
     w.sprint = damp(w.sprint, s.sprinting && !act && ads < .1 && !(s.firing) ? 1 : 0, s.sprinting ? 9 : 13, dt); w.tac = damp(w.tac, s.tacSprint && s.sprinting && !act ? 1 : 0, 8, dt); w.slide = damp(w.slide, s.sliding ? 1 : 0, 10, dt); w.crouch = damp(w.crouch, s.crouching ? 1 : 0, 9, dt); w.air = damp(w.air, grounded ? 0 : 1, 7, dt); w.mantle = damp(w.mantle, s.mantling ? 1 : 0, 12, dt);
     if (!wasGround && grounded) { const k = MathUtils.clamp((s.landSpeed ?? 5) / 6, .3, 1.8) * (1 - .55 * ads); jolt.hit(0, -.34 * k, .05 * k, -1.5 * k, .1, .5 * k); } if (wasGround && !grounded) jolt.hit(0, -.12 * (1 - .6 * ads), 0, .5 * (1 - .6 * ads), 0, -.4 * (1 - .6 * ads)); wasGround = grounded;
@@ -93,8 +99,8 @@ export async function createViewmodel(ctx) {
     // right hand rides the weapon; the left follows its own keys
     R.m.multiplyMatrices(GM, gun.G.right.m); R.pose.set(gun.G.right.pose); R.pose[7] += trig * .10; R.pose[5] += trig * .03;
     const F0 = gun.G.fore; if (A?.left) leftKeys(A.left, at); else { m1.copy(F0.m); L.m.multiplyMatrices(GM, m1); L.pose.set(F0.pose); if (w.tac > .01) { m2.compose(v3.set(-.20 + c * .02, -.27 + Math.abs(sn) * .03, -.34 - sn * .10), q1.setFromEuler(E.set(-.5 - sn * .3, .35, .5, 'YXZ')), s1.set(1, 1, 1)); mixM(m3, L.m, m2, smoother(w.tac)); L.m.copy(m3); } }
-    if (A?.mag) magazine(A, at); else if (dirty) { pt.mag.matrixAutoUpdate = true; pt.mag.position.copy(pt.mag.userData.home); pt.mag.quaternion.identity(); pt.mag.visible = true; gun.loose.userData.u.uAO.value = 1; dirty = 0; }
-    nade.visible = !!(A?.nade && at > A.nade[0] && at < A.nade[1]); if (nade.visible) { nade.matrix.multiplyMatrices(L.m, nadeSeat); }
+    if (A?.mag) magazine(A, at); else if (dirty) { pt.mag.matrixAutoUpdate = true; pt.mag.position.copy(pt.mag.userData.home); pt.mag.quaternion.identity(); pt.mag.visible = true; gun.loose.userData.u.uAO.value = 1; dirty = 0; } if (K.single && !A?.mag) pt.mag.visible = ammo > 0;
+    let have = null; if (A?.prop) for (const [k, n] of A.prop) if (at >= k) have = n; for (const n in held) { const p = held[n]; p.o.visible = n === have; if (n !== have) continue; p.o.matrix.multiplyMatrices(L.m, p.seat); p.o.matrixWorldNeedsUpdate = true; if (p.lamp) p.lamp.visible = n === 'c4' ? (time * 3.2) % 1 < .35 : push > .3 || (time * 1.4) % 1 < .5; if (n === 'det') { p.o.children[1].position.y = -.0034 * push; L.pose[3] += .22 * push; L.pose[4] += .16 * push; } }
     // behind a sidearm the wrists drop out of the sight picture, pivoting about the grip
     if (K.adsDrop && e > 0 && !act) { m1.makeTranslation(0, -.075, .035).multiply(m2.makeRotationX(K.adsDrop * e)).multiply(m2.makeTranslation(0, .075, -.035)); m2.multiplyMatrices(GM, m1).multiply(GI); R.m.premultiply(m2); L.m.premultiply(m2); }
     for (const a of [R, L]) limb(a, a === L);
@@ -105,7 +111,7 @@ export async function createViewmodel(ctx) {
     // forearm leaves the wrist between the hand axis and the elbow line so the joint never folds
     { const an = Math.acos(MathUtils.clamp(Y.dot(v2), -1, 1)); Y.lerp(v2, an > .01 ? Math.min(.86, .72 / an) : 0).normalize(); } v3.copy(Y).applyQuaternion(q1.setFromRotationMatrix(a.m).invert()); a.h.bend(v3.x, v3.y, v3.z, .72); a.h.apply(a.pose); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); a.s.matrix.makeBasis(X, Y, Z).setPosition(v.x + Y.x * .009, v.y + Y.y * .009, v.z + Y.z * .009); a.s.matrixWorldNeedsUpdate = true;
   }
-  const frame = (k, out) => { if (k.cam) { out.compose(v.set(...k.cam), q1.setFromEuler(E.set(...k.rot, 'YXZ')), s1.set(1, 1, 1)); return; } const g = gun.G[k.g]; m1.copy(g.m); if (k.p) { m1.elements[12] += k.p[0] * .001; m1.elements[13] += k.p[1] * .001; m1.elements[14] += k.p[2] * .001; } if (k.r) { m3.makeRotationFromEuler(E.set(...k.r, 'YXZ')); m1.multiply(m3); } out.multiplyMatrices(GM, m1); };
+  const frame = (k, out) => { if (k.cam) { out.compose(v.set(...k.cam), q1.setFromEuler(E.set(...k.rot, 'YXZ')), s1.set(1, 1, 1)); if (k.o) out.multiply(gun.G[k.o].m); return; } const g = gun.G[k.g]; m1.copy(g.m); if (k.p) { m1.elements[12] += k.p[0] * .001; m1.elements[13] += k.p[1] * .001; m1.elements[14] += k.p[2] * .001; } if (k.r) { m3.makeRotationFromEuler(E.set(...k.r, 'YXZ')); m1.multiply(m3); } out.multiplyMatrices(GM, m1); };
   function leftKeys(keys, t) {
     let k = 0; while (k < keys.length - 2 && t > keys[k + 1].t) k++; const a = keys[k], b = keys[k + 1], u = clamp01((t - a.t) / (b.t - a.t)), h = b.ease === 'in' ? u * u : b.ease === 'out' ? 1 - (1 - u) ** 2.4 : b.ease === 'lin' ? u : smooth(u); frame(a, m2); grab.copy(m2); frame(b, m2); mixM(L.m, grab, m2, h);
     if (b.arc) { const q = Math.sin(Math.PI * h); L.m.elements[12] += b.arc[0] * q; L.m.elements[13] += b.arc[1] * q; L.m.elements[14] += b.arc[2] * q; }

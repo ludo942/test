@@ -77,6 +77,9 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 ## Arsenal and vehicle damage
 Plan, ownership and contract: `docs/ARSENAL.md`.
 
+### ctx.vehicles (published)
+`src/vehicles/index.js`, exactly the contract of `docs/ARSENAL.md`, plus: `ctx.vehicles.release(anchor)`; `blast` also takes `kind` (gives `by` in `chase:wreck`); `ctx.weapons.explode(point, { ..., kind, direct })` calls `blast` once by itself, so callers never do. `car.motion` ('drive', 'loose', 'spin', 'roll', 'wreck') is how it moves, `car.state` its health. `anchor.velocity` is in m/s from the last step. Numbers: `node tools/vehicles.mjs`.
+
 ### Effects, staging and sound of the arsenal
 - `src/fx/effects.js` `BLASTS`: one row per explosion kind (`frag`, `rocket`, `c4`, `vehicle`); unknown kinds play as `frag`. The `explosion` event draws the blast; a direct `ctx.fx.explosion(p, r)` at the same point is merged with it. A nearby car lends its velocity.
 - `src/fx/arsenal.js` answers `rocket:fire/hit`, `c4:beep/stick`, `vehicle:glass/hit`. The rocket trail follows `rocket.position` (or `rocket.object.position`) until `rocket.alive === false`, the object leaves the scene, or `rocket:hit`.

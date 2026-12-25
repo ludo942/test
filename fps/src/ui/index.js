@@ -17,7 +17,8 @@ export async function createUI(ctx) {
   const actions = {
     changed(n) { stage.set(n === 'loadout' ? 'bench' : ['title', 'play', 'settings', 'controls'].includes(n) && ctx.match?.state === 'menu' ? 'fly' : ''); if (ctx.weapons) ctx.weapons.viewmodel.root.visible = stageless(); show(hud.el, false); },
     deploy() { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.play(); capture(); ctx.match.start({ mode: ctx.settings.mode, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: ctx.settings.secondary }); },
-    mission(checkpoint = 0) { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.dur = .7; cutT.play(); capture(); ctx.match.start({ mode: 'mission', checkpoint, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: ctx.settings.secondary }); },
+    mission(checkpoint = 0) { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.dur = .7; cutT.play(); capture(); ctx.match.start({ mode: 'mission', checkpoint, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: WEAPONS[ctx.settings.secondary]?.launcher ? ctx.settings.secondary : 'pelican' }); },
+    mute() { settings.set('muted', !ctx.settings.muted); },
     again() { ctx.match.mode === 'mission' ? actions.mission() : actions.deploy(); },
     skip() { actions.resume(); ctx.chase.skip(); },
     restart() { actions.again(); },
@@ -40,7 +41,7 @@ export async function createUI(ctx) {
   function pause(which = 'pause') { if (menus.name || ctx.match.state !== 'playing') return; ctx.input.unlock(); ctx.paused = true; tryAt = 0; menus.open(which, null, { root: true }); ctx.weapons.viewmodel.root.visible = true; }
   events.on('input:lock', ({ locked }) => { if (locked) { tryAt = 0; if (menus.name === 'lock') leave(); } else if (wasLocked && !menus.name) pause(); wasLocked = locked; });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !ctx.headless && ctx.match) pause(); });
-  addEventListener('keydown', (e) => { if (e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey || e.altKey) return; if (menus.name) { e.stopImmediatePropagation(); menus.key(e); } else if (e.code === 'Escape' && !e.repeat && ctx.match?.state === 'playing') pause(); }, true);
+  addEventListener('keydown', (e) => { if (e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey || e.altKey) return; if (e.key?.toLowerCase() === 'm' && !e.repeat) actions.mute(); if (menus.name) { e.stopImmediatePropagation(); menus.key(e); } else if (e.code === 'Escape' && !e.repeat && ctx.match?.state === 'playing') pause(); }, true);
   addEventListener('resize', () => menus.relayout());
   events.on('settings:change', ({ key }) => { if (key === 'hudScale') { hud.radar.rescale(); menus.relayout(); } });
   events.on('load:step', ({ name }) => { loading.step(name); if (name === 'lighting') settings.applyAll(); if (name === 'match') hud.radar.chart = bakeChart(ctx); });
