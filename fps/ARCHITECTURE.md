@@ -22,6 +22,13 @@ Events: `weapon:fire{weapon,origin,direction,muzzle,end,ads,ammo}` `weapon:reloa
 Rules: add to a contract, never rename or remove. World generation uses `makeRng`, not `Math.random`. No allocation in per-frame hot paths. `node tools/smoke.mjs` must pass. `node tools/shot.mjs <shot>` renders named situations from `src/core/shots.js`.
 Quality levels: `ctx.settings.quality` = low | medium | high | ultra. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
 
+## Picture notes for other modules
+
+- **Sight picture stays sharp.** While aiming, the depth of field blurs viewmodel pixels nearer than `pipeline.dof.focus`. A magnified optic marks the object whose disc shows the world with `object.userData.sightPicture = radiusInMetres` (local units, disc centred on the object's origin). Everything inside that circle is left sharp while the tube around it softens. A mesh with `material.colorWrite === false` and a `CircleGeometry` is recognised without the flag.
+- **Temporal anti-aliasing.** The world pass is jittered and accumulated; the viewmodel is drawn afterwards and never smeared. Skinned meshes and blended `ShaderMaterial` particles count as moving through the alpha channel of the world target, so a custom opaque `ShaderMaterial` should write alpha 0 if it is static and about .8 if it moves on its own.
+- `pipeline.converge` is the number of extra accumulation passes after a camera cut in headless captures only.
+- `pipeline.warm.begin()/finish()` compile every program behind the loading screen; add new effects to the scene before `load:done` so they are covered (test headless with `?warm`).
+
 ## Player and weapon fields
 Movement runs at a fixed 120 Hz and is interpolated; read these, do not write them, except where noted.
 - `ctx.player`: `position` (feet) `velocity` `localVelocity{x right,y forward}` `speed` `yaw` `pitch` `eye` `eyePosition(o)` `aimDirection(o)` `stance` (stand, crouch, prone) `grounded` `airTime` `surface` `sprinting` `tacSprinting` `stamina` 0..1 `sliding` `slideTime` `crouching` `prone` `canMantle` `mantling` `mantle{t 0..1,duration,height,vault}` `ads` 0..1 linear `sway{x,y}` and `recoil{pitch,yaw}` radians, both part of the aim `lookDelta` `bob{phase,amp}` `landing` metres of dip `landSpeed` `breath` 0..1 `holdingBreath` `health` `maxHealth` `lastHurt` `alive` `invulnerable` (writable). Calls: `teleport(pos,yaw,pitch)` `respawn()` `damage(amount,from,kind)` `addShake(0..1)`. `ctx.fx.shake.{position,rotation}` is added to the camera.

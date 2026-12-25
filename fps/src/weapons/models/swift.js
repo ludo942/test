@@ -25,7 +25,7 @@ export default function swift() {
   bolt.set(M.bolt).lathe([[-10, 8.6], [66, 8.6], [68, 7], [76, 7], [76, .1]], { seg: 36, y: 2, b: .7 }); bolt.box(6, 3, 40, 6, 7, -36, .6); for (let i = 0; i < 4; i++) bolt.box(1.4, 9, 1.8, 7.4, 2, -24 - i * 4.4, .3);
   charge.set(M.steel).at(-20.4, 0, -108, () => { charge.box(9, 4.6, 10, 3, 0, 0, .8); charge.at(-7, 0, 0, () => { charge.prism([[-6.5, -5.5, 3], [6.5, -4.4, 3], [7.4, 5.4, 3], [-4, 5.6, 3]], { d: 12, b: 1.8, bs: 3 }); for (let i = 0; i < 4; i++) charge.box(9, .9, 1.2, 0, 5.4, -4 + i * 2.7, .3); }); });
   P.magazine(mag, { u: 76, top: -22, len: 40, w: 21.6, h: 176, curve: 12, m: M.polyGrey, ribs: 5, rounds: 2, cal: 9.4, caseL: 19 });
-  const g = P.reflex(b, 20, top, { cy: 32, w: 28, h: 24, depth: 28 }); g.style = { reticle: 'tri', color: 0x38ff6a }; P.laser(b, 186, top);
+  const g = P.reflex(b, 20, top, { cy: 35, w: 29, h: 25, depth: 28 }); g.style = { reticle: 'tri', color: 0x38ff6a }; b.at(21.4, -5, 0, () => P.laser(b, 186, 0), 0, 0, -90);
   return {
     parts: { body: b, bolt, charge, mag, trigger: trig, selector: sel }, glass: [g], muzzle: [0, 0, -345], eject: [16, 4, -42], ejectDir: [1, .5, .3], caseMm: 19, caseR: 4.9, pivots: { trigger: [0, -40, 0], selector: [0, -28, 42] }, travel: { bolt: 46, charge: 60 }, sight: { y: g.y, u: 20, eye: 170 }, kind: 'smg', camo: 0x5c5442, seed: .61,
     decals: [{ t: 'SWIFT-11', s: 'L', u: -40, v: 0, h: 6.4, d: 16.45 }, { t: '9x19  SN S11-30457', s: 'L', u: -52, v: -6.4, h: 2.7, d: 16.45 }, { t: 'SWIFT', s: 'R', u: -40, v: -1, h: 7, d: 15.65 }, { t: 'S  1  A', s: 'L', u: -42, v: -17.6, h: 2.8, d: 14.6 }, { icon: 'mark', s: 'L', u: 75, v: -38.5, h: 8, d: 13.55 }],

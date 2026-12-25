@@ -8,6 +8,7 @@ import { WEAPONS } from '../weapons/defs.js';
 import { bakeChart } from './radar.js';
 import { mark, setSilhouettes } from './icons.js';
 import { demo } from './demo.js';
+import { createTouch, prefersTouch } from './touch.js';
 
 const STEPS = ['render', 'physics', 'materials', 'lighting', 'world', 'navigation', 'audio', 'effects', 'player', 'weapons', 'enemies', 'match'];
 export async function createUI(ctx) {
@@ -22,11 +23,16 @@ export async function createUI(ctx) {
   };
   const menus = createMenus(ctx, { settings, profile, stage, chart: () => hud.radar.chart, actions });
   const stageless = () => ctx.match?.state !== 'menu';
+  const touch = createTouch(ctx, { pause: () => pause(), playing: () => ctx.match?.state === 'playing' && !menus.name && hudOn });
+  if (prefersTouch() || ctx.params.has('touch')) touch.enable();
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { touch.enable(); if (menus.name === 'lock') actions.resume(); } }, true);
   const cutT = new Tween(.7, (k) => alpha(cut, 1 - k)); alpha(cut, 0);
-  root.replaceChildren(root.querySelector('.boot') || boot(), hud.el, dead.el, sheet.el, cut, menus.el); const loading = loader(root.querySelector('.boot')); show(hud.el, false);
+  root.replaceChildren(root.querySelector('.boot') || boot(), hud.el, touch.el, dead.el, sheet.el, cut, menus.el); const loading = loader(root.querySelector('.boot')); show(hud.el, false);
 
   // The browser may refuse the mouse for about a second after Esc, so a failed capture turns into a click prompt.
-  function capture() { ctx.input.lock(); if (!ctx.headless) tryAt = performance.now() + 600; }
+  function capture() { ctx.input.lock(); if (touch.on) return fullscreen(); if (!ctx.headless) tryAt = performance.now() + 600; }
+  // Best effort: some app frames refuse fullscreen or orientation lock, and the game plays without either.
+  function fullscreen() { if (ctx.headless || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* unsupported */ } }
   function leave() { menus.close(); stage.set(''); ctx.paused = false; if (ctx.weapons) ctx.weapons.viewmodel.root.visible = ctx.player.alive; show(hud.el, true); }
   function pause(which = 'pause') { if (menus.name || ctx.match.state !== 'playing') return; ctx.input.unlock(); ctx.paused = true; tryAt = 0; menus.open(which, null, { root: true }); ctx.weapons.viewmodel.root.visible = true; }
   events.on('input:lock', ({ locked }) => { if (locked) { tryAt = 0; if (menus.name === 'lock') leave(); } else if (wasLocked && !menus.name) pause(); wasLocked = locked; });
@@ -70,7 +76,7 @@ export async function createUI(ctx) {
     setHudVisible(v) { hudOn = v; root.style.display = v ? '' : 'none'; },
     setPrompt(p) { hud.setPrompt(p); }, pause, demo: (n, h2) => demo(ctx, api, n, h2), deathScreen: dead,
     update(raw) {
-      const dt = Math.min(raw, .1); tick(dt); if (!ctx.match) return; settings.frame();
+      const dt = Math.min(raw, .1); tick(dt); if (!ctx.match) return; touch.update(); settings.frame();
       const start = menus.pad(dt); if (start) menus.name === 'pause' ? actions.resume() : menus.name || pause();
       if (menus.name) {
         // The world stays alive behind the menus while gameplay is held.

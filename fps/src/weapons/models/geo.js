@@ -33,18 +33,18 @@ export class Builder {
   geom(g, e = 0) { const p = g.attributes.position, n = g.attributes.normal, b = this.p.length / 3; for (let i = 0; i < p.count; i++) this.vert(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), e); const ix = g.index; const c = ix ? ix.count : p.count; for (let i = 0; i < c; i += 3) { const f = (k) => b + (ix ? ix.getX(i + k) : i + k); this.tri(f(0), f(1), f(2)); } return this; }
 
   // Extrude a 2D outline with rounded or chamfered rims. plane: side (u forward, v up, depth X), front (u=x, v=y, depth Z), top (u forward, v left, depth Y).
-  prism(out, { d = 10, b = .5, bs = 1, holes = [], w = 0, plane = 'side', crease = 52, r } = {}) {
+  prism(out, { d = 10, b = .5, bs = 1, holes = [], w = 0, plane = 'side', crease = 52, r, bore } = {}) {
     const map = plane === 'side' ? (u, v, k) => [k, v, -u] : plane === 'front' ? (u, v, k) => [u, v, k] : (u, v, k) => [-v, k, -u];
     b = Math.min(b, d * .45); const rr = r ?? Math.max(b * 1.3, .15), loops = [orient(fillet(out, true, rr), 1), ...holes.map((h) => orient(fillet(h, true, rr), -1))];
     const rows = []; if (b > 0) { for (let j = 0; j <= bs; j++) { const a = j / bs * Math.PI / 2; rows.push([b * (1 - Math.sin(a)), d / 2 - b * (1 - Math.cos(a)), Math.cos(a)]); } for (let j = bs; j >= 0; j--) { const q = rows[j]; rows.push([q[0], -q[1], -q[2]]); } } else rows.push([0, d / 2, 0], [0, -d / 2, 0]);
     const caps = [];
-    for (const L of loops) {
+    const own = this.mat; for (const L of loops) { if (bore && L !== loops[0]) this.mat = bore;
       const E = edges(L, true, crease), N = L.length; caps.push(L.map((p, i) => [p[0] - E[i].mx * b, p[1] - E[i].my * b]));
       for (let i = 0; i < N; i++) { const p = L[i], q = L[(i + 1) % N], ea = E[i], eb = E[(i + 1) % N];
         for (let k = 0; k < rows.length - 1; k++) { const A = rows[k], B = rows[k + 1], side = b > 0 ? k === bs : true, e = side ? (p.f || 0) : 1; const V = (pt, ed, nn, R) => { const c = Math.sqrt(1 - R[2] * R[2]); return this.vert(...map(pt[0] - ed.mx * R[0], pt[1] - ed.my * R[0], w + R[1]), ...map(nn[0] * c, nn[1] * c, R[2]), e); };
           this.quad(V(p, ea, ea.out, B), V(q, eb, eb.in, B), V(q, eb, eb.in, A), V(p, ea, ea.out, A)); } }
     }
-    const tr = ShapeUtils.triangulateShape(caps[0].map((p) => new THREE.Vector2(...p)), caps.slice(1).map((h) => h.map((p) => new THREE.Vector2(...p)))), flat = caps.flat();
+    this.mat = own; const tr = ShapeUtils.triangulateShape(caps[0].map((p) => new THREE.Vector2(...p)), caps.slice(1).map((h) => h.map((p) => new THREE.Vector2(...p)))), flat = caps.flat();
     for (const s of [1, -1]) { const base = flat.map((p) => this.vert(...map(p[0], p[1], w + s * d / 2), ...map(0, 0, s), 0)); for (const t of tr) s > 0 ? this.tri(base[t[0]], base[t[1]], base[t[2]]) : this.tri(base[t[0]], base[t[2]], base[t[1]]); }
     return this;
   }

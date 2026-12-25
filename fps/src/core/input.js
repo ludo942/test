@@ -11,6 +11,7 @@ export class Input {
   constructor(el, events) {
     this.el = el; this.events = events; this.down = new Set(); this.edge = new Set(); this.dx = 0; this.dy = 0; this.sensitivity = 1; this.enabled = false;
     // pad.move/look are -1..1 after dead zone and response curve. device flips to whichever was used last.
+    this.useTouch = false; this.touch = { x: 0, y: 0 };
     this.device = 'mouse'; this.pad = { connected: false, moveX: 0, moveY: 0, lookX: 0, lookY: 0, buttons: new Set(), ramp: 0, sprintLatch: false, crouchAt: 0 };
     addEventListener('keydown', (e) => { const a = KEYS[e.code]; if (!a) return; if (this.enabled) e.preventDefault(); this.device = 'mouse'; if (!e.repeat) this.set(a, true); });
     addEventListener('keyup', (e) => { const a = KEYS[e.code]; if (a) this.set(a, false); });
@@ -26,7 +27,7 @@ export class Input {
     document.addEventListener('pointerlockchange', () => events.emit('input:lock', { locked: document.pointerLockElement === el }));
   }
   lock() {
-    this.enabled = true; let p; try { p = this.el.requestPointerLock?.({ unadjustedMovement: true }); } catch { /* option unsupported */ }
+    this.enabled = true; if (this.useTouch) return; let p; try { p = this.el.requestPointerLock?.({ unadjustedMovement: true }); } catch { /* option unsupported */ }
     p?.catch?.((e) => { if (e?.name === 'NotSupportedError') this.el.requestPointerLock()?.catch?.(() => {}); });
   }
   unlock() { this.enabled = false; this.down.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -37,7 +38,7 @@ export class Input {
   // Analogue movement: x right, y forward, length <= 1.
   move(out) {
     let x = this.axis('left', 'right'), y = this.axis('back', 'forward'); const p = this.pad;
-    if (!x && !y && this.enabled) { x = p.moveX; y = p.moveY; }
+    if (!x && !y && this.enabled) { x = p.moveX || this.touch.x; y = p.moveY || this.touch.y; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out.x = x; out.y = y; return out;
   }
   poll(dt) {
