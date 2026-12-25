@@ -23,30 +23,6 @@ export const inTunnel = (s) => { const a = s / SEG; return THREE.MathUtils.smoot
 // ---- painted sheets ------------------------------------------------------------------------------------------
 const FONT = '"Arial Narrow","Liberation Sans Narrow",Arial,sans-serif';
 function sheet(size, draw, srgb = true) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-// Window sheet: 8 x 8 bays. Modern slab on the left half, stone street front on the right; the last row is plain wall.
-function facadeMaterial(low) {
-  const S = low ? 512 : 1024, B = S / 8, lit = []; for (let i = 0; i < 64; i++) lit.push(hash(i * 3.7) < .3 ? 1 + Math.floor(hash(i * 9.1) * 4) : 0);
-  const rects = (g, f) => { for (let y = 0; y < 7; y++) for (let x = 0; x < 8; x++) { const st = x > 3; f(g, x * B, y * B, st, lit[y * 8 + x], x, y); } };
-  const map = sheet(S, (g) => {
-    g.fillStyle = '#77736a'; g.fillRect(0, 0, S / 2, S); g.fillStyle = '#9a8f7a'; g.fillRect(S / 2, 0, S / 2, S);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${hash(i) > .5 ? '20,18,16' : '190,186,176'},.05)`; g.fillRect(hash(i + .3) * S, hash(i + .6) * S, 2 + hash(i + .9) * 20, 2 + hash(i + .2) * 50); }
-    rects(g, (c, x, y, st, l) => {
-      if (st) { c.fillStyle = '#6f6656'; c.fillRect(x, y + B * .94, B, B * .06); c.fillStyle = '#b3a88f'; c.fillRect(x + B * .25, y + B * .06, B * .5, B * .82); c.fillStyle = '#12161c'; c.fillRect(x + B * .31, y + B * .13, B * .38, B * .75); c.fillStyle = '#2a2b2b'; c.fillRect(x + B * .2, y + B * .66, B * .6, B * .025); for (let k = 0; k < 9; k++) c.fillRect(x + B * (.21 + k * .072), y + B * .66, B * .012, B * .24); }
-      else { c.fillStyle = '#4c4a45'; c.fillRect(x, y + B * .9, B, B * .1); c.fillStyle = '#10141a'; c.fillRect(x + B * .1, y + B * .2, B * .8, B * .55); c.fillStyle = '#5d5b55'; c.fillRect(x + B * .48, y + B * .2, B * .04, B * .55); }
-      if (l) { c.fillStyle = '#6a4a26'; st ? c.fillRect(x + B * .31, y + B * .13, B * .38, B * .75) : c.fillRect(x + B * .1, y + B * .2, B * .38, B * .55); }
-    });
-  });
-  const glow = sheet(S, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, S, S); rects(g, (c, x, y, st, l) => { if (!l) return; const col = ['255,178,96', '255,206,140', '240,150,70', '150,180,235'][l - 1], w = st ? B * .38 : B * .38, h = st ? B * .75 : B * .55, x0 = st ? x + B * .31 : x + B * .1, y0 = st ? y + B * .13 : y + B * .2, q = c.createLinearGradient(0, y0, 0, y0 + h); q.addColorStop(0, `rgba(${col},.75)`); q.addColorStop(.3, `rgba(${col},1)`); q.addColorStop(1, `rgba(${col},.35)`); c.fillStyle = q; c.fillRect(x0, y0, w, h); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x0 + w * .48, y0, w * .05, h); if (l === 2) c.fillRect(x0, y0 + h * .55, w * .3, h * .45); }); });
-  return new THREE.MeshStandardMaterial({ name: 'chase_facade', map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: .85 });
-}
-// u0..u1 in bays inside one half of the sheet. A block is a box whose faces repeat whole bays.
-function block(w, d, h, stone, y0 = 0) {
-  const p = [], n = [], u = [], ix = [], bay = 3.1, off = stone ? .5 : 0, quad = (a, b, c, e, nx, ny, nz, uv) => { const k = p.length / 3; p.push(...a, ...b, ...c, ...e); for (let i = 0; i < 4; i++) n.push(nx, ny, nz); u.push(...uv); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
-  const face = (ax, az, bx, bz, nx, nz, seed) => { const L = Math.hypot(bx - ax, bz - az), cols = Math.max(1, Math.round(L / bay)), rows = Math.max(1, Math.round(h / 3)); for (let c = 0; c < cols; c += 4) for (let r = 0; r < rows; r += 7) { const cw = Math.min(4, cols - c), rh = Math.min(7, rows - r), t0 = c / cols, t1 = (c + cw) / cols, s = (Math.floor(hash(seed + c * 7 + r * 3) * 5) % (5 - cw || 1)) / 8, v = hash(seed + c + r * 5) * (7 - rh + 1) | 0, y = y0 + r * h / rows, Y = y0 + (r + rh) * h / rows; quad([ax + (bx - ax) * t0, y, az + (bz - az) * t0], [ax + (bx - ax) * t1, y, az + (bz - az) * t1], [ax + (bx - ax) * t1, Y, az + (bz - az) * t1], [ax + (bx - ax) * t0, Y, az + (bz - az) * t0], nx, 0, nz, [off + s, (v + 1) / 8, off + s + cw / 8, (v + 1) / 8, off + s + cw / 8, (v + 1 + rh) / 8, off + s, (v + 1 + rh) / 8]); } };
-  const X = w / 2, Z = d / 2; face(-X, Z, X, Z, 0, 1, 1); face(X, -Z, -X, -Z, 0, -1, 2); face(X, Z, X, -Z, 1, 0, 3); face(-X, -Z, -X, Z, -1, 0, 4);
-  const t = y0 + h, q = off + .1; if (stone) { const e = 2.6, i = Math.min(3, X * .7); quad([-X, t, Z], [X, t, Z], [X - i, t + e, Z], [-X + i, t + e, Z], 0, .5, .8, [q, .02, q + .1, .02, q + .1, .08, q, .08]); quad([X, t, Z], [X, t, -Z], [X - i, t + e, -Z], [X - i, t + e, Z], .75, .66, 0, [q, .02, q, .02, q, .05, q, .05]); quad([-X, t, -Z], [-X, t, Z], [-X + i, t + e, Z], [-X + i, t + e, -Z], -.75, .66, 0, [q, .02, q, .02, q, .05, q, .05]); } else quad([-X, t, Z], [X, t, Z], [X, t, -Z], [-X, t, -Z], 0, 1, 0, [q, .02, q + .1, .02, q + .1, .1, q, .1]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g;
-}
 // Eight panels, two per row: four direction signs, then four billboards for brands that do not exist.
 const SIGNS = [['Porte de Bercy', '1 km', '→'], ['Porte Dorée', '500 m', '↗'], ['Porte de Vincennes', 'A4  Est', '↑'], ['Bastille', 'Centre', '↗']];
 function signMaterial(low) {
