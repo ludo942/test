@@ -49,6 +49,7 @@ export function installShots(ctx) {
     ...Object.fromEntries([.33, .67, .84, .785].map((k, i) => [`vm_reload${i + 1}`, () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.current.ammo = i === 3 ? 0 : 5; ctx.input.set('reload', true); const d = ctx.weapons.current.def; steps(Math.max(1, Math.round((i === 3 ? d.reloadEmpty : d.reload) * k * 60) - 8)); }])),
     vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
+    vm_grenade: () => { pose(0, 0, -20, 160); k5(); steps(20); ctx.input.set('grenade', true); steps(60); },
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
     // enemies
     foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },

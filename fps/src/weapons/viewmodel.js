@@ -22,7 +22,7 @@ export async function createViewmodel(ctx) {
   const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
   const R = arm(false), L = arm(true); const watch = new THREE.Mesh(buildWatch(), mats.make(empty, { dust: .4 })); watch.castShadow = watch.receiveShadow = true; watch.position.y = .026; L.s.add(watch);
-  const nade = new THREE.Mesh(buildGrenade(), mats.make(empty)); nade.castShadow = nade.receiveShadow = true; nade.visible = false; nade.matrixAutoUpdate = false; root.add(nade);
+  const nade = new THREE.Mesh(buildGrenade(), mats.make(empty)); nade.castShadow = nade.receiveShadow = true; nade.visible = false; nade.matrixAutoUpdate = false; root.add(nade); const nadeSeat = new Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.PI, 0, -.5)).setPosition(.040, -.082, -.004);
 
   function build(id) {
     const d = MODELS[id](), K = RIGS[id], geos = {}, group = new THREE.Group(), parts = {}; for (const k in d.parts) geos[k] = d.parts[k].build();
@@ -94,7 +94,7 @@ export async function createViewmodel(ctx) {
     R.m.multiplyMatrices(GM, gun.G.right.m); R.pose.set(gun.G.right.pose); R.pose[7] += trig * .10; R.pose[5] += trig * .03;
     const F0 = gun.G.fore; if (A?.left) leftKeys(A.left, at); else { m1.copy(F0.m); L.m.multiplyMatrices(GM, m1); L.pose.set(F0.pose); if (w.tac > .01) { m2.compose(v3.set(-.20 + c * .02, -.27 + Math.abs(sn) * .03, -.34 - sn * .10), q1.setFromEuler(E.set(-.5 - sn * .3, .35, .5, 'YXZ')), s1.set(1, 1, 1)); mixM(m3, L.m, m2, smoother(w.tac)); L.m.copy(m3); } }
     if (A?.mag) magazine(A, at); else if (dirty) { pt.mag.matrixAutoUpdate = true; pt.mag.position.copy(pt.mag.userData.home); pt.mag.quaternion.identity(); pt.mag.visible = true; gun.loose.userData.u.uAO.value = 1; dirty = 0; }
-    nade.visible = !!(A?.nade && at > A.nade[0] && at < A.nade[1]); if (nade.visible) { m1.makeTranslation(-.030, -.078, -.012); nade.matrix.multiplyMatrices(L.m, m1); }
+    nade.visible = !!(A?.nade && at > A.nade[0] && at < A.nade[1]); if (nade.visible) { nade.matrix.multiplyMatrices(L.m, nadeSeat); }
     // behind a sidearm the wrists drop out of the sight picture, pivoting about the grip
     if (K.adsDrop && e > 0 && !act) { m1.makeTranslation(0, -.075, .035).multiply(m2.makeRotationX(K.adsDrop * e)).multiply(m2.makeTranslation(0, .075, -.035)); m2.multiplyMatrices(GM, m1).multiply(GI); R.m.premultiply(m2); L.m.premultiply(m2); }
     for (const a of [R, L]) limb(a, a === L);
