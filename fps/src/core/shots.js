@@ -26,6 +26,7 @@ export function installShots(ctx) {
     ui_pause: () => { pose(0, 0, 32, 0); ctx.ui.demo('pause', { foe, steps }); },
     ui_hud: () => { pose(0, 0, 32, 0); ctx.ui.demo('hud', { foe, steps }); },
     ui_hud_busy: () => { pose(0, 0, 32, 0); ctx.ui.demo('busy', { foe, steps }); },
+    ui_arsenal: () => { pose(0, 0, 32, 0); ctx.ui.demo('arsenal', { foe, steps }); },
     ui_damage: () => { pose(0, 0, 32, 0); ctx.ui.demo('damage', { foe, steps }); },
     ui_dead: () => { pose(0, 0, 32, 0); ctx.ui.demo('dead', { foe, steps }); },
     ui_summary: () => { pose(0, 0, 32, 0); ctx.ui.demo('summary', { foe, steps }); },
@@ -53,6 +54,8 @@ export function installShots(ctx) {
     vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
     vm_grenade: () => { pose(0, 0, -20, 160); k5(); steps(20); ctx.input.set('grenade', true); steps(60); },
+    ...Object.fromEntries([['hip'], ['ads'], ['fire'], ['reload1', .40], ['reload2', .52], ['reload3', .66], ['reload4', .78]].map(([n, k]) => [`rl_${n}`, () => { pose(0, 0, -20, 160); const w = ctx.weapons; w.equip(w.slots.findIndex((q) => q.def.launcher)); steps(90); if (k) { w.current.ammo = 0; w.current.reserve = 5; w.reload(); steps(Math.round(w.current.def.reload * k * 60)); return; } if (n === 'hip') return; ctx.input.set('ads', true); steps(60); if (n === 'fire') { ctx.input.set('fire', true); steps(4); ctx.input.set('fire', false); } }])),
+    ...Object.fromEntries(['hand', 'throw', 'stuck', 'det'].map((n) => [`c4_${n}`, () => { pose(0, 0, -20, 160, n === 'stuck' ? -14 : -4); k5(); const c = ctx.c4; c.clear(); c.resupply(); ctx.input.set('tactical', true); steps(40); if (n === 'hand') return; ctx.input.set('tactical', false); if (n === 'throw') return steps(12); steps(n === 'stuck' ? 170 : 55); if (n === 'det') { c.detonate('all'); steps(3); } }])),
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
     // enemies
     foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },
