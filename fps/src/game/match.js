@@ -73,6 +73,7 @@ export async function createMatch(ctx) {
     if (phase === 'square') goal(m.zones[0], 9); else if (phase === 'arcades') goal(nav.closest(at(level.playerSpawns[0])) || at(level.playerSpawns[0]), 5); else { goal(m.zones[2 % m.zones.length], MODES[2].radius); goalLeft = 45; ring.place(zone.position); }
     events.emit('match:banner', { title: t(`goal.${phase}`), sub: '', now: true, dur: 2.2 }); events.emit('mission:goal', { phase });
   }
+  m.jump = (phase) => { enemies.clear(); if (ctx.chase.active) ctx.chase.stop(); street(phase); };      // tools and checkpoints
   function retry() {
     player.respawn(); resupply(); if (m.phase === 'chase') { ctx.chase.start(m.checkpoint); return; }
     const r = retryAt, p = m.phase; enemies.clear(); street(p); player.teleport(r.position, r.yaw); retryAt = r;

@@ -62,6 +62,7 @@ async function boot() {
   const resize = () => { const a = innerWidth / innerHeight; ctx.camera.aspect = ctx.viewCamera.aspect = a; ctx.camera.updateProjectionMatrix(); ctx.viewCamera.updateProjectionMatrix(); ctx.pipeline.resize(innerWidth, innerHeight); };
   addEventListener('resize', resize); resize();
   const { installShots } = await import('./core/shots.js'); installShots(ctx);
+  ctx.fx.update(0);                                    // measures the ambient light now: reading it back stalls the first frame otherwise
   ctx.ready = true; events.emit('load:done');
   if (ctx.headless) return;                            // tools drive update()/render() by hand
   let last = performance.now();
