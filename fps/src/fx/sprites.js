@@ -7,9 +7,9 @@ const VERT = /* glsl */`
 #include <fog_pars_vertex>
 ${SHADE}
 attribute vec4 iPos, iAxis, iTex, iMix, iCol, iMisc;
-varying vec2 vUv, vWarp; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ;
+varying vec2 vUv, vWarp; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ, vSeed;
 void main(){
-  vec4 mv = modelViewMatrix * vec4(iPos.xyz, 1.); vec2 c = position.xy; float s = sin(iTex.x), k = cos(iTex.x); vec2 rx = vec2(k, s), ry = vec2(-s, k); float sz = iPos.w; vec3 off; vec3 fwd = vec3(0., 0., 1.);
+  vSeed = iTex.x; vec4 mv = modelViewMatrix * vec4(iPos.xyz, 1.); vec2 c = position.xy; float s = sin(iTex.x), k = cos(iTex.x); vec2 rx = vec2(k, s), ry = vec2(-s, k); float sz = iPos.w; vec3 off; vec3 fwd = vec3(0., 0., 1.);
   if (iAxis.w > 0.) {
     vec3 ax = normalize((modelViewMatrix * vec4(iAxis.xyz, 0.)).xyz), to = normalize(-mv.xyz), sd = cross(ax, to); float l = length(sd); sd /= max(l, 1e-3);
     float len = iAxis.w; off = ax * (c.x + 1.) * len + sd * c.y * sz; vec2 a2 = normalize(ax.xy + vec2(1e-4, 0.)); rx = a2; ry = normalize(sd.xy + vec2(0., 1e-4));
@@ -32,7 +32,7 @@ precision highp sampler2DArray; precision highp sampler3D;
 #include <fog_pars_fragment>
 ${SHADE} ${DEPTH}
 uniform sampler2DArray tLit, tAux, tBigL, tBigA; uniform float uNear;
-varying vec2 vUv; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ;
+varying vec2 vUv; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ, vSeed; uniform sampler3D tNoise;
 vec3 fire(float e, float t){ vec3 c = mix(vec3(1., .085, .008), vec3(1., .24, .035), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 1.9, t)); c = mix(c, vec3(1., .90, .74), smoothstep(1.9, 3., t)); return c * e * e * 1.5; }
 void main(){
   float fade = 1.;
@@ -42,7 +42,16 @@ void main(){
   fade *= smoothstep(uNear, uNear * 4., vZ);
   vec4 A, B;
   // While the ball still doubles in size per frame a cross-fade would show both outlines, so early frames switch instead.
-  if (vFrame.x > 999.) { float z = vFrame.x < 1010. ? step(.5, vFrame.z) : vFrame.z; vec3 p = vec3(vUv, vFrame.x - 1000.), q = vec3(vUv, vFrame.y - 1000.); A = mix(texture(tBigL, p), texture(tBigL, q), z); B = mix(texture(tBigA, p), texture(tBigA, q), z); B.a = pow(B.a, 1.8); }
+  // The simulated ball gives the shape. Noise finer than its grid tears the outline and decides what burns: white core first, then flame, then soot closing in from outside.
+  if (vFrame.x > 999.) { float z = vFrame.x < 1010. ? step(.5, vFrame.z) : vFrame.z, F = vFrame.x - 1000. + vFrame.z, young = 1. - smoothstep(15., 21., F);
+    vec4 n1 = texture(tNoise, vec3(vUv * 1.3, F * .012 + vSeed)), n2 = texture(tNoise, vec3(vUv * 3.6 + n1.ra * .12, F * .022 + vSeed * 1.7)), n3 = texture(tNoise, vec3(vUv * 8.5 + n2.ra * .10, F * .03 + vSeed * 2.3));
+    vec2 w = ((n1.ra - .5) * .085 + (n2.ra - .5) * .045 + (n3.ra - .5) * .016) * smoothstep(2., 9., F) * (1. - .6 * smoothstep(24., 40., F)); w.y *= smoothstep(.02, .2, vUv.y);
+    vec3 p = vec3(vUv + w, vFrame.x - 1000.), q = vec3(vUv + w, vFrame.y - 1000.); A = mix(texture(tBigL, p), texture(tBigL, q), z); B = mix(texture(tBigA, p), texture(tBigA, q), z); B.a = pow(B.a, 1.8);
+    if (young > 0.) { float lod = log2(float(textureSize(tBigL, 0).x)) - 4., in0 = mix(textureLod(tBigL, p, lod).a, textureLod(tBigL, q, lod).a, z), grain = n2.b * .5 + n3.b * .34 + n3.a * .16;
+      A.a *= mix(1., smoothstep(.04, .34, in0 * 1.5 - grain * .62), young * smoothstep(3., 9., F)) * mix(1., smoothstep(.03, .15, vUv.y + (grain - .5) * .22), young);
+      vec2 c = (vUv - vec2(.5, .27)) * vec2(1., 1.15); float core = exp(-dot(c, c) * 24.) * (1. - smoothstep(5., 13., F)), heat = in0 * .95 + (n1.g - .5) * 1.1 + (n2.b - .5) * .8 + (n3.b - .5) * .42 + (B.a - .35) * .3, cold = mix(-.45, .72, smoothstep(3., 18., F)), e = smoothstep(cold, cold + .95, heat);
+      e *= mix(1., .5 + .8 * smoothstep(.3, .75, n1.g * .4 + grain * .6), smoothstep(5., 10., F)) * mix(.62, 1., clamp((uFire - 1.) / 1.6, 0., 1.));
+      B.a = mix(B.a, e * mix(.52, .33, smoothstep(3., 9., F)) + core * 1.15, young) * mix(1., A.a, young); } }
   else { A = texture(tLit, vec3(vUv, vFrame.x)); B = texture(tAux, vec3(vUv, vFrame.x)); if (vFrame.z > .01 && vFrame.y != vFrame.x) { A = mix(A, texture(tLit, vec3(vUv, vFrame.y)), vFrame.z); B = mix(B, texture(tAux, vec3(vUv, vFrame.y)), vFrame.z); } }
   float a = clamp(A.a * vMisc.x, 0., 1.) * vMix.x * fade; float em = B.a * vMix.y;
   if (a + em < .003) discard;
@@ -61,7 +70,7 @@ const F = 24;   // floats per instance
 export function createSprites(frame, atlas, cap, { view = false, thinnest = 0 } = {}) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * F), F).setUsage(THREE.DynamicDrawUsage); ['iPos', 'iAxis', 'iTex', 'iMix', 'iCol', 'iMisc'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: view ? { VIEW: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, tLit: { value: atlas.lit }, tAux: { value: atlas.aux }, tBigL: { value: atlas.blastLit }, tBigA: { value: atlas.blastAux }, uNear: { value: view ? .02 : .12 } },
+  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: view ? { VIEW: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, tLit: { value: atlas.lit }, tAux: { value: atlas.aux }, tBigL: { value: atlas.blastLit }, tBigA: { value: atlas.blastAux }, tNoise: { value: atlas.noise }, uNear: { value: view ? .02 : .12 } },
     depthWrite: false, depthTest: true, transparent: true, side: THREE.DoubleSide, fog: !view, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; mesh.visible = false;
 
