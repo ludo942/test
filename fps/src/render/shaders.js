@@ -142,7 +142,7 @@ export const OUTPUT = /* glsl */`
   void main() {
     vec2 e = 1.0 / src; vec3 c = src.x + 0.5 < dst.x ? cr( vUv ) : textureLod( t, vUv, 0.0 ).rgb;
     vec3 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ).rgb, s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ).rgb, w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ).rgb, g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ).rgb;
-    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), 0.0, 1.0 );
+    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), max( mn - 0.05, 0.0 ), min( mx + 0.05, 1.0 ) );
     vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
     o = vec4( c, 1.0 );
   }`;
