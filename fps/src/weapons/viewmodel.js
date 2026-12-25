@@ -38,7 +38,7 @@ export async function createViewmodel(ctx) {
   }
   for (const id in MODELS) if (RIGS[id]) guns[id] = build(id);
 
-  let gun = guns.kestrel, pending = null, def = null, time = 0, equipT = 1, equipDur = .42, holster = 0, act = null, heat = 0, boltT = 9, shots = 0, dirty = 1, lastAmmo = 1, phase = 0, wasGround = true, swayX = 0, swayY = 0, trig = 0, empty_ = false;
+  let gun = guns.kestrel, pending = null, def = null, time = 0, equipT = 1, equipDur = .42, holster = 0, act = null, heat = 0, boltT = 9, shots = 0, soot = 0, blink = 0, dirty = 1, lastAmmo = 1, phase = 0, wasGround = true, swayX = 0, swayY = 0, trig = 0, empty_ = false;
   const sway = new Spring(6, 2.1, .52), kick = new Spring(6, 5.2, .42), jolt = new Spring(6, 2.6, .40), w = { sprint: 0, tac: 0, slide: 0, crouch: 0, air: 0, mantle: 0 };
   const P = new Vector3(), E = new Euler(0, 0, 0, 'YXZ'), Q = new Quaternion(), GM = new Matrix4(), GI = new Matrix4(), t3 = new Float32Array(6), v = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), s1 = new Vector3(), m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4(), IDM = new Matrix4(), pA = new Float32Array(21), grab = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3(), one = [0];
   const show = (g) => { for (const k in guns) guns[k].group.visible = guns[k] === g; gun = g; for (const m of [skin, cloth]) { m.userData.u.tSdf.value = g.vol.tex; m.userData.u.uSdfMin.value = g.vol.min; m.userData.u.uSdfInv.value = g.vol.inv; } act = null; boltT = 9; dirty = 1; };
@@ -49,7 +49,7 @@ export async function createViewmodel(ctx) {
     root, guns, hands: { left: L.h, right: R.h }, eject: { position: new Vector3(), velocity: new Vector3(), length: .045, radius: .0048 }, throwAt: .56,
     get weapon() { return gun.id; }, get action() { return act?.name || null; }, get busy() { return !!act; }, get boltTime() { return boltT; },
     setWeapon(d) { def = d; const g = guns[d.id] || guns.kestrel; if (!root.userData.ready) { root.userData.ready = true; show(g); equipT = 1; return; } if (g === gun && !pending) { equipT = 0; return; } pending = g; holster = Math.max(holster, .001); act = null; },
-    fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; if (!K.single) vm.ejectWorld(vm.eject); },
+    fire() { const K = gun.K, a = lastAds, r = K.recoil, s = shots++ % 2 ? 1 : -1, j = .75 + Math.random() * .5; kick.hit(s * r.x * j * (1 - .6 * a), r.y * (1 - .75 * a), r.z * (1 - .25 * a), r.pitch * (1 - .72 * a) * j, s * r.yaw * j * (1 - .7 * a), s * r.roll * j * (1 - .4 * a)); boltT = 0; if (K.single) { soot = 1; blink = 1; } heat = Math.min(1, heat + .035); trig = 1; if (act?.name === 'inspect') act = null; if (!K.single) vm.ejectWorld(vm.eject); },
     reload(duration, e) { play(e ? 'reloadEmpty' : 'reload', duration); empty_ = e; },
     inspect() { if (!act) play('inspect'); }, melee() { play('melee'); }, mantle(d) { play('mantle', d); }, throwGrenade() { play('grenade'); },
     // Charge and detonator. play holds at the action's `hold` until release() (throw) or lower() (put away).
@@ -105,6 +105,8 @@ export async function createViewmodel(ctx) {
     if (K.adsDrop && e > 0 && !act) { m1.makeTranslation(0, -.075, .035).multiply(m2.makeRotationX(K.adsDrop * e)).multiply(m2.makeTranslation(0, .075, -.035)); m2.multiplyMatrices(GM, m1).multiply(GI); R.m.premultiply(m2); L.m.premultiply(m2); }
     for (const a of [R, L]) limb(a, a === L);
     for (const m of [skin, cloth]) m.userData.u.uToGun.value.copy(GI); for (const q of gun.glass) q.setAds(e);
+    // one shot blackens the mouth for good; the aiming mark goes dark while the tube is still jumping
+    if (K.single) { soot = damp(soot, soot > .01 ? .62 : 0, .8, dt); blink = Math.max(0, blink - dt / .34); gun.main.userData.u.uSoot.value = soot; for (const q of gun.glass) q.uniforms.uBright.value = 7 * smooth(clamp01(1.25 - blink * 1.7)); }
   }
   function limb(a, left) {
     a.h.group.matrix.copy(a.m); a.h.group.matrixWorldNeedsUpdate = true; a.m.extractBasis(X, Y, Z); v.setFromMatrixPosition(a.m); const el = gun.K.elbow[left ? 1 : 0]; v2.set(el[0] + (v.x) * .35, el[1] + (v.y + .16) * .55, el[2] + (v.z + .4) * .35).sub(v).normalize();

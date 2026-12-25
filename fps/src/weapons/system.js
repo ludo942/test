@@ -150,7 +150,7 @@ export async function createWeapons(ctx) {
 
     const e = ease(player.ads), base = baseFov(ctx), fov = lerp(base + player.fovKick, d.adsFov * base / 65, e); if (Math.abs(camera.fov - fov) > .005) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (++wallTick >= 4) { wallTick = 0; const t = physics.rayDistance(camera.position, player.aimDirection(fwd), .95); wallWant = t === Infinity ? 0 : clamp((.95 - t) / .55, 0, 1); } w.wallNear += (wallWant - w.wallNear) * (1 - Math.exp(-12 * dt));
-    view.strafe = clamp(player.localVelocity.x / 4.7, -1, 1); view.firing = now - lastShot < .16; view.ads = e; view.def = d; view.ammo = s.ammo; vm.update(dt, view);
+    view.strafe = clamp(player.localVelocity.x / 4.7, -1, 1); view.firing = now - lastShot < .16; view.ads = e; view.def = d; view.ammo = s.ammo; vm.update(dt, view); if (d.launcher) rockets.vent(dt, vm.muzzleWorld);
   }
   // What the viewmodel is given each frame. Built once: getters avoid per-frame garbage.
   const view = { ads: 0, strafe: 0, firing: false, def: null, ammo: 0, dx: 0, dy: 0 }, from = (o, keys) => { for (const [k, f] of Object.entries(keys)) Object.defineProperty(view, k, { get: () => o[f], enumerable: true }); };
