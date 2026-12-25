@@ -4,6 +4,7 @@ const RET = {
   ring: `float r = length(q) / S, a = atan(q.y, q.x); I = 1. - smoothstep(.0014 / S - aa, .0014 / S + aa, r); float ring = 1. - smoothstep(.00060 / S - aa * .5, .00060 / S + aa, abs(r - .0145 / S)); float gap = smoothstep(.13, .16, abs(mod(a + .7854, 1.5708) - .7854)); I = max(I, ring * mix(1., gap, 1.)); vec2 t = abs(q); float tick = max(step(t.x, .0006) * step(abs(t.y - .0165), .0022), step(t.y, .0006) * step(abs(t.x - .0165), .0022)); I = max(I, tick);`,
   dot: `float r = length(q); I = 1. - smoothstep(.0026 - AA, .0026 + AA, r);`,
   tri: `vec2 p = q / .011; float e = max(abs(p.x) * .866 + p.y * .5, -p.y * 1.) ; float w = AA / .011; I = (1. - smoothstep(.10 - w * .5, .10 + w, abs(e - .42))) ; I = max(I, 1. - smoothstep(.0012 - AA, .0012 + AA, length(q))); float up = step(abs(q.x), .0006) * step(-.024, q.y) * step(q.y, -.008); I = max(I, up);`,
+  rocket: `vec2 a = abs(q); float w = .00075; I = 1. - smoothstep(.0017 - AA, .0017 + AA, length(q)); I = max(I, step(.012, a.x) * step(a.x, .034) * (1. - smoothstep(w, w + AA, a.y))); for (int i = 1; i < 5; i++) { float k = float(i); I = max(I, step(a.x, .0115 - .0018 * k) * (1. - smoothstep(w, w + AA, abs(q.y + .0125 * k)))); } I = max(I, step(-.060, q.y) * step(q.y, -.0045) * (1. - smoothstep(w * .6, w * .6 + AA, a.x))); I = max(I, (1. - smoothstep(w, w + AA, abs(length(q) - .030))) * step(.0165, abs(q.x)) * step(-.004, q.y) * .8);`,
 };
 const vs = `varying vec3 vV; varying vec3 vL; void main() { vL = position; vec4 p = modelViewMatrix * vec4(position, 1.); vV = p.xyz; gl_Position = projectionMatrix * p; }`;
 export function reflexGlass(spec, { reticle = 'ring', color = 0xff2a10, tint = 0x9fd8ff } = {}) {
@@ -16,7 +17,7 @@ export function reflexGlass(spec, { reticle = 'ring', color = 0xff2a10, tint = 0
       .replace('#include <opaque_fragment>', /* glsl */`
   vec3 d = transpose(vGM) * vGV; vec2 q = d.xy / max(1e-5, -d.z); float AA = max(fwidth(q.x), fwidth(q.y)) * .75 + 1e-6, aa = AA, S = 1., I = 0.; ${RET[reticle].replace(/ \/ S/g, '')}
   float rim = smoothstep(.80, 1., max(abs(gc.x), abs(gc.y))); vec3 body = vec3(.003, .004, .004) + rim * vec3(.004, .005, .005); gl_FragColor = vec4((reflectedLight.directSpecular + reflectedLight.indirectSpecular) * .7 + body + uCol * uBright * clamp(I, 0., 1.) * step(d.z, 0.), .07 + .10 * rim + gF * .06);`); };
-  const mesh = new THREE.Mesh(g, m); mesh.position.set(0, spec.y * .001, -spec.uFront * .001); mesh.renderOrder = 10;
+  const mesh = new THREE.Mesh(g, m); mesh.position.set((spec.x || 0) * .001, spec.y * .001, -spec.uFront * .001); mesh.renderOrder = 10;
   return { group: mesh, uniforms: u, setAds() {} };
 }
 // Eyepiece for a magnified optic. A depth-only disc punches the tube out of the way while aiming, so the magnified world fills the ocular.

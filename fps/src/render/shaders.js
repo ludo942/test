@@ -77,8 +77,8 @@ export const TEMPORAL = /* glsl */`${DITHER}
       m1 += c; m2 += c * c; mn = min( mn, c ); mx = max( mx, c ); now += c * w; ws += w; react = max( react, k * ( x == 0 && y == 0 ? 1.0 : 0.7 ) ); if ( z < zn ) { zn = z; on = vec2( x, y ); } }
     now /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ); vec2 uv = vUv + on / res; vec4 h = reproj * vec4( uv * 2.0 - 1.0, zn * 2.0 - 1.0, 1.0 ); vec2 vel = uv - jitter - ( h.xy / h.w * 0.5 + 0.5 ), u = vUv - vel;
     float px = length( vel * res ), a = max( blend, mix( 0.07, 0.6, clamp( react, 0.0, 1.0 ) ) ); if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
-    if ( a < 1.0 ) { vec3 g = past( u ), e = sd * mix( 1.7, 1.1, clamp( px * 0.25, 0.0, 1.0 ) ) + 1e-4, lo = max( mn, m1 - e ), up = min( mx, m1 + e ), ce = 0.5 * ( lo + up ), ex = 0.5 * ( up - lo ) + 1e-4, dv = g - ce, r = abs( dv / ex ); g = ce + dv / max( 1.0, max( r.x, max( r.y, r.z ) ) ); now = mix( g, now, a ); }
-    o = vec4( dith( dec( now ) ), 1.0 );
+    if ( a < 1.0 ) { vec3 g = past( u ), e = sd * mix( 1.7, 1.1, clamp( px * 0.25, 0.0, 1.0 ) ) + 1e-4, lo = max( mn, m1 - e ), up = min( mx, m1 + e ), ce = 0.5 * ( lo + up ), ex = 0.5 * ( up - lo ) + 1e-4, dv = g - ce, r = abs( dv / ex ); g = ce + dv / max( 1.0, max( r.x, max( r.y, r.z ) ) ); if ( dot( g, g ) < 1e6 ) now = mix( g, now, a ); } // a bad frame must not live on in the history
+    now = dec( now ); if ( ! ( dot( now, now ) < 1e12 ) ) now = vec3( 0.0 ); o = vec4( dith( now ), 1.0 );
   }`;
 // Hands the finished world to the viewmodel pass; at speed its borders smear away from the vanishing point, weapon untouched.
 // Half a step of noise before the small float formats of the low tier (6 mantissa bits, 5 in blue), so dark gradients do not band.

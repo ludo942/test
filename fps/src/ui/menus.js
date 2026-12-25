@@ -1,12 +1,11 @@
 import { h, text, show, flag, clamp, lerp, inOut, Tween } from './anim.js';
 import { t, num, clock, className, onLang, has, LANGUAGES } from './strings.js';
-import { colors, PALETTES } from './settings.js';
+import { colors, PALETTES, isSecondary } from './settings.js';
 import { icon, weaponSvg, mark } from './icons.js';
 import { drawPlan, zoneColor } from './radar.js';
 import { WEAPONS } from '../weapons/defs.js';
 import { MODES, DIFFICULTY } from '../game/modes.js';
 
-export const isSidearm = (d) => /sidearm|pistol/i.test(d.class || '');
 // Bindings are physical positions, so letters are shown as printed on this keyboard (Z Q S D on AZERTY) where the browser can tell.
 let layout = null; globalThis.navigator?.keyboard?.getLayoutMap?.().then((m) => { layout = m; }, () => {});
 const cap = (k) => /^[A-Z]$/.test(k) ? (layout?.get(`Key${k}`) || k).toUpperCase() : k;
@@ -18,8 +17,9 @@ const STATS = [
   ['range', (d) => d.range?.[1], 110, (v) => t('u.m', { n: Math.round(v) })],
   ['control', (d) => 1 / (1 + (d.recoil?.pitch ?? .012) * 70), 1, (v) => num(Math.round(v * 100))],
   ['handling', (d) => 1 - clamp((d.adsTime ?? .25) / .6), 1, (v, d) => t('u.ms', { n: Math.round((d.adsTime ?? .25) * 1000) })],
-  ['mag', (d) => d.mag, 100, (v) => t('u.rounds', { n: v })],
+  ['mag', (d) => d.mag, 100, (v, d) => t(d.launcher ? 'u.rocket' : 'u.rounds', { n: v })],
 ];
+const TACTICAL = [['c4', 'c4'], ['frag', 'grenade']];
 const kbd = (...k) => k.map((x) => h('kbd', x));
 
 export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
@@ -29,6 +29,8 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
   const focusables = () => [...host.querySelectorAll('[data-f]')].filter((e) => !e.disabled && e.offsetParent);
 
   const btn = (cls, label, fn, desc) => h(`button.${cls}`, { type: 'button', 'data-f': '', onclick: (e) => { sound('ui_click'); fn(e); }, _d: desc }, label);
+  const muteBtn = () => { const b = h('button.mute', { type: 'button', 'data-f': '', onclick: () => { actions.mute(); sound('ui_click'); } }); b._paint = () => { b.replaceChildren(h('span', { html: icon(S.muted ? 'mute' : 'sound') }), t(S.muted ? 'pause.unmute' : 'pause.mute'), h('kbd', 'M')); flag(b, 'on', S.muted); }; b._paint(); return b; };
+  ctx.events.on('settings:change', ({ key }) => { if (key !== 'muted') return; host.querySelector('.mute')?._paint(); for (const r of host.querySelectorAll('.row')) if (r._d?.[0] === 'set.mute') r._paint(); });
   const foot = (...items) => h('footer', items.map(([k, label, fn]) => h(fn ? 'button.fk' : 'span.fk', { onclick: fn, type: fn ? 'button' : null, tabIndex: -1 }, kbd(...[].concat(k)), label)));
   const back = () => [[t('k.esc')], t('back'), () => api.back()];
   const nav = () => [['↑', '↓'], t('move')], ok = () => [t('k.enter'), t('select')];
@@ -51,7 +53,7 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
     pause() {
       const d = h('p.desc'), m = ctx.match, cv = h('canvas.plan');
       const s = h('section.pause', h('h2', t('pause.title')), h('p.sub', `${t(`mode.${m.mode}`)}, ${t(`diff.${m.difficulty.id}`)}`),
-        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))]), d,
+        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))]), muteBtn(), d,
         h('div.pl', cv, h('div.pl-s', stat('end.score', num(m.score)), stat('end.kills', num(m.kills)), stat('end.acc', pct(m.accuracy)), stat('end.deaths', num(m.deaths)))), foot(nav(), ok(), [t('k.esc'), t('pause.resume'), () => actions.resume()]));
       after(() => drawPlan(cv, chart(), (g, at, r, k) => { const p = ctx.player, [x, y] = at(p.position.x, p.position.z); if (m.zone) { const [a, b] = at(m.zone.position.x, m.zone.position.z); g.strokeStyle = zoneColor(m.zone.state); g.lineWidth = 2 * r; g.beginPath(); g.arc(a, b, m.zone.radius * k, 0, 7); g.stroke(); } g.save(); g.translate(x, y); g.rotate(-p.yaw); g.fillStyle = colors.friend; g.beginPath(); g.moveTo(0, -9 * r); g.lineTo(6.5 * r, 7 * r); g.lineTo(0, 3 * r); g.lineTo(-6.5 * r, 7 * r); g.fill(); g.restore(); }));
       return s;
@@ -66,18 +68,21 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       return h('section.play', h('h2', t('play.title')), cards, h('div.p-bot', h('div.p-diff', h('h4', t('play.difficulty')), diffs, dd), btn('big', t('play.deploy'), () => actions.deploy())), foot([['←', '→'], t('change')], [t('k.enter'), t('play.deploy')], back()));
     },
     loadout() {
-      const all = arsenal(), eq = (d) => (isSidearm(d) ? S.secondary : S.primary) === d.id, title = h('h3'), cls = h('p.cls'), cmp = h('p.cmp'), bars = h('div.stats'), modeT = h('p.fm'), eqB = btn('big.eq', t('loadout.equip'), () => equip(cur)); let cur = null;
+      const all = arsenal(), eq = (d) => (isSecondary(d) ? S.secondary : S.primary) === d.id, title = h('h3'), cls = h('p.cls'), cmp = h('p.cmp'), note = h('p.tq-d'), bars = h('div.stats'), modeT = h('p.fm'), eqB = btn('big.eq', t('loadout.equip'), () => (curT ? equipT(curT) : equip(cur))); let cur = null, curT = null;
       const rows = STATS.map(([k]) => { const v = h('b'), i = h('i'), g = h('u'); bars.append(h('div.st', h('span', t(`stat.${k}`)), v, h('div.track', i, g))); return { v, i, g }; });
       const item = (d) => h('button.wp', { type: 'button', 'data-f': '', 'data-id': d.id, onfocus: () => pick(d), onclick: () => { pick(d); equip(d); } }, h('span.wp-i', { html: weaponSvg(d) }), h('b', d.name), h('em', className(d.class)));
-      const lists = h('div.arsenal', h('h4', t('loadout.primary')), all.filter((d) => !isSidearm(d)).map(item), h('h4', t('loadout.secondary')), all.filter(isSidearm).map(item));
-      const mine = (d) => WEAPONS[isSidearm(d) ? S.secondary : S.primary] || d;
-      const paint = () => { for (const b of lists.querySelectorAll('.wp')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, (cur.modes || [cur.auto ? 'auto' : 'semi']).map((q) => t(`fire.${q}`)).join(', ')); text(cmp, m === cur ? '\u00a0' : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
+      const lists = h('div.arsenal', h('h4', t('loadout.primary')), all.filter((d) => !isSecondary(d)).map(item), h('h4', t('loadout.secondary')), all.filter(isSecondary).map(item), h('h4', t('loadout.tactical')), TACTICAL.map(([id, ic]) => h('button.wp.tq', { type: 'button', 'data-f': '', 'data-t': id, onfocus: () => tac(id), onclick: () => { tac(id); equipT(id); } }, h('span.wp-i', { html: icon(ic) }), h('b', t(`w.${id}`)), h('em', t(`class.${id}`)))));
+      const mine = (d) => WEAPONS[isSecondary(d) ? S.secondary : S.primary] || d;
+      const paint = () => { for (const b of lists.querySelectorAll('.tq')) { flag(b, 'eq', b.dataset.t === S.tactical); flag(b, 'cur', b.dataset.t === curT); } flag(bars, 'off', !!curT); flag(cmp, 'off', !!curT); flag(note, 'off', !curT);
+        if (curT) { for (const b of lists.querySelectorAll('.wp:not(.tq)')) flag(b, 'cur', false); const on = S.tactical === curT; text(title, t(`w.${curT}`)); text(cls, t(`class.${curT}`)); text(modeT, ''); text(note, t(`tac.${curT}.d`)); text(eqB, t(on ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = on; return; }
+        for (const b of lists.querySelectorAll('.wp:not(.tq)')) { const d = WEAPONS[b.dataset.id]; flag(b, 'eq', eq(d)); flag(b, 'cur', d === cur); } if (!cur) return; const m = mine(cur); text(title, cur.name); text(cls, className(cur.class)); text(modeT, (cur.modes || [cur.auto ? 'auto' : 'semi']).map((q) => t(`fire.${q}`)).join(', ')); text(cmp, m === cur ? '\u00a0' : t('loadout.compare', { name: m.name })); text(eqB, t(m === cur ? 'loadout.equipped' : 'loadout.equip')); eqB.disabled = m === cur;
         STATS.forEach(([, get, max, fmt], i) => { const a = curve(get(cur), max), b = curve(get(m), max), r = rows[i]; text(r.v, fmt(get(cur) ?? 0, cur)); r.i.style.transform = `scaleX(${a})`; r.g.style.transform = `translateX(${b * 100}%)`; flag(r.v, 'gain', a > b + .01); flag(r.v, 'loss', a < b - .01); }); };
-      const pick = (d) => { if (d === cur) return; cur = d; stage.weapon(d); paint(); };
-      const equip = (d) => { settings.set(isSidearm(d) ? 'secondary' : 'primary', d.id); sound('ui_click'); paint(); };
+      const tac = (id) => { curT = id; paint(); }, equipT = (id) => { settings.set('tactical', id); sound('ui_click'); paint(); };
+      const pick = (d) => { if (d === cur && !curT) return; curT = null; cur = d; stage.weapon(d); paint(); };
+      const equip = (d) => { settings.set(isSecondary(d) ? 'secondary' : 'primary', d.id); sound('ui_click'); paint(); };
       const start = WEAPONS[data?.id] || WEAPONS[S.primary] || all[0]; pick(start); first = () => lists.querySelector(`[data-id="${start.id}"]`);
       const drag = h('div.turn', { onpointerdown: (e) => { drag.setPointerCapture(e.pointerId); drag._x = e.clientX; }, onpointermove: (e) => { if (drag._x != null) { stage.turn((e.clientX - drag._x) / innerWidth * 6); drag._x = e.clientX; } }, onpointerup: () => { drag._x = null; } }, h('span', t('loadout.turn')));
-      return h('section.loadout', h('h2', t('loadout.title')), lists, drag, h('div.sheet', title, h('div.sh', cls, modeT), bars, cmp, eqB), foot(nav(), [t('k.enter'), t('loadout.equip')], back()));
+      return h('section.loadout', h('h2', t('loadout.title')), lists, drag, h('div.sheet', title, h('div.sh', cls, modeT), bars, cmp, note, eqB), foot(nav(), [t('k.enter'), t('loadout.equip')], back()));
     },
     settings() {
       const hd = h('h3'), hp = h('p'), pv = h('div.pv'), rows = h('div.rows'), tabs = h('nav');
@@ -88,13 +93,13 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
         tr.addEventListener('pointerdown', (e) => { tr.setPointerCapture(e.pointerId); tr._d = true; row.focus(); at(e); }); tr.addEventListener('pointermove', (e) => tr._d && at(e)); tr.addEventListener('pointerup', () => { tr._d = false; sound('ui_click'); }); paint(); row._d = [lb, desc]; return row; };
       const seg = (k, lb, opts, desc) => { const g = h('div.seg'), row = h('div.row', { 'data-f': '', tabIndex: 0, role: 'slider', 'aria-label': t(lb) }, h('span', t(lb)), g);
         const paint = () => { g.replaceChildren(...opts.map(([v, l]) => h(v === S[k] ? 'span.on' : 'span', { onclick: () => { sound('ui_click'); settings.set(k, v); paint(); help(row); } }, l))); row.setAttribute('aria-valuetext', opts.find((o) => o[0] === S[k])?.[1] || ''); };
-        row._step = (s) => { const i = opts.findIndex((o) => o[0] === S[k]); settings.set(k, opts[clamp(i + s, 0, opts.length - 1)][0]); paint(); help(row); }; row._flip = opts.length === 2; paint(); row._d = [lb, desc]; return row; };
+        row._step = (s) => { const i = opts.findIndex((o) => o[0] === S[k]); settings.set(k, opts[clamp(i + s, 0, opts.length - 1)][0]); paint(); help(row); }; row._flip = opts.length === 2; row._paint = paint; paint(); row._d = [lb, desc]; return row; };
       const yes = (k, lb, desc) => seg(k, lb, [[false, t('off')], [true, t('on')]], desc);
       const tog = (k, lb) => seg(k, lb, [[false, t('hold')], [true, t('toggle')]], 'set.holdToggle.d');
       const TABS = {
-        video: () => [seg('quality', 'set.quality', ['low', 'medium', 'high', 'ultra'].map((q) => [q, t(`q.${q}`)]), 'set.quality.d'), slider('renderScale', 'set.scale', .5, 1.5, .05, pc, 'set.scale.d'), slider('fov', 'set.fov', 80, 120, 1, (v) => t('deg', { n: v }), 'set.fov.d'), yes('dynamicResolution', 'set.dynres', 'set.dynres.d'), yes('motionBlur', 'set.blur', 'set.blur.d'), yes('reducedMotion', 'set.motion', 'set.motion.d')],
+        video: () => [seg('quality', 'set.quality', ['low', 'medium', 'high', 'ultra'].map((q) => [q, t(`q.${q}`)]), 'set.quality.d'), slider('renderScale', 'set.scale', .5, 1.5, .05, pc, 'set.scale.d'), slider('fov', 'set.fov', 80, 120, 1, (v) => t('deg', { n: v }), 'set.fov.d'), yes('dynamicResolution', 'set.dynres', 'set.dynres.d'), yes('motionBlur', 'set.blur', 'set.blur.d'), yes('slowmo', 'set.slowmo', 'set.slowmo.d'), yes('reducedMotion', 'set.motion', 'set.motion.d')],
         input: () => [slider('sensitivity', 'set.sens', .1, 4, .05, (v) => num(+v.toFixed(2)), 'set.sens.d'), slider('adsSensitivity', 'set.ads', .3, 2, .05, (v) => num(+v.toFixed(2)), 'set.ads.d'), yes('invertY', 'set.invert', 'set.invert.d'), tog('adsToggle', 'set.adsToggle'), tog('crouchToggle', 'set.crouchToggle'), yes('autoSprint', 'set.autoSprint', 'set.autoSprint.d')],
-        audio: () => [['volume', 'master'], ['sfxVolume', 'sfx'], ['musicVolume', 'music']].map(([k, l]) => slider(k, `set.${l}`, 0, 1, .05, pc, 'set.volume.d')),
+        audio: () => [['volume', 'master'], ['sfxVolume', 'sfx'], ['musicVolume', 'music']].map(([k, l]) => slider(k, `set.${l}`, 0, 1, .05, pc, 'set.volume.d')).concat(yes('muted', 'set.mute', 'set.mute.d')),
         hud: () => [seg('crosshair', 'set.crosshair', ['lines', 'dot', 'ring', 'off'].map((q) => [q, t(`x.${q}`)]), 'set.crosshair.d'), seg('crosshairColor', 'set.crossColor', ['foam', 'friend', 'amber', 'cyan'].map((q) => [q, t(`xc.${q}`)]), 'set.crosshair.d'), seg('palette', 'set.palette', Object.keys(PALETTES).map((q) => [q, t(`p.${q}`)]), 'set.palette.d'), slider('hudScale', 'set.hudScale', .8, 1.3, .05, pc, 'set.hudScale.d'), seg('language', 'set.language', LANGUAGES, 'set.language.d')],
       };
       const help = (row) => { if (!row?._d) return; text(hd, t(row._d[0])); text(hp, t(row._d[1])); pv.replaceChildren(...(/rosshair|rossColor/.test(row._d[0]) ? [h('div.pv-x', h(`div.cross.${S.crosshair}`, h('i', { style: 'transform:translate(-50%,-14px) translateY(-100%)' }), h('i', { style: 'transform:translate(-50%,14px)' }), h('i', { style: 'transform:translate(-14px,-50%) translateX(-100%)' }), h('i', { style: 'transform:translate(14px,-50%)' }), h('u'), h('s', { style: 'transform:translate(-50%,-50%) scale(.34)' })))] : row._d[0] === 'set.palette' ? [h('div.pv-p', ['friend', 'hostile', 'amber'].map((c, i) => h('div', h('i', { style: `background:var(--${c})` }), t(['p.you', 'p.hostile', 'p.objective'][i]))))] : row._d[0] === 'set.quality' && settings.needsRestart ? [h('p.warn', t('set.restart'))] : [])); };
@@ -105,8 +110,8 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       return h('section.settings', h('h2', t('set.title')), tabs, rows, h('aside', hd, hp, pv), foot(nav(), [['←', '→'], t('change')], back()), h('button.rst', { type: 'button', 'data-f': '', onclick: () => { settings.reset(); go(tab); } }, t('set.reset')));
     },
     controls() {
-      if (ctx.input.useTouch) return h('section.controls', h('h2', t('ctl.title')), h('div.cols', [['move', ['walk', 'sprint', 'jump', 'crouch', 'prone', 'look']], ['fight', ['fire', 'ads', 'reload', 'grenade', 'melee', 'swap']]].map(([g, r]) => h('div', h('h4', t(`ctl.${g}`)), r.map((l) => h('div.cr', h('span', t(`c.${l}`)), h('div', t(`touch.how.${l}`))))))), btn('big', t('back'), () => api.back()), foot(back()));
-      const M = t('k.mouse'), G = [['move', [['c.walk', ['W', 'A', 'S', 'D']], ['c.sprint', [t('k.shift')]], ['c.tac', [t('k.shift'), t('k.shift')]], ['c.jump', [t('k.space')]], ['c.crouch', ['C']], ['c.prone', ['Z']], ['c.look', [M]]]], ['fight', [['c.fire', [t('k.lmb')]], ['c.ads', [t('k.rmb')]], ['c.breath', [t('k.shift')]], ['c.reload', ['R']], ['c.mode', ['B']], ['c.swap', ['Q', t('k.wheel')]], ['c.slot', ['1', '2']], ['c.grenade', ['G']], ['c.melee', ['V']]]], ['other', [['c.interact', ['F']], ['c.inspect', ['I']], ['c.recon', ['4']], ['c.strike', ['5']], ['c.score', [t('k.tab')]], ['c.pause', [t('k.esc')]]]]];
+      if (ctx.input.useTouch) return h('section.controls', h('h2', t('ctl.title')), h('div.cols', [['move', ['walk', 'sprint', 'jump', 'crouch', 'prone', 'look']], ['fight', ['fire', 'ads', 'reload', 'melee', 'swap']], ['boom', ['tactical', 'detonate', 'sequence', 'grenade']]].map(([g, r]) => h('div', h('h4', t(`ctl.${g}`)), r.map((l) => h('div.cr', h('span', t(g === 'boom' && has(`touch.${l}`) && l !== 'detonate' ? `touch.${l}` : `c.${l}`)), h('div', t(`touch.how.${l}`))))))), btn('big', t('back'), () => api.back()), foot(back()));
+      const M = t('k.mouse'), G = [['move', [['c.walk', ['W', 'A', 'S', 'D']], ['c.sprint', [t('k.shift')]], ['c.tac', [t('k.shift'), t('k.shift')]], ['c.jump', [t('k.space')]], ['c.crouch', ['C']], ['c.prone', ['Z']], ['c.look', [M]]]], ['fight', [['c.fire', [t('k.lmb')]], ['c.ads', [t('k.rmb')]], ['c.breath', [t('k.shift')]], ['c.reload', ['R']], ['c.mode', ['B']], ['c.swap', ['Q', t('k.wheel')]], ['c.slot', ['1', '2']], ['c.melee', ['V']], ['c.tactical', ['G', '4']], ['c.detonate', ['X']], ['c.sequence', ['X', t('k.hold')]], ['c.dethand', [t('k.rmb')]], ['c.grenade', ['T', t('k.m5')]]]], ['other', [['c.interact', ['F']], ['c.inspect', ['I']], ['c.recon', ['5']], ['c.strike', ['6']], ['c.score', [t('k.tab')]], ['c.mute', ['M']], ['c.pause', [t('k.esc')]]]]];
       return h('section.controls', h('h2', t('ctl.title')), h('div.cols', G.map(([g, r]) => h('div', h('h4', t(`ctl.${g}`)), r.map(([l, k]) => h('div.cr', h('span', t(l)), h('div', kbd(...k.map(cap)))))))), btn('big', t('back'), () => api.back()), foot(back()));
     },
     summary() {

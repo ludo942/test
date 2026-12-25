@@ -1,25 +1,28 @@
 import * as THREE from 'three';
-import { WEAPONS, MELEE, FRAG } from './defs.js';
+import { WEAPONS, MELEE, FRAG, ROCKET } from './defs.js';
 import { createViewmodel } from './viewmodel.js';
 import { createBallistics } from '../player/ballistics.js';
 import { createGrenades } from '../player/grenades.js';
+import { createRockets } from './rockets.js';
+import { createC4 } from '../c4/index.js';
 import { baseFov } from '../player/controller.js';
 import { makeRng } from '../core/rng.js';
 const DEG = Math.PI / 180, { clamp, lerp } = THREE.MathUtils, ease = (x) => x * x * (3 - 2 * x), QUEUE = .14, BLADE = { id: 'melee', name: 'Knife', class: 'melee' };
 
 export async function createWeapons(ctx) {
-  const { input, player, events, camera, physics, settings } = ctx, vm = await createViewmodel(ctx), rng = makeRng(77), trace = createBallistics(ctx), frags = createGrenades(ctx);
+  const { input, player, events, camera, physics, settings } = ctx, vm = await createViewmodel(ctx), rng = makeRng(77), trace = createBallistics(ctx), frags = createGrenades(ctx), rockets = createRockets(ctx, (p, o) => frags.explode(p, o));
   const slot = (id) => ({ def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mode: WEAPONS[id].modes[0] }), slots = Object.keys(WEAPONS).map(slot);
   const hits = [], fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3();
   let next = 0, queued = -9, burst = 0, last = 1, pending = -1, shotIndex = 0, lastShot = -9, bloom = 0, sprintPose = 0, sprintReady = 0, adsLatch = false, struck = false, bufferedReload = false, wallTick = 0, wallWant = 0;
   // state: ready | lower | raise | reload | melee | grenade. t and duration describe progress through it.
   const w = {
-    viewmodel: vm, slots, index: 0, get current() { return slots[w.index]; }, state: 'raise', t: 0, duration: .01, grenades: FRAG.carry, frags,
+    viewmodel: vm, slots, index: 0, get current() { return slots[w.index]; }, state: 'raise', t: 0, duration: .01, grenades: FRAG.carry, frags, rockets,
     spread: 0, bloom: 0, reloading: false, reloadStage: null, reloadProgress: 0, reloadEmpty: false, reloadCommitted: false, switching: false,
     cooking: false, cookTime: 0, cookFuse: FRAG.fuse, get cook() { return w.cooking ? Math.min(1, w.cookTime / FRAG.fuse) : 0; }, grenadePhase: null, sprintBlend: 0, wallNear: 0, shotsFired: 0, heat: 0, get fireMode() { return w.current.mode; },
-    explode: frags.explode,
+    // Every blast in the game goes through here: soldiers, the player, vehicles (once), effects and sound.
+    explode: (point, o) => frags.explode(point, o),
     equip(i) {
-      if (!slots[i] || (i === w.index && pending < 0)) return; if (w.state === 'grenade') return; if (w.state === 'reload') cancelReload();
+      if (!slots[i] || (i === w.index && pending < 0)) return; if (w.state === 'grenade') return; if (w.state === 'reload') cancelReload(); if (w.state === 'c4') { if (c4.phase !== 'clacker') return; c4.cancel(); enter('ready', 0); }
       vm.setWeapon(slots[i].def); if (w.state === 'lower') { pending = i; return; }
       pending = i; w.switching = true; enter('lower', w.current.def.lower); events.emit('weapon:lower', { weapon: w.current.def });
     },
@@ -32,16 +35,17 @@ export async function createWeapons(ctx) {
     fire() { const g = gate(); if (g > ctx.time) return false; return shoot(ctx.time); },
     melee() { if (player.mount || !['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
     resupplyOnSpawn: true,
-    resupply() { for (const s of slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } w.grenades = FRAG.carry; },
+    resupply() { for (const s of slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); w.grenades = c4.max ? FRAG.carry : FRAG.carry * 2; },
     setLoadout(ids) { slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
     update,
   };
+  const HANDS = ['ready', 'reload', 'raise'], c4 = ctx.c4 = createC4(ctx, { view: vm.hold, explode: (p, o) => w.explode(p, o), free: () => player.alive && HANDS.includes(w.state) && !player.mantling, enter: (s) => { if (w.state === 'reload') cancelReload(); burst = 0; enter('c4', s); }, leave: () => { if (w.state === 'c4') enter('raise', .3); } });
   function enter(state, duration) { w.state = state; w.t = 0; w.duration = duration; if (state !== 'reload') { w.reloading = false; w.reloadStage = null; } }
   function cancelReload() { if (w.state !== 'reload') return; const done = w.reloadCommitted; enter('ready', 0); vm.cancel?.(); events.emit('weapon:reloadCancel', { weapon: w.current.def, committed: done }); }
 
   // Earliest moment the next round may leave.
   function gate() {
-    if (!player.alive || player.mantling || w.state === 'lower' || w.state === 'grenade' || w.state === 'melee' || (w.state === 'reload' && !(w.reloadCommitted && w.current.ammo)) || player.sprinting) return Infinity;
+    if (!player.alive || player.mantling || w.state === 'lower' || w.state === 'grenade' || w.state === 'c4' || w.state === 'melee' || (w.state === 'reload' && !(w.reloadCommitted && w.current.ammo)) || player.sprinting) return Infinity;
     return Math.max(next, sprintReady, w.state === 'raise' ? ctx.time - w.t + w.duration : -Infinity);
   }
   function currentSpread() {
@@ -52,7 +56,7 @@ export async function createWeapons(ctx) {
   function shoot(at) {
     const s = w.current, d = s.def, p = player;
     if (!s.ammo) { events.emit('weapon:dry', { weapon: d }); next = at + .25; burst = 0; w.reload(); return false; }
-    if (w.state === 'reload') cancelReload(); s.ammo--; w.shotsFired++; next = at + 60 / d.rpm; w.spread = currentSpread();
+    if (w.state === 'reload') cancelReload(); s.ammo--; w.shotsFired++; next = at + 60 / d.rpm; w.spread = currentSpread(); if (d.launcher) return launch(at, s, d);
     const o = camera.position.clone(), a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * w.spread; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd);
     dir.copy(fwd).addScaledVector(right, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q).normalize(); const direction = dir.clone(), end = trace(o, direction, d, hits), first = hits[0];
     vm.fire(); events.emit('weapon:fire', { weapon: d, origin: o, direction, muzzle: vm.muzzleWorld(), end, distance: end.distanceTo(o), ads: p.ads, ammo: s.ammo, late: ctx.time - at, spread: w.spread, hit: first?.type === 'enemy', index: shotIndex });
@@ -63,6 +67,13 @@ export async function createWeapons(ctx) {
     const pat = d.pattern, i = shotIndex < pat.length ? shotIndex : d.loop + (shotIndex - pat.length) % (pat.length - d.loop), hold = (p.prone ? .65 : p.crouching ? .88 : 1) * lerp(.9, 1, p.ads), vary = () => .94 + rng() * .12;
     p.addRecoil(pat[i][0] * DEG * hold * vary(), pat[i][1] * DEG * hold * vary(), d.recover, Math.max(.08, 60 / d.rpm * 1.35), at); const k = 1 - .55 * p.ads, side = rng() < .5 ? -1 : 1; p.visualKick(d.kick[0] * k * .5, d.kick[1] * side * k, d.kick[2] * (1 - .4 * p.ads));
     shotIndex++; lastShot = at; bloom = Math.min(d.bloomMax, bloom + d.bloom); w.heat = Math.min(1, w.heat + .035); return true;
+  }
+
+  // The launcher: a flying round instead of a trace, one long shove instead of a pattern.
+  function launch(at, s, d) {
+    const p = player, a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * w.spread; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd); dir.copy(fwd).addScaledVector(right, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q).normalize();
+    rockets.fire(vm.muzzleWorld(), dir); vm.fire(); const hold = p.prone ? .6 : p.crouching ? .82 : 1, i = shotIndex++ % d.pattern.length; p.addRecoil(d.pattern[i][0] * DEG * hold, d.pattern[i][1] * DEG * hold, d.recover, .5, at); p.visualKick(d.kick[0], d.kick[1], d.kick[2]); p.addShake(ROCKET.shake * hold);
+    if (!p.mount) { p.velocity.x -= fwd.x * ROCKET.push; p.velocity.z -= fwd.z * ROCKET.push; } ctx.cinematics?.kick?.(ROCKET.kick, ROCKET.kickTime); lastShot = at; bloom = d.bloomMax; w.heat = 1; return true;
   }
 
   function trigger(now, start) {
@@ -112,6 +123,7 @@ export async function createWeapons(ctx) {
       if (input.pressed('grenade') && w.grenades > 0 && ['ready', 'reload', 'raise'].includes(w.state) && !player.mantling) { if (w.state === 'reload') cancelReload(); enter('grenade', FRAG.pull); w.grenadePhase = 'pull'; w.cookTime = 0; vm.throwGrenade?.(); }
       if (w.state === 'reload' && w.reloadCommitted && (input.pressed('ads') || (input.pressed('sprint') && s.ammo))) cancelReload();
     } else if (w.state === 'reload') cancelReload();
+    c4.step(dt);
 
     w.t += dt;
     if (w.state === 'reload') {
@@ -130,11 +142,11 @@ export async function createWeapons(ctx) {
     if (settings.adsToggle) { if (input.pressed('ads')) adsLatch = !adsLatch; if (player.sprinting || !alive) adsLatch = false; }
     const aim = (settings.adsToggle ? adsLatch : input.held('ads')) && alive && !player.sprinting && !player.mantling && (w.state === 'ready' || (w.state === 'raise' && w.t > w.duration * .5)) && sprintPose < .55;
     player.ads = clamp(player.ads + (aim ? dt / d.adsTime : -dt / (d.adsTime * .8)), 0, 1);
-    player.mobility.move = d.move; player.mobility.ads = d.adsMove; player.mobility.sway = d.sway; player.gunBusy = w.state === 'grenade' || w.state === 'melee' || (settings.adsToggle && adsLatch);
+    player.mobility.move = d.move; player.mobility.ads = d.adsMove; player.mobility.sway = d.sway; player.gunBusy = w.state === 'grenade' || w.state === 'c4' || w.state === 'melee' || (settings.adsToggle && adsLatch);
 
     if (now - lastShot > 60 / d.rpm + .06) { shotIndex = Math.max(0, shotIndex - Math.floor(dt / .018 + rng() * .999)); if (now - lastShot > .45) shotIndex = 0; }
-    if (now - lastShot > 72 / d.rpm) bloom = Math.max(0, bloom - d.bloomDecay * dt); w.heat = Math.max(0, w.heat - dt * .12); if (alive) trigger(now, start);
-    w.bloom = bloom; w.spread = currentSpread(); frags.update(dt);
+    if (now - lastShot > 72 / d.rpm) bloom = Math.max(0, bloom - d.bloomDecay * dt); w.heat = Math.max(0, w.heat - dt * .12); if (alive) { trigger(now, start); if (d.launcher && !s.ammo && s.reserve && w.state === 'ready' && now - lastShot > ROCKET.autoload && !player.sprinting) w.reload(); }
+    w.bloom = bloom; w.spread = currentSpread(); frags.update(dt); rockets.update(dt); c4.update(dt);
 
     const e = ease(player.ads), base = baseFov(ctx), fov = lerp(base + player.fovKick, d.adsFov * base / 65, e); if (Math.abs(camera.fov - fov) > .005) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (++wallTick >= 4) { wallTick = 0; const t = physics.rayDistance(camera.position, player.aimDirection(fwd), .95); wallWant = t === Infinity ? 0 : clamp((.95 - t) / .55, 0, 1); } w.wallNear += (wallWant - w.wallNear) * (1 - Math.exp(-12 * dt));
@@ -148,6 +160,8 @@ export async function createWeapons(ctx) {
 
   function reset() { w.cooking = false; w.cookTime = 0; w.grenadePhase = null; w.switching = false; pending = -1; bufferedReload = false; adsLatch = false; bloom = shotIndex = burst = 0; next = sprintReady = 0; queued = -9; enter('raise', w.current.def.raise); }
   events.on('player:mantle', (e) => { if (w.state === 'reload' && !w.reloadCommitted) return; vm.mantle?.(Math.max(.5, e.duration)); });
-  events.on('player:spawn', () => { w.resupply(); frags.clear(); reset(); });
+  events.on('player:spawn', () => { w.resupply(); frags.clear(); rockets.clear(); reset(); });
+  // The ring road is fought with a launcher in slot two, whatever the loadout says. Rockets and charges are topped up at every checkpoint.
+  for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { if (!slots.some((s) => s.def.launcher)) slots[Math.min(1, slots.length)] = slot('pelican'); for (const s of slots) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
   vm.setWeapon(slots[0].def); return w;
 }

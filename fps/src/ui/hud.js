@@ -22,8 +22,9 @@ export function createHud(ctx, settings) {
       h('div.vital', h('div.map', r('map', h('canvas')), r('mapRing', h('i'))),
         h('div.gauges', r('gHp', gauge('hp', 10)), r('gSt', gauge('st', 0))),
         h('div.v-info', r('streaks', h('div.streaks')), h('div.v-hp', r('hp', h('b')), r('hpS', h('span'))))),
-      h('div.gun', h('div.g-top', r('gSil', h('div.g-sil')), h('div.g-name', r('gName', h('b')), r('gMode', h('span')))),
-        h('div.g-row', r('nade', h('div.nade', h('span', { html: icon('grenade') }), r('nadeN', h('b')), key('G'))), h('div.g-ammo', r('am', h('b')), r('amR', h('span')))),
+      r('det', h('div.det', h('span', { html: icon('detonator') }), r('detT', h('b')), r('detD', h('em')), key('X'))),
+      h('div.gun', r('alt', h('div.g-alt', r('altS', h('div')), r('altN', h('b')))), h('div.g-top', r('gSil', h('div.g-sil')), h('div.g-name', r('gName', h('b')), r('gMode', h('span')))),
+        h('div.g-row', r('nade', h('div.nade', h('span', { html: icon('grenade') }), r('nadeN', h('b')), key('T'))), r('chg', h('div.nade', h('span', { html: icon('c4') }), r('chgN', h('b')), key('G'))), h('div.g-ammo', r('am', h('b')), r('amR', h('span')))),
         h('div.rounds', r('rnd', h('i')))),
     ),
     h('div.center',
@@ -33,6 +34,7 @@ export function createHud(ctx, settings) {
       r('fuse', h('div.fuse', r('fuseL', h('span')), h('div', r('fuseB', h('i'))))),
       r('load', h('div.reload', r('loadL', h('span')), h('div', r('loadB', h('i'))))),
       r('hint', h('div.hint')), r('pts', h('div.pts')), r('prompt', h('div.prompt', r('prK', h('kbd', h('span', 'F'), r('prP', h('i')))), r('prT', h('span'))))),
+    r('weak', h('div.weak', { html: '<svg viewBox="-50 -50 100 100" fill="none" stroke="currentColor"><path d="M-34-20V-34H-20M20-34H34V-20M34 20V34H20M-20 34H-34V20" stroke-width="3"/><path class="w-t" d="M-30 38A48.400 48.400 0 0 0 30 38" stroke-width="5"/><path class="w-a" d="M-30 38A48.400 48.400 0 0 0 30 38" stroke-width="5" pathLength="100" stroke-dasharray="100"/></svg>' })),
     r('zone', h('div.zone', r('znI', h('div.zn-i')), r('znT', h('span')))));
   function bar(k) { return r('b' + k, h(`div.vs.${k}`, r('bn' + k, h('span')), h('div.track', r('bf' + k, h('i'))), r('bs' + k, h('b')))); }
   function gauge(k, n) { const el = h(`div.gauge.${k}`, r(k + 'G', h('i.ghost')), r(k + 'F', h('i.fill')), r(k + 'W', h('i.water'))); for (let i = 1; i < n; i++) el.append(h('u', { style: `bottom:${i * 10}%` })); return el; }
@@ -52,7 +54,7 @@ export function createHud(ctx, settings) {
 
   // --- tweened moments
   const hitT = new Tween(.3, (k) => { const a = k < .35 ? 1 : 1 - (k - .35) / .65; E.hit.style.opacity = a; const s = calm() ? 1 : lerp(hitT.from, hitT.to, out5(clamp(k * 2.2))); E.hit.style.transform = `translate(-50%,-50%) scale(${s.toFixed(3)})`; });
-  function hit(kind) { E.hit.className = `hit ${kind}`; hitT.dur = kind === 'kill' ? .5 : kind === 'head' ? .36 : .26; hitT.from = kind === 'kill' ? 1.7 : 1.3; hitT.to = kind === 'kill' ? 1.12 : kind === 'head' ? 1 : .86; hitT.play(); }
+  function hit(kind) { if (hitT.on && hitT.top > ctx.time && !kind.startsWith('kill')) return; hitT.top = kind.startsWith('kill') ? ctx.time + .25 : 0; E.hit.className = `hit ${kind}`; hitT.dur = kind === 'kill wreck' ? .75 : kind === 'kill' ? .5 : kind === 'head' ? .36 : .26; hitT.from = kind === 'kill wreck' ? 2.3 : kind === 'kill' ? 1.7 : 1.3; hitT.to = kind === 'kill wreck' ? 1.45 : kind === 'kill' ? 1.12 : kind === 'head' ? 1 : .86; hitT.play(); }
   const hurtT = new Tween(.5, (k) => alpha(E.hurt, (1 - out3(k)) * hurtT.a)); hurtT.a = 0;
   const bnQ = []; let bnOpen = false;
   const bnT = new Tween(3.2, (k) => { const s = k * bnT.dur, i = out5(clamp(s / .5)), o = clamp((s - bnT.dur + .35) / .35); E.banner.style.opacity = Math.min(1, s * 6) * (1 - o); E.bnT.style.transform = calm() ? 'none' : `translateY(${((1 - i) * 100).toFixed(1)}%)`; E.bnL.style.transform = `scaleX(${calm() ? 1 : out5(clamp(s / .7)).toFixed(3)})`; E.bnS.style.opacity = clamp((s - .25) * 4); }, () => { bnOpen = false; show(E.banner, false); nextBanner(); });
@@ -69,6 +71,9 @@ export function createHud(ctx, settings) {
   const fired = new Map(), thrown = [], mineAt = new WeakMap(); let scan = 0;
   events.on('enemy:hit', (e) => { if (!e.killed && e.enemy?.health > 0) hit(e.part === 'head' ? 'head' : 'norm'); });
   events.on('match:kill', (e) => hit(e.part === 'head' ? 'kill head' : 'kill')); events.on('enemy:death', (e) => fired.delete(e.enemy));
+  // Vehicles: white on the body, amber on glass, tyres and the engine, a heavy red cross when one is destroyed by the player.
+  events.on('vehicle:hit', (e) => { if (!e.by || e.by === 'player') hit(e.critical ? 'head' : 'norm'); });
+  events.on('chase:wreck', (e) => { if (!e.by || e.by === 'bullet' || e.by === 'rocket' || e.by === 'c4') hit('kill wreck'); });
   events.on('enemy:fire', (e) => fired.set(e.enemy, ctx.time));
   events.on('player:damage', (e) => { hurtT.a = clamp(.35 + e.amount / 60, 0, .9); hurtT.play(); ghost.hold = .35; if (!e.from) return; let a = arcs.find((q) => q.life > 0 && Math.hypot(q.x - e.from.x, q.z - e.from.z) < 2.5) || arcs.reduce((p, q) => q.life < p.life ? q : p); a.x = e.from.x; a.z = e.from.z; a.life = 1.6; a.s = clamp(.8 + e.amount / 70, .8, 1.3); });
   events.on('grenade:throw', (e) => { if (e?.object) mineAt.set(e.object, ctx.time); });
@@ -78,7 +83,7 @@ export function createHud(ctx, settings) {
 
   const radar = createRadar(E.map, E.comp), contacts = [], cPool = [], zoneS = { x: 0, z: 0, r: 0, state: '' }, rs = { player: null, contacts, zone: null, crate: null, sweep: -1, lang: 'en' };
   let stamina = 1, wId = '', magN = 0, pt = 0, streakN = -1, promptOverride = null, regenT = 0;
-  onLang(() => { wId = ''; streakN = -1; });
+  onLang(() => { wId = altId = ''; streakN = -1; });
 
   // Both sides' grenades are physics bodies tagged `grenade`; a slow scan finds them wherever they came from.
   function findGrenades(dt) { if ((scan -= dt) > 0) return; scan = .15; thrown.length = 0; for (const q of ctx.physics.info.values()) if (q.kind === 'grenade' && q.object) thrown.push(q.object); }
@@ -94,11 +99,25 @@ export function createHud(ctx, settings) {
     const mode = s.mode || (d.auto ? 'auto' : 'semi'); text(E.gMode, t(`fire.${mode}`));
     if (magN !== d.mag) { magN = d.mag; E.rnd.style.backgroundSize = `${100 / magN}% 100%`; }
     text(E.am, String(s.ammo)); text(E.amR, String(s.reserve)); move(E.rnd, `translateX(${((1 - clamp(s.ammo / d.mag)) * 100).toFixed(2)}%)`);
-    const low = s.ammo <= Math.ceil(d.mag * .25); flag(E.am, 'low', low); flag(E.rnd, 'low', low);
-    text(E.nadeN, String(w.grenades ?? 0)); flag(E.nade, 'none', !w.grenades);
+    const low = d.mag > 1 ? s.ammo <= Math.ceil(d.mag * .25) : !s.ammo; flag(E.am, 'low', low); flag(E.rnd, 'low', low);
+    text(E.nadeN, String(w.grenades ?? 0)); flag(E.nade, 'none', !w.grenades); explosives(w, d);
     show(E.load, w.reloading); if (w.reloading) { text(E.loadL, t('hud.reloading')); move(E.loadB, `scaleX(${clamp(w.reloadProgress || 0).toFixed(3)})`); }
     const hint = !p.alive || w.reloading ? '' : s.ammo === 0 && !s.reserve ? 'empty' : s.ammo === 0 ? 'reload' : low && s.reserve ? 'low' : ''; if (E.hint._h !== hint + getLang()) { E.hint._h = hint + getLang(); E.hint.replaceChildren(...(hint === 'empty' ? [t('hud.empty')] : hint ? [key('R'), t(hint === 'low' ? 'hud.low' : 'hud.reload')] : [])); E.hint.className = `hint ${hint}`; }
     const ck = ctx.match.demoCook ?? w.cook ?? 0; show(E.fuse, ck > 0); if (ck > 0) { text(E.fuseL, t('hud.cook')); move(E.fuseB, `scaleX(${(1 - clamp(ck)).toFixed(3)})`); flag(E.fuse, 'hot', ck > .65); }
+  }
+  // The other gun, the charges left, and the detonator while any charge is live.
+  let altId = '';
+  function explosives(w, d) {
+    const o = w.slots.find((q) => q.def.id !== d.id), c = ctx.c4; show(E.alt, !!o); if (o) { if (altId !== o.def.id) { altId = o.def.id; E.altS.innerHTML = weaponSvg(o.def); } text(E.altN, String(o.ammo + (o.def.launcher ? o.reserve : 0))); }
+    show(E.chg, !!c?.max); const live = c?.charges.length || 0; if (c) { text(E.chgN, String(c.count)); flag(E.chg, 'none', !c.count); } show(E.det, live > 0);
+    if (live) { let near = 1e9, lit = false; for (const q of c.charges) { near = Math.min(near, q.distance); if (q.lit > 0) lit = true; } text(E.detT, live > 1 ? `×${live}` : ''); text(E.detD, t('u.m', { n: Math.round(near) })); flag(E.det, 'lit', lit); flag(E.det, 'close', near < 9); }
+  }
+  // Thin bracket on the weak point the game wants shot, with its health as an arc. It steps back once the sights are on it.
+  let weakA = 0;
+  function weak(p, dt) {
+    const q = p.alive ? ctx.vehicles?.weakSpot?.() : null; let a = 0;
+    if (q) { V.copy(q.position); const dist = V.distanceTo(ctx.camera.position); V.project(ctx.camera); if (V.z < 1 && Math.abs(V.x) < .94 && Math.abs(V.y) < .92) { const x = V.x * innerWidth / 2, y = -V.y * innerHeight / 2, R = Math.min(innerHeight, innerWidth) * .5, d = Math.hypot(x, y) / R; a = d < .05 ? .14 : d < .16 ? lerp(.14, 1, (d - .05) / .11) : 1; const s = clamp(16 / dist / Math.tan(ctx.camera.fov * Math.PI / 360), .62, 1.5); move(E.weak, `translate(${px(x + innerWidth / 2)}px,${px(y + innerHeight / 2)}px) scale(${s.toFixed(2)})`); const k = clamp(q.health ?? 1); if (E.weak._k !== k) { E.weak._k = k; E.weak.querySelector('.w-a').style.strokeDashoffset = (100 * (1 - k)).toFixed(1); flag(E.weak, 'low', k < .35); } } }
+    weakA += (a - weakA) * Math.min(1, dt * 12); if (weakA < .02) weakA = 0; show(E.weak, weakA > 0); alpha(E.weak, weakA);
   }
   function vitals(p, dt) {
     const k = clamp(p.health / p.maxHealth), low = clamp((.55 - k) / .45), regen = p.alive && k < 1 && p.health > (vitals.last ?? 0) + 1e-3; regenT = regen ? .25 : regenT - dt; vitals.last = p.health;
@@ -138,7 +157,7 @@ export function createHud(ctx, settings) {
     reset() { bnQ.length = mdQ.length = 0; bnT.stop(); mdT.stop(); bnOpen = mdOpen = false; show(E.banner, false); show(E.medal, false); hitT.stop(); alpha(E.hit, 0); E.hit.style.opacity = 0; hurtT.stop(); alpha(E.hurt, 0); for (const f of feed) { f.tw.stop(); show(f.el, false); } for (const l of lines) { l.tw.stop(); show(l.el, false); } for (const a of arcs) a.life = 0; thrown.length = 0; fired.clear(); ghost.v = 1; promptOverride = null; },
     update(dt) {
       const p = ctx.player, w = ctx.weapons, m = ctx.match; if (!m) return; const gdt = ctx.paused ? 0 : dt;
-      crosshair(p, w); gun(w, p); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); radar.update(dt, rs);
+      crosshair(p, w); gun(w, p); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); weak(p, gdt); radar.update(dt, rs);
       const pr = promptOverride || m.prompt; show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
       flag(hudEl, 'down', !p.alive);
     },
