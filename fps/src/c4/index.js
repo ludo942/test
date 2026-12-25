@@ -18,7 +18,7 @@ export function createC4(ctx, host) {
     throw() { if (phase === 'draw' || phase === 'hold') { auto = true; return true; } if (!api.arm()) return false; auto = true; return true; },
     // 'all' at once or 'sequence', nearest first. The thumb goes down a moment before the first one.
     detonate(how = 'all') { if (!charges.length || !player.alive || mode) return false; if (phase === 'clacker') { mode = how; if (t < C4.ready) return true; t = C4.ready; view.press(); return true; } if (phase !== 'draw' && phase !== 'hold' && (phase || !host.free())) return false; clacker(false); mode = how; return true; },
-    cancel() { if (phase) { phase = null; mode = null; view.stop(); } },
+    cancel() { if (phase) { phase = null; mode = null; keyAt = -1; view.stop(); host.leave(); } },
     clear() { for (const c of pool) drop(c); air.length = charges.length = queue.length = 0; mode = null; },
     resupply() { api.count = api.max; },
     step, update,

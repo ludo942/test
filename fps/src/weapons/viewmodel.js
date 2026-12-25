@@ -53,7 +53,7 @@ export async function createViewmodel(ctx) {
     reload(duration, e) { play(e ? 'reloadEmpty' : 'reload', duration); empty_ = e; },
     inspect() { if (!act) play('inspect'); }, melee() { play('melee'); }, mantle(d) { play('mantle', d); }, throwGrenade() { play('grenade'); },
     // Charge and detonator. play holds at the action's `hold` until release() (throw) or lower() (put away).
-    hold: { led: false, pressing: false, play(n, d) { play(n, d); act.held = true; vm.hold.pressing = false; }, release() { if (act?.held) { act.held = false; act.t = act.ev = Math.max(act.t, act.A.hold); } }, lower() { vm.hold.release(); }, press() { vm.hold.pressing = true; push = 1; jolt.hit(0, -.06, .03, -.4, .1, .1); }, stop() { if (act?.A.hold) act = null; vm.hold.pressing = false; } }, cancel() { act = null; },
+    hold: { led: false, pressing: false, play(n, d) { play(n, d); act.held = true; vm.hold.pressing = false; }, release() { if (act?.held) { act.held = false; act.t = act.ev = Math.max(act.t, act.A.hold); } }, lower() { vm.hold.release(); }, press() { vm.hold.pressing = true; push = 1; jolt.hit(0, -.06, .03, -.4, .1, .1); }, stop() { if (act?.A.hold) { act = null; if (!pending) equipT = Math.min(equipT, .3); } vm.hold.pressing = false; } }, cancel() { act = null; },
     // Screen-accurate world position: same NDC as seen through the view camera, same depth.
     toWorld(o) { const c = ctx.camera, k = Math.tan(MathUtils.degToRad(c.fov) / 2) / c.zoom / (Math.tan(MathUtils.degToRad(ctx.viewCamera.fov) / 2) / ctx.viewCamera.zoom); o.x *= k; o.y *= k; return o.applyMatrix4(c.matrixWorld); },
     muzzleWorld(o = new Vector3()) { return vm.toWorld(vm.muzzleView(o)); },
