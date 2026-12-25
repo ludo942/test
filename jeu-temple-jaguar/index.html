@@ -30,9 +30,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-off
 
 #hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #haut{display:flex;justify-content:space-between;align-items:start;gap:8px}
-#vie{display:flex;gap:4px;margin-bottom:6px}#vie svg{width:26px;height:26px;filter:drop-shadow(0 2px 3px #0007)}
-#butin{display:flex;gap:14px;font-weight:700;font-size:18px;text-shadow:0 1px 5px #000a;font-variant-numeric:tabular-nums}#butin i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--or);margin-right:6px;box-shadow:inset -2px -2px 0 #c37a08}#butin i.j{border-radius:50% 50% 60% 60%;background:var(--jade);box-shadow:inset -2px -2px 0 #06604f}
-.outils{display:flex;gap:8px;pointer-events:auto}.outils button{padding:0 14px;background:#2a1030b3;border-radius:4px;font-size:14px}
+#vie{display:flex;gap:4px;margin-bottom:6px}#vie svg{width:17px;height:17px;opacity:.88;filter:saturate(.75) drop-shadow(0 1px 2px #000a)}
+#butin{display:flex;gap:14px;font-weight:600;font-size:15px;opacity:.88;text-shadow:0 1px 5px #000a;font-variant-numeric:tabular-nums}#butin i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--or);margin-right:6px;box-shadow:inset -2px -2px 0 #c37a08}#butin i.j{border-radius:50% 50% 60% 60%;background:var(--jade);box-shadow:inset -2px -2px 0 #06604f}
+.outils{display:flex;gap:8px;pointer-events:auto}.outils button{padding:0 14px;background:#0000;border-radius:4px;font-size:14px;font-weight:500;opacity:.8;text-shadow:0 1px 5px #000c}.outils button:hover{background:#0005;opacity:1}
 #dit{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));padding:10px 16px;background:var(--creme);color:var(--nuit);border-radius:4px;font-weight:700;text-align:center;transition:opacity .3s;opacity:0}#dit.vu{opacity:1}
 #alerte{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px #d3142a;opacity:0;transition:opacity .4s}
 #tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:250px;height:200px;pointer-events:none}

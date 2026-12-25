@@ -137,6 +137,7 @@ function creerMonde(scene) {
   dur(-14, 14, 0, 40, -17, -11, { ng: true });
   for (let d = -14; d < 66; d += 3.4) for (const s of [-1, 1]) { roc(s * alea(11.2, 13), (d > 50 ? 3 : 0) + alea(-.4, .5), d, alea(1.7, 3), alea(.7, 1.2)); if (alea() < .85) palmier(s * alea(11.5, 21), 0, d, alea(6, 12)); touffe(s * alea(9.6, 11.2), d > 52 ? 3 : 0, d + alea(2), alea(1.3, 2.6)); touffe(s * alea(11, 14), alea(2, 4), d, alea(2, 3.4)); vue(s > 0 ? 14 : -40, s > 0 ? 40 : -14, -5, 0, d, d + 3.4, 'sol'); if (alea() < .5) fleur(s * alea(8.8, 10), (d > 52 ? 3 : 0) + .3, d); }
   for (let i = 0; i < 9; i++) { palmier(alea(-10, 10), 0, alea(-16, -11.5)); touffe(alea(-10, 10), 0, alea(-14, -11), 2); }
+  for (let d = -6; d < 50; d += leger ? 2.6 : 1.3) for (const s of [-1, 1]) touffe(s * alea(7.4, 9.8), 0, d + alea(-.5, .5), alea(.7, 1.5));
   herbes(-9.8, 9.8, 0, -11, 29, 330); herbes(-9.8, 9.8, 0, 34, 51, 130); herbes(-9.8, 9.8, 3.05, 54, 65, 90);
   for (let i = 0; i < 90; i++) { const d = i < 60 ? alea(-10, 29) : alea(34, 51); roc(alea(-9.6, 9.6), .02, d, alea(.06, .24), .7); }
   bloc(-10, -2.6, 0, 1, 11, 12.3); bloc(2.4, 10, 0, 1.2, 10.8, 12.2); bloc(-2.6, 2.4, 0, .4, 11, 12.2); teteSerpent(-3.6, 1, 11.6, .9, 0); teteSerpent(3.4, 1.2, 11.5, .9, 0);
