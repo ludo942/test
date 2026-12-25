@@ -34,7 +34,9 @@ export async function loadSoldiers(ctx) {
       Object.assign(s.uniforms, uni); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uWeave; uniform float uTile, uFade; float gWeave = 0., gThread = 1.;')
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < 1.) { float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (ign > uFade) discard; }')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.; { float k = texelRoughness.b; metalnessFactor = smoothstep(.52, .98, k); gWeave = smoothstep(.04, .42, k) * (1. - smoothstep(.46, .56, k)); }')
-        .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; { vec3 w = texture2D(uWeave, vNormalMapUv * uTile).xyz; mapN.xy += (w.xy * 2. - 1.) * gWeave * .85; gThread = mix(1., .55 + .82 * w.z, gWeave); } normal = normalize(tbn * mapN); diffuseColor.rgb *= gThread;');
+        .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; { vec3 w = texture2D(uWeave, vNormalMapUv * uTile).xyz; mapN.xy += (w.xy * 2. - 1.) * gWeave * .85; gThread = mix(1., .55 + .82 * w.z, gWeave); } normal = normalize(tbn * mapN); diffuseColor.rgb *= gThread;')
+        // cloth fibres and creases scatter most of the grazing highlight; without this every dark material turns the same pale tan in low sun
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ float k = mix(1., .3, gWeave) * mix(.3, 1., smoothstep(.2, .85, texelRoughness.r)); if (metalnessFactor < .5) { material.specularColor *= k; material.specularColorBlended *= k; } }');
     };
     mat.userData.uni = uni; out[k] = { kind: k, ...d, material: mat };
   }));
