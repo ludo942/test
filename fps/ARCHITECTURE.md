@@ -76,3 +76,12 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 
 ## Arsenal and vehicle damage
 Plan, ownership and contract: `docs/ARSENAL.md`.
+
+### ctx.vehicles (published)
+`src/vehicles/index.js`, exactly the contract of `docs/ARSENAL.md`, plus: `ctx.vehicles.release(anchor)`; `blast` also takes `kind` (gives `by` in `chase:wreck`); `ctx.weapons.explode(point, { ..., kind, direct })` calls `blast` once by itself, so callers never do. `car.motion` ('drive', 'loose', 'spin', 'roll', 'wreck') is how it moves, `car.state` its health. `anchor.velocity` is in m/s from the last step. Numbers: `node tools/vehicles.mjs`.
+
+### Effects, staging and sound of the arsenal
+- `src/fx/effects.js` `BLASTS`: one row per explosion kind (`frag`, `rocket`, `c4`, `vehicle`); unknown kinds play as `frag`. The `explosion` event draws the blast; a direct `ctx.fx.explosion(p, r)` at the same point is merged with it. A nearby car lends its velocity.
+- `src/fx/arsenal.js` answers `rocket:fire/hit`, `c4:beep/stick`, `vehicle:glass/hit`. The rocket trail follows `rocket.position` (or `rocket.object.position`) until `rocket.alive === false`, the object leaves the scene, or `rocket:hit`.
+- `ctx.cinematics`: `kick(degrees, time)`, `slowmo(scale, time)` (returns whether it started), `flash(strength)`, `shake(amount, distance)`, `stop()`, `active`. `tick(raw)` runs before the step is scaled, `view(raw)` between player and weapons because the kick is added to `player.fovKick`. Slow motion gives way to whoever else writes `ctx.timeScale`. `settings.slowmo === false` or reduced motion turns it off.
+- `ctx.audio`: `setMuted(on)`, `muted` (starts from `settings.muted`), `setPace(0..1)`. `src/audio/standin.js` covers sounds the worker has not delivered. Phones get the compact set (`LITE` in `synth/bank.js`). Write AudioParams through `aim()` in `engine.js`: a non-finite value throws.

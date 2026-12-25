@@ -2,16 +2,17 @@
 import { BANK, SURFACES } from './synth/bank.js';
 import { GUNS, gunFor, reloadPlan } from './synth/guns.js';
 import { createLoader } from './loader.js';
-import { createEngine } from './engine.js';
+import { createEngine, aim } from './engine.js';
 import { createSpace } from './space.js';
+import { createArsenalSound } from './arsenal.js';
 import { createScore } from './score.js';
 const ALIAS = { 'ui.select': 'ui.click', 'ui.confirm': 'ui.click', 'ui.cancel': 'ui.back', 'ui.error': 'ui.deny', 'ui.tick': 'ui.hover', hover: 'ui.hover', click: 'ui.click', back: 'ui.back', hitmarker: 'ui.hit', headshot: 'ui.head', kill: 'ui.kill', resupply: 'game.resupply', 'crate.land': 'game.crate', 'airstrike.incoming': 'game.jet', recon: 'game.recon', 'streak.ready': 'game.streak', medal: 'game.medal', explosion: 'explosion.near' };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
 export async function createAudio(ctx) {
-  const { THREE, events } = ctx, loader = createLoader(), space = createSpace(ctx), L = space.listener;
+  const { THREE, events } = ctx, small = ctx.settings.quality === 'low' || matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory ?? 8) <= 4, loader = createLoader(small), space = createSpace(ctx), L = space.listener;
   const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), H = {};
-  const levels = {}; let eng = null, score = null, loads = null, clock = 0;
+  const levels = {}; let eng = null, score = null, loads = null, clock = 0, muted = !!ctx.settings.muted, broken = false;
   const reload = [], tails = [], amb = {}, timers = { horn: 14, gull: 5, creak: 8, clang: 11, drip: 3 }, seen = { step: false, foeStep: false, shell: false, slide: false };
   const st = { ads: 0, slide: false, mantle: false, walked: 0, lastGrounded: true, shock: 0, dead: false, beat: 0, breath: 0, inhale: false, probe: 0, scan: 0, threat: 0, bed: 0, roomRefresh: 0, wasPaused: false };
   const surf = (s) => (SURFACES.includes(s) ? s : s === 'flesh' ? 'dirt' : 'concrete');
@@ -19,7 +20,7 @@ export async function createAudio(ctx) {
   const guns = () => { const s = new Set(['rifle', 'pistol', 'smg', 'sniper']); for (const q of ctx.weapons?.slots || []) if (q?.def) s.add(gunFor(q.def)); return [...s]; };
   const load = () => (loads ||= loader.plan(guns()));
 
-  function build(ac) { load(); eng = createEngine(ac, loader.buffers, ctx.settings); score = createScore(eng, has); for (const k in levels) eng.setBus(k, levels[k]); loads.core.then(() => eng?.loadRooms()); return eng; }
+  function build(ac) { load(); eng = createEngine(ac, loader.buffers, ctx.settings); score = createScore(eng, has); for (const k in levels) eng.setBus(k, levels[k]); eng.mute(muted); loads.core.then(() => eng?.loadRooms()); return eng; }
   function open() {      // only ever reached from a user gesture, so the browser has nothing to complain about
     if (!eng) { const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; try { build(new A({ sampleRate: 48000, latencyHint: 'interactive' })); } catch { try { build(new A({ latencyHint: 'interactive' })); } catch { return; } } }
     if (eng.ac.state === 'suspended') eng.ac.resume?.().catch?.(() => {});
@@ -33,7 +34,7 @@ export async function createAudio(ctx) {
 
   // ---- placement ---------------------------------------------------------------------------
   // Plays at a world point with distance, air, occlusion, travel time and room.
-  function at(name, p, o = {}) { if (!eng) return null; const h = space.hear(p, o.ref, o.roll, o.occ, H), g = h.gain * (o.gain ?? 1); if (g < .004) return null; o.pos = p; o.gain = g; o.lp = Math.min(h.lp, o.lp ?? 20000); o.delay = (o.delay || 0) + (o.instant ? 0 : h.delay); o.send = h.send * (o.wet ?? 1); return eng.play(name, o); }
+  function at(name, p, o = {}) { if (!eng || !p || !Number.isFinite(p.x + p.y + p.z)) return null; const h = space.hear(p, o.ref, o.roll, o.occ, H), g = h.gain * (o.gain ?? 1); if (!(g >= .004)) return null; o.pos = p; o.gain = g; o.lp = Math.min(h.lp, o.lp ?? 20000); o.delay = (o.delay || 0) + (o.instant ? 0 : h.delay); o.send = h.send * (o.wet ?? 1); return eng.play(name, o); }
   const self = (name, o = {}) => eng?.play(name, { bus: 'foley', cat: 'foley', send: .05, ...o });
 
   // ---- weapons -----------------------------------------------------------------------------
@@ -48,7 +49,7 @@ export async function createAudio(ctx) {
   }
   const foeGun = (w) => { const g = gunFor(w); return g === 'rifle' ? 'hostile' : g; };      // enemy rifles speak lower than the player's
   function enemyFire(e) {
-    if (!eng) return; const id = foeGun(e.weapon || e.enemy?.weapon), o = e.muzzle || e.origin; if (!has(`gun.${id}.shot`)) loader.gun(id);
+    if (!eng) return; const id = foeGun(e.weapon || e.enemy?.weapon), o = e.muzzle || e.origin; if (!o || !Number.isFinite(o.x + o.y + o.z)) return; if (!has(`gun.${id}.shot`)) loader.gun(id, true);
     const h = space.hear(o, 4, .62), far = smooth(14, 65, h.d), occ = h.occ, d = h.d;
     if (far < .98) at(`gun.${id}.shot`, o, { ref: 4, roll: .62, occ, bus: 'enemy', cat: 'enemy', prio: 6, gain: .9 * Math.sqrt(1 - far), jitter: .035 });
     if (far > .02) at(`gun.${id}.far`, o, { ref: 9, roll: .45, occ: occ * .6, bus: 'enemy', cat: 'far', prio: 4, gain: Math.sqrt(far), jitter: .05 });
@@ -92,9 +93,14 @@ export async function createAudio(ctx) {
   events.on('grenade:pin', () => self('grenade.pin', { prio: 5 }));
   events.on('grenade:throw', () => self('grenade.throw', { prio: 5 }));
   events.on('grenade:bounce', (e) => { if (e?.point) at(e.surface === 'metal' ? 'grenade.bounce.metal' : 'grenade.bounce', e.point, { ref: 3, roll: .7, cat: 'impact', prio: 5, gain: clamp((e.speed ?? 5) / 5, .15, 1.2) }); });
-  events.on('explosion', (e) => { if (!eng || !e?.point) return; const p = e.point, d = L.distanceTo(p), r = e.radius || 6, h = space.occlusion(p), far = smooth(18, 80, d);
-    if (far < .98) at('explosion.near', p, { ref: 9, roll: .45, occ: h * .6, cat: 'blast', prio: 11, gain: Math.sqrt(1 - far), jitter: .05 }); if (far > .02) at('explosion.far', p, { ref: 22, roll: .4, occ: h * .4, cat: 'blast', prio: 9, gain: Math.sqrt(far), jitter: .06 });
-    const near = clamp(1.25 - d / (r * 2.2)) * (1 - .5 * h); for (const k of ['music', 'amb', 'enemy', 'foley']) eng.duck(k, .25 + .5 * Math.min(1, d / 60), .3 + near * .8, .7); if (near > .2) { st.boom = near; st.fuse = .15 + H.delay; eng.play('body.ringing', { bus: 'self', cat: 'body', prio: 10, gain: near, jitter: 0, delay: .05 }); } score.excite(.25); });
+  // Layers by kind: [near report, its pitch, weight underneath, wreckage coming down, how much it deafens]
+  const BLAST = { frag: [1, 1, 0, 0, 1], rocket: [1, 1.04, .55, .4, .7], c4: [1, .96, .8, .7, .8], vehicle: [.85, .86, 1, 1, .5] }, boom = { t: -9, x: 0, z: 0 };
+  events.on('explosion', (e) => { const p = e?.point; if (!eng || !p || !Number.isFinite(p.x + p.y + p.z)) return; const d = L.distanceTo(p), r = e.radius || 6, h = space.occlusion(p), far = smooth(18, 80, d), [gn, rate, deep, fall, deaf] = BLAST[e.kind] || BLAST.frag;
+    const again = clock - boom.t < .14 && Math.hypot(p.x - boom.x, p.z - boom.z) < 9 ? .35 : 1; boom.t = clock; boom.x = p.x; boom.z = p.z;      // a car going up under the rocket that hit it: one report, not two
+    if (far < .98) at('explosion.near', p, { ref: 9, roll: .45, occ: h * .6, cat: 'blast', prio: 11, gain: gn * again * Math.sqrt(1 - far), rate, jitter: .05 }); if (far > .02) at('explosion.far', p, { ref: 22, roll: .4, occ: h * .4, cat: 'blast', prio: 9, gain: again * Math.sqrt(far), rate, jitter: .06 });
+    if (deep && has('explosion.deep')) at('explosion.deep', p, { ref: 16, roll: .4, occ: h * .3, cat: 'blast', prio: 10, gain: deep, jitter: .06, hrtf: false }); if (fall && has('explosion.debris')) at('explosion.debris', p, { ref: 9, roll: .6, occ: h, cat: 'blast', prio: 5, gain: fall, jitter: .08 });
+    const near = clamp(1.25 - d / (r * 2.2)) * (1 - .5 * h) * deaf; for (const k of ['music', 'amb', 'enemy', 'foley']) eng.duck(k, .25 + .5 * Math.min(1, d / 60), .3 + near * .8, .7); if (near > .2 && again === 1) { st.boom = near; st.fuse = .15 + H.delay; eng.play('body.ringing', { bus: 'self', cat: 'body', prio: 10, gain: near, jitter: 0, delay: .05 }); } score.excite(.25); });
+  const arsenal = createArsenalSound(ctx, { at, self, space, get eng() { return eng; }, get now() { return clock; } });
 
   // ---- movement ----------------------------------------------------------------------------
   const foeStep = (p, s, run) => at(`step.${surf(s)}.${run ? 'sprint' : 'walk'}`, p, { ref: 3, roll: .75, bus: 'enemy', cat: 'step', prio: 3, gain: 1.7, jitter: .06 });
@@ -141,13 +147,13 @@ export async function createAudio(ctx) {
       const r = RANGE[e.type]; if (!r) continue; const m = st.src ||= new Map(), v = m.get(e); V.set(e.x, e.y, e.z); const d = V.distanceTo(L);
       if (d > r * 1.25) { if (v) { eng.stop(v, .8); m.delete(e); } } else if (!v && d < r && has(`amb.${e.type}`)) { const n = eng.play(`amb.${e.type}`, { pos: V, bus: 'amb', cat: 'amb', prio: 8, fadeIn: .4, rate: .94 + (e.id % 4) * .04 }); if (n) { m.set(e, n); } } }
   }
-  function blendSources() { if (st.src) for (const [e, v] of st.src) { V.set(e.x, e.y, e.z); const h = space.hear(V, 1.6, .9, null, H), t = eng.ac.currentTime; v.gain.gain.setTargetAtTime(v.base * h.gain * clamp((RANGE[e.type] * 1.2 - h.d) / 6), t, .15); v.lp.frequency.setTargetAtTime(h.lp, t, .15); } }
+  function blendSources() { if (st.src) for (const [e, v] of st.src) { V.set(e.x, e.y, e.z); const h = space.hear(V, 1.6, .9, null, H), t = eng.ac.currentTime; aim(v.gain.gain, v.base * h.gain * clamp((RANGE[e.type] * 1.2 - h.d) / 6), t, .15); aim(v.lp.frequency, h.lp, t, .15); } }
   function ambience(dt) {
     if (ctx.chase?.active) { for (const k of ['wind', 'water', 'hum']) if (amb[k]) eng.setGain(amb[k], 0, .1); st.bed = 0; ctx.chase.sound(dt, eng); return; }
     if (!amb.wind && has('amb.wind')) amb.wind = eng.play('amb.wind', { bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 });
     if (!amb.water && has('amb.water') && quay(V)) amb.water = eng.play('amb.water', { pos: V, hrtf: false, bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 });
     if (!amb.hum && has('amb.hum') && ctx.level?.bounds) { const b = ctx.level.bounds, h = ctx.level.audioEmitters?.hum; amb.humAt = h ? new THREE.Vector3().copy(h) : new THREE.Vector3(b.min.x * .6 + b.max.x * .4, 2, b.min.z * .7 + b.max.z * .3); amb.hum = eng.play('amb.hum', { pos: amb.humAt, bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 }); }
-    sources(); if ((st.bed -= dt) < 0) { st.bed = .2; blendSources(); if (amb.wind) eng.setGain(amb.wind, space.indoor ? .35 : .75 + .25 * space.open, .5); if (amb.water && quay(V)) { const d = V.distanceTo(L); eng.move(amb.water, V, .3); eng.setGain(amb.water, (space.indoor ? .4 : 1) * 9 / (9 + d), .4); } if (amb.hum) { const h = space.hear(amb.humAt, 5, 1, null, H); eng.setGain(amb.hum, h.gain, .3); amb.hum.lp.frequency.setTargetAtTime(h.lp, eng.ac.currentTime, .3); } }
+    sources(); if ((st.bed -= dt) < 0) { st.bed = .2; blendSources(); if (amb.wind) eng.setGain(amb.wind, space.indoor ? .35 : .75 + .25 * space.open, .5); if (amb.water && quay(V)) { const d = V.distanceTo(L); eng.move(amb.water, V, .3); eng.setGain(amb.water, (space.indoor ? .4 : 1) * 9 / (9 + d), .4); } if (amb.hum) { const h = space.hear(amb.humAt, 5, 1, null, H); eng.setGain(amb.hum, h.gain, .3); aim(amb.hum.lp.frequency, h.lp, eng.ac.currentTime, .3); } }
     for (const k in timers) if ((timers[k] -= dt) < 0) { const far = k === 'horn'; timers[k] = { horn: 48, gull: 9, creak: 13, clang: 17, drip: 1.6 }[k] * (.5 + Math.random()); if (space.indoor && k !== 'drip' && k !== 'creak' && Math.random() < .6) continue;
       const p = k === 'drip' ? around(2, 7, -1) : k === 'gull' ? around(18, 45, 14) : k === 'horn' ? around(60, 80, 3) : around(20, 55, 5); eng.play(`amb.${k}`, { pos: p, bus: 'amb', cat: 'amb', prio: 1, gain: far ? .9 : .5 + Math.random() * .6, lp: far ? 3000 : k === 'drip' ? 16000 : 6500, send: .25, jitter: .08 }); }
   }
@@ -156,18 +162,23 @@ export async function createAudio(ctx) {
     get engine() { return eng; }, get score() { return score; }, space, loader, sounds: Object.keys(BANK),
     resume() { if (live) open(); },
     // play('ui.click'), play('impact.metal', { position }) ... unknown names are ignored. Options: position, volume, rate, bus, delay.
-    play(name, o = {}) { if (!eng) return null; const n = String(name).replace(/[:/_-]/g, '.'), id = BANK[n] ? n : ALIAS[n]; if (!id) return null; if (!has(id)) { if (live) loader.sound(id); return null; } const ui = id.startsWith('ui.'), q = { bus: o.bus || (ui ? 'ui' : 'world'), cat: ui ? 'ui' : 'foley', prio: ui ? 8 : 3, gain: o.volume ?? o.gain ?? 1, rate: o.rate, delay: o.delay }; const p = o.position || o.point; if (id === 'game.jet' && p) { q.ref = 40; q.occ = 0; q.instant = true; W.copy(p); W.y += 18; return at(id, W, q); } return p ? at(id, p, q) : eng.play(id, q); },
+    play(name, o = {}) { if (!eng) return null; const n = String(name).replace(/[:/_-]/g, '.'), id = BANK[n] ? n : ALIAS[n]; if (!id) return null; if (!has(id) && live) loader.sound(id); const ui = id.startsWith('ui.'), q = { bus: o.bus || (ui ? 'ui' : 'world'), cat: ui ? 'ui' : 'foley', prio: ui ? 8 : 3, gain: o.volume ?? o.gain ?? 1, rate: o.rate, delay: o.delay }; const p = o.position || o.point; if (id === 'game.jet' && p) { q.ref = 40; q.occ = 0; q.instant = true; W.copy(p); W.y += 18; return at(id, W, q); } return p ? at(id, p, q) : eng.play(id, q); },
+    get muted() { return muted; }, setMuted(on) { muted = !!on; eng?.mute(muted); },
+    setPace(k) { eng?.setPace(k); },
     setVolume(v) { ctx.settings.volume = v; eng?.setVolume(v); },
     setBusVolume(bus, v) { levels[bus] = v; eng?.setBus(bus, v); },        // weapon enemy world foley amb music ui self
     // Builds the mix on a given context (an OfflineAudioContext in the measuring tool). Resolves when all sounds exist.
     async attach(ac) { build(ac); await loads.all; eng.loadRooms(); return eng; },
-    update(dt) {
-      if (!eng || !dt && !ctx.paused) return; const paused = !!ctx.paused; if (paused !== st.wasPaused) { st.wasPaused = paused; eng.pause(paused); }
+    // Sound may fail, the game may not: a fault is reported once and the frame goes on.
+    update(dt) { try { step(dt); } catch (e) { if (!broken) { broken = true; console.error('audio', e); } } },
+  };
+  function step(dt) {
+      if (!eng || !dt && !ctx.paused) return; const paused = !!ctx.paused; if (paused !== st.wasPaused) { st.wasPaused = paused; eng.pause(paused); if (paused) eng.setPace(1); }
       const m = ctx.camera.matrixWorld.elements; L.set(m[12], m[13], m[14]); eng.listener(m[12], m[13], m[14], -m[8], -m[9], -m[10], m[4], m[5], m[6]);
       const state = ctx.match?.state; const idle = state === 'menu' || state === 'over'; if (idle) { if (st.playing) { st.playing = false; score.stop(); } score.menu(true); } else if (!paused) { st.playing = true; score.menu(false); score.start(); }
       if (paused) return; clock += dt; if (!eng.ready && (st.roomRefresh -= dt) < 0) { st.roomRefresh = .5; eng.loadRooms(); }
-      if ((st.probe -= dt) < 0) { st.probe = .025; space.probe(); eng.setRoom(space.room, { yard: .55, alley: .8, hall: 1, steel: 1.1 }[space.room]); }
-      ambience(dt); if (idle) { eng.hearing(20000, 1, .2); return; } movement(dt); foes(dt); body(dt); if ((st.scan -= dt) < 0) { score.update(.1 - st.scan, st.threat); st.scan = .1; }
-    } };
+      if ((st.probe -= dt) < 0) { st.probe = .025; space.probe(); const tube = ctx.chase?.active ? ctx.chase.tunnel || 0 : 0; eng.setTunnel(tube); if (tube > .4) eng.setRoom('hall', 1 + .5 * tube); else eng.setRoom(space.room, { yard: .55, alley: .8, hall: 1, steel: 1.1 }[space.room]); }
+      ambience(dt); arsenal.update(dt); if (idle) { eng.hearing(20000, 1, .2); return; } movement(dt); foes(dt); body(dt); if ((st.scan -= dt) < 0) { score.update(.1 - st.scan, st.threat); st.scan = .1; }
+  }
   return api;
 }

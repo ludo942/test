@@ -46,7 +46,7 @@ void main(){
   float y = abs(vQ.y), x = vQ.x*.5 + .5; float end = 1. - smoothstep(.70, 1., abs(vQ.x));
   if (vMode > .5 && vMode < 1.5) { float a = vCol.a * (1. - smoothstep(.45, 1., length(vQ))); if (a < .01) discard; gl_FragColor = vec4(vCol.rgb * a, a); }
   else if (vMode > 1.5 && vMode < 2.5) { float core = exp(-y*y*60.), halo = exp(-y*y*7.) * .085; float l = pow(x, 1.6) * end; vec3 c = mix(vCol.rgb, vec3(1., .93, .8), .62) * core * 13. + vCol.rgb * halo * 9.; gl_FragColor = vec4(c * l * vCol.a * uLum * (1. - smoothstep(.8, 1., y)), 0.); }
-  else { float core = exp(-y*y*4.) * (1. - smoothstep(.75, 1., y)) * end; float h = vHot; vec3 c = mix(vec3(1., .12, .01), vec3(1., .50, .13), smoothstep(0., .45, h)); c = mix(c, vec3(1., .84, .58), smoothstep(.45, 1., h)); gl_FragColor = vec4(c * vCol.rgb * core * mix(.25, 1., x) * vCol.a * uLum * (.4 + 15. * h * h), 0.); }
+  else { float core = exp(-y*y*4.) * (1. - smoothstep(.75, 1., y)) * end; float h = vHot; vec3 c = mix(vec3(1., .12, .01), vec3(1., .50, .13), smoothstep(0., .45, h)); c = mix(c, vec3(1., .84, .58), smoothstep(.45, 1., h)); gl_FragColor = vec4(c * vCol.rgb * core * mix(.25, 1., x) * vCol.a * uLum * mix(1., uFire, .8) * (.4 + 15. * h * h), 0.); }
   ${FOG}
 }`;
 const F = 20;
