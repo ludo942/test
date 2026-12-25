@@ -1,8 +1,12 @@
-import { surfPrim, lowDetail } from '../builder.js';
-const PI = Math.PI;
+import * as THREE from 'three';
+import { Builder, surfPrim, lowDetail } from '../builder.js';
+import { makeRng } from '../../core/rng.js';
+const PI = Math.PI, HP = PI / 2;
 
 // Fictional road cars, front toward -Z, origin on the ground at the centre. Every part is its own function so that a map can merge them
 // into its static meshes and the chase can bake body, wheels, glass and lights separately.
+// A spec may replace any part (body, glass, wheel, lights, solid) and add doors; the part functions below pass the call on, so callers treat every kind alike.
+// seats: hip points, driver first. Kinds: hatch, sedan, suv, van, armored (SUV with plates), carrier (the player's armoured van, open rear), moto.
 // deck: [z, half width, sill y, top y] stations from nose to tail; cab: [z at belt front, z roof front, z roof rear, z at belt rear], belt and roof heights, roof half width.
 export const CARS = {
   hatch: { L: 3.9, W: 1.72, axle: [-1.2, 1.28], r: .31, tw: .2, deck: [[-1.95, .5, .36, .6], [-1.9, .7, .26, .7], [-1.72, .8, .2, .78], [-1.3, .845, .19, .88], [-.86, .86, .19, .97], [.4, .86, .19, 1], [1.3, .86, .19, 1.02], [1.78, .83, .22, 1.0], [1.92, .74, .3, .94], [1.95, .6, .38, .84]], cab: [-.92, -.2, 1.22, 1.76], belt: .95, roof: 1.48, rw: .6 },
@@ -15,10 +19,12 @@ const near = (s, z) => { const D = s.deck; let i = 0; while (i < D.length - 2 &&
 const SEC = [[.90, 0], [.975, .1], [1, .34], [.985, .62], [.965, .8], [.9, .93], [.76, .985], [.4, 1.01], [0, 1.02]];
 const cabAt = (s, u, v) => { const [a, b, c, d] = s.cab, y = s.belt + (s.roof - s.belt) * v, z0 = a + (b - a) * v, z1 = d + (c - d) * v, z = z0 + (z1 - z0) * u; return [z, y, z0, z1]; };
 
-export function carBody(b, s, paint = 'car_paint') {
-  const D = s.deck, n = D.length - 1, m = SEC.length * 2 - 2, low = lowDetail();
-  b.add(surfPrim(m, n, (u, v) => { const k = Math.round(u * m), q = D[Math.round(v * n)], [w, h] = SEC[k < SEC.length ? k : m - k], sg = k < SEC.length ? -1 : 1; return [sg * w * q[1], q[2] + (q[3] - q[2]) * h, q[0]]; }, { w: 3, h: s.L, flip: true }), paint, null);
-  for (const [i, ry] of [[0, PI], [n, 0]]) { const q = D[i]; b.box('plastic_black', [q[1] * 1.9, (q[3] - q[2]) * .72, .06], [0, q[2] + .02, q[0] + (i ? .0 : 0)], { c: .02 }); }
+// o.dents 0..1 crumples the sheet metal, o.seed varies it, o.gut leaves an open cabin with bare seat frames (burnt wrecks).
+export function carBody(b, s, paint = 'car_paint', o = {}) {
+  if (s.body) return s.body(b, s, paint, o);
+  const D = s.deck, n = D.length - 1, m = SEC.length * 2 - 2, low = lowDetail(), R = makeRng(o.seed || 7), hits = Array.from({ length: Math.round((o.dents || 0) * 9) }, () => [R.range(-1, 1), R(), R.range(-s.L / 2, s.L / 2), R.range(.35, .8), R.range(.05, .15)]), dent = (P) => { for (const [x, y, z, rad, dp] of hits) { const q = Math.hypot(P[0] - x * s.W / 2, P[1] - .3 - y * .7, P[2] - z) / rad; if (q < 1) { const f = dp * (1 - q * q); P[0] *= 1 - f; P[1] -= f * .6; } } return P; };
+  b.add(surfPrim(m, n, (u, v) => { const k = Math.round(u * m), q = D[Math.round(v * n)], [w, h] = SEC[k < SEC.length ? k : m - k], sg = k < SEC.length ? -1 : 1; return dent([sg * w * q[1], q[2] + (q[3] - q[2]) * h, q[0]]); }, { w: 3, h: s.L, flip: true }), paint, null);
+  for (const i of [0, n]) { const q = D[i], e = D[i ? n - 1 : 1], h = q[3] - q[2], z = q[0] + (i ? .01 : -.01); b.box(i ? paint : 'plastic_black', [q[1] * 1.86, h * .86, .05], [0, q[2] + .02, q[0]], { c: .015 }); b.box('plastic_black', [e[1] * 1.92, .15, .13], [0, e[2] + .03, z], { c: .04 }); b.box('plastic_white', [.44, .1, .012], [0, i ? q[2] + h * .5 : e[2] + .06, z + (i ? .03 : -.07)], { c: 0, detail: true }); }
   b.box('plastic_black', [s.W * .84, .05, s.L * .84], [0, near(s, 0)[2] - .02, 0], { c: 0 });
   // roof, pillars
   const rw = s.rw, N = low ? 4 : 8, [a, bb, c, d] = s.cab; b.add(surfPrim(N, 4, (u, v) => { const X = (u - .5) * 2, z = bb - .04 + (c - bb + .08) * v; return [X * (rw + .03), s.roof + .045 * (1 - X * X) * (1 - (v * 2 - 1) ** 4) - .03 * X ** 8, z]; }, { w: 1.3, h: 1.6, flip: true }), paint, null);
@@ -29,21 +35,113 @@ export function carBody(b, s, paint = 'car_paint') {
     for (const z of s.axle) { const e = near(s, z); b.cyl('plastic_black', s.r + .075, .05, [q * (e[1] - .012), s.r + .02, z], { axis: 'x', seg: low ? 14 : 24, c: 0 }); }
   }
   if (s.panel !== undefined) { const g = [d, s.belt - .05, s.roof]; b.box(paint, [near(s, 2)[1] * 1.9, g[2] - g[1], .08], [0, g[1], d - .03], { c: .03 }); }
+  if (o.gut) { for (const [x, y, z] of s.seats || []) { b.box('rust', [.44, .05, .42], [x, y - .06, z], { c: 0 }); for (const q of [-1, 1]) b.beam('rust', [x + q * .19, y, z + .2], [x + q * .17, y + .52, z + .34], .03, .03, { c: 0 }); b.beam('rust', [x - .17, y + .5, z + .34], [x + .17, y + .5, z + .34], .03, .03, { c: 0 }); } b.box('plastic_black', [s.W * .7, .06, .3], [0, s.belt - .12, a + .3], { c: 0 }); }
+  s.extra?.(b, s, paint, o);
 }
-export function carGlass(b, s, mat = 'car_glass') {
+// o.crack swaps the windscreen for a crazed pane, o.missing (0..1) drops side panes.
+export function carGlass(b, s, mat = 'car_glass', o = {}) {
+  if (s.glass) return s.glass(b, s, mat, o); const gone = makeRng(o.seed || 3), keep = () => gone() >= (o.missing || 0);
   const W = near(s, 0)[1] * .93, rw = s.rw, end = s.panel !== undefined ? (s.panel - s.cab[0]) / (s.cab[3] - s.cab[0]) : 1, P = (q, u, v) => { const [z, y] = cabAt(s, u, v); return [q * (W + (rw - W) * v) * .985, y, z]; }, face = (a, c, d, e) => { const U = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], V = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...n); b.add({ p: [...a, ...c, ...d, ...e], n: Array(4).fill(n.map((v) => v / l)).flat(), u: [0, 0, 1, 0, 1, 1, 0, 1], i: [0, 1, 2, 0, 2, 3] }, mat, null, { detail: true }); };
-  b.noShadow(() => { face(P(1, 0, 0), P(-1, 0, 0), P(-1, 0, 1), P(1, 0, 1)); if (end === 1) face(P(-1, 1, 0), P(1, 1, 0), P(1, 1, 1), P(-1, 1, 1)); face(P(-1, 0, 0), P(-1, end, 0), P(-1, end, 1), P(-1, 0, 1)); face(P(1, end, 0), P(1, 0, 0), P(1, 0, 1), P(1, end, 1)); });
+  b.noShadow(() => { { const m = mat; if (o.crack) mat = 'glass_broken'; face(P(1, 0, 0), P(-1, 0, 0), P(-1, 0, 1), P(1, 0, 1)); mat = m; } if (end === 1 && keep()) face(P(-1, 1, 0), P(1, 1, 0), P(1, 1, 1), P(-1, 1, 1)); if (keep()) face(P(-1, 0, 0), P(-1, end, 0), P(-1, end, 1), P(-1, 0, 1)); if (keep()) face(P(1, end, 0), P(1, 0, 0), P(1, 0, 1), P(1, end, 1)); });
 }
 // Wheel at the origin, axle along X, hub toward +X * side.
-export function carWheel(b, s, side = 1, rim = 'metal') {
+export function carWheel(b, s, side = 1, rim = 'metal', o = {}) {
+  if (s.wheel) return s.wheel(b, s, side, rim, o);
   b.at(0, 0, 0, side > 0 ? 0 : PI, () => { const r = s.r, w = s.tw, q = { rz: -PI / 2, seg: lowDetail() ? 16 : 26 }; b.lathe('rubber', [[r * .66, -w / 2], [r * .93, -w / 2], [r, -w * .36], [r, w * .36], [r * .93, w / 2], [r * .66, w / 2 - .01]], [0, 0, 0], q); b.lathe(rim, [[r * .67, w / 2 - .012], [r * .62, w / 2 - .03], [r * .58, w * .1], [0, w * .16]], [0, 0, 0], q); for (let i = 0; i < 5; i++) { const a = i * PI * .4; b.beam(rim, [w * .3, Math.sin(a) * r * .1, Math.cos(a) * r * .1], [w / 2 - .03, Math.sin(a) * r * .63, Math.cos(a) * r * .63], .055, .03, { c: 0 }); } b.lathe(rim, [[r * .16, 0], [r * .12, .03], [0, .035]], [w * .32, 0, 0], q); });
 }
 // head / tail: 'on' uses emissive materials, anything else dark lenses.
-export function carLights(b, s, { head = false, tail = false } = {}) {
-  const f = near(s, s.deck[2][0] - .12), r = near(s, s.deck.at(-3)[0] + .12); b.noShadow(() => { for (const q of [-1, 1]) { b.box(head ? 'lamp_cool' : 'lamp_off', [.3, .11, .12], [q * (f[1] - .17), f[3] - .2, f[0] - .1], { c: .02, ry: q * -.35 }); b.box(tail ? 'lamp_red' : 'shop_red', [.24, .12, .1], [q * (r[1] - .13), r[3] - .23, r[0] + .05], { c: .02, ry: q * .3 }); } });
+export function carLights(b, s, { head = false, tail = false, only = null } = {}) {
+  if (s.lights) return s.lights(b, s, { head, tail, only });
+  const f = near(s, s.deck[2][0] - .12), r = near(s, s.deck.at(-3)[0] + .12); b.noShadow(() => { for (const q of [-1, 1]) { if (only !== 'tail') b.box(head ? 'lamp_cool' : 'lamp_off', [.3, .11, .12], [q * (f[1] - .17), f[3] - .2, f[0] - .1], { c: .02, ry: q * -.35 }); if (only !== 'head') b.box(tail ? 'lamp_red' : 'shop_red', [.24, .12, .1], [q * (r[1] - .13), r[3] - .23, r[0] + .05], { c: .02, ry: q * .3 }); } });
 }
-export const carSolid = (b, s) => { const h = near(s, 0); b.solid(s.W, h[3] + .02, s.L, 0, 0, 0, { surf: 'metal', cover: true }); const [a, c, d, e] = s.cab; b.solid(s.rw * 2 + .1, s.roof - s.belt, (d + e - a - c) / 2, 0, s.belt, (a + c + d + e) / 4, { surf: 'metal', nav: false }); };
-// Whole parked car merged into b.
-export function car(b, kind, x, z, ry, { y = 0, paint = 'car_paint', head = false, tail = false, burnt = false, flat = 0 } = {}) {
-  const s = CARS[kind]; b.at(x, y - flat * .06, z, ry, () => { carBody(b, s, burnt ? 'rust' : paint); if (!burnt) carGlass(b, s); if (!burnt) carLights(b, s, { head, tail }); for (const [i, z0] of s.axle.entries()) for (const q of [-1, 1]) { if (burnt && i === 0 && q > 0) continue; b.at(q * (near(s, z0)[1] - s.tw / 2 + .015), burnt ? s.r * .74 : s.r, z0, 0, () => burnt ? b.cyl('rust', s.r * .7, s.tw, [0, 0, 0], { axis: 'x', seg: 12 }) : carWheel(b, s, q)); } carSolid(b, s); }, 0, flat * .02);
+export const carSolid = (b, s) => { if (s.solid) return s.solid(b, s); const h = near(s, 0); b.solid(s.W, h[3] + .02, s.L, 0, 0, 0, { surf: 'metal', cover: true }); const [a, c, d, e] = s.cab; b.solid(s.rw * 2 + .1, s.roof - s.belt, (d + e - a - c) / 2, 0, s.belt, (a + c + d + e) / 4, { surf: 'metal', nav: false }); };
+// Where the wheels sit: [x, y, z, side, steers].
+export const wheelSpots = (s) => s.spots ? s.spots(s) : s.axle.flatMap((z, i) => [-1, 1].map((q) => [q * (near(s, z)[1] - s.tw / 2 + .015), s.r, z, q, i === 0]));
+// Bullet strikes: a dark hole in a ring of bare metal, on the flanks and the tail.
+export function carHoles(b, s, { count = 10, seed = 5 } = {}) {
+  const R = makeRng(seed), hole = (p, o) => { b.cyl('metal', .034, .012, p, { ...o, seg: 7, c: 0 }); b.cyl('plastic_black', .017, .02, p, { ...o, seg: 6, c: 0 }); };
+  b.noShadow(() => { for (let i = 0; i < count; i++) { const z = R.range(-s.L * .42, s.L * .42), q = R() < .5 ? -1 : 1; if (s.deck && R() < .75) { const e = near(s, z), t = R.range(.3, .7); hole([q * e[1] * .992, e[2] + (e[3] - e[2]) * t, z], { axis: 'x' }); } else hole([R.range(-.4, .4) * s.W, R.range(.55, .9), s.L / 2 - .005], { axis: 'z' }); } });
+}
+
+// Wheel-arch lip: half a ring standing proud of the flank.
+function flare(b, mat, x, y, z, r) { const P = (i) => { const a = -.15 + i * (PI + .3) / 7; return [x, y + Math.sin(a) * r, z + Math.cos(a) * r]; }; for (let i = 0; i < 7; i++) b.beam(mat, P(i), P(i + 1), .1, .05, { c: 0 }); }
+
+// ---- armoured SUV --------------------------------------------------------------------------------------------
+CARS.armored = { ...CARS.suv, L: 5, W: 2.04, armor: 2.5, r: .42, tw: .32, seats: [[-.44, .82, -.15], [.44, .82, -.15], [-.46, .84, .85], [.46, .84, .85]], extra(b, s, paint) {
+  const H = 'car_paint', K = 'plastic_black'; // bolted plates, bull bar, rack, spare wheel, sills
+  for (const q of [-1, 1]) { for (const [z, l] of [[-.36, .98], [.72, .98]]) { b.box(H, [.05, .62, l], [q * .985, .42, z], { c: .015 }); b.box(H, [.045, .2, l], [q * .9, 1.12, z], { c: .012, rz: q * .22 }); for (const y of [.5, .96]) for (const k of [-.4, .4]) b.cyl('metal', .018, .02, [q * 1.015, y, z + k], { axis: 'x', seg: 6, c: 0 }); } b.box(K, [.2, .07, 2.4], [q * 1.02, .3, .05], { c: .02 }); for (const z of s.axle) flare(b, K, q * .98, s.r, z, s.r + .09); b.tube(K, [[q * .62, 1.8, -.4], [q * .62, 1.9, -.36], [q * .62, 1.9, 1.5], [q * .62, 1.8, 1.54]], .022); }
+  for (const z of [-.2, .3, .8, 1.3]) b.tube(K, [[-.62, 1.9, z], [.62, 1.9, z]], .018); b.box(H, [1.5, .34, .05], [0, .98, -1.06], { c: .012, rx: -.7 });
+  b.box(K, [1.7, .26, .16], [0, .4, -2.42], { c: .04 }); for (const q of [-1, 1]) { b.tube(K, [[q * .42, .42, -2.46], [q * .42, 1.06, -2.5], [q * .3, 1.12, -2.46]], .034, { bend: .1 }); b.tube(K, [[q * .42, .8, -2.5], [q * .86, .8, -2.42], [q * .9, .6, -2.36]], .028, { bend: .1 }); } for (const y of [.78, 1.1]) b.tube(K, [[-.42, y, -2.5], [.42, y, -2.5]], .03); b.box('metal_dark', [.9, .3, .05], [0, .66, -2.36], { c: .01 });
+  b.at(0, 1.02, 2.46, HP, () => b.lathe('rubber', [[.2, -.1], [.38, -.11], [.4, -.06], [.4, .06], [.38, .11], [.2, .1]], [0, 0, 0], { rz: -HP, seg: 16 })); b.box(K, [1.7, .22, .2], [0, .42, 2.36], { c: .04 }); } };
+
+// ---- the player's armoured van -------------------------------------------------------------------------------
+// Floor at y .74, the hold runs from z -.85 to 2.95, side hatches at z .55..1.55, y 1.42..1.98. gun: where the gunner's feet stand.
+const HOLD = { y: .74, z0: -.85, z1: 2.95, x: 1.08, top: 2.62, hatch: [.55, 1.55, 1.42, 1.98] };
+CARS.carrier = { L: 6, W: 2.2, H: 2.78, armor: 3, axle: [-1.95, 1.85], r: .46, tw: .32, hold: HOLD, gun: [0, HOLD.y, 2.05], seats: [[-.5, 1.05, -1.35], [.5, 1.05, -1.35]],
+  spots: (s) => s.axle.flatMap((z, i) => [-1, 1].map((q) => [q * .99, s.r, z, q, i === 0])),
+  body(b, s, paint, o = {}) {
+    const { y, z0, z1, x, top, hatch: [a, c, h0, h1] } = HOLD, K = 'plastic_black', M = 'metal_dark', L = z1 - z0, zm = (z0 + z1) / 2, low = lowDetail();
+    b.box(K, [1.5, .22, 5.5], [0, .44, 0], { c: .02 }); b.box(M, [x * 2, .1, L], [0, y - .1, zm], { c: .01 }); b.box('metal_floor', [x * 2 - .16, .012, L - .04], [0, y, zm], { c: 0 });
+    for (const q of [-1, 1]) {
+      // double wall round the hatch: outer armour, inner lining, reveal
+      const wall = (z, l, y0, y1) => { b.box(paint, [.05, y1 - y0, l], [q * (x - .025), y0, z], { c: .008 }); b.box('zinc', [.02, y1 - y0, l], [q * (x - .1), y0, z], { c: 0 }); };
+      wall((z0 + a) / 2, a - z0, y - .16, top); wall((c + z1) / 2, z1 - c, y - .16, top); wall((a + c) / 2, c - a, y - .16, h0); wall((a + c) / 2, c - a, h1, top); for (const [Y, H] of [[h0 - .02, .03], [h1 - .01, .03]]) b.box(M, [.14, H, c - a + .06], [q * (x - .055), Y, (a + c) / 2], { c: 0 }); for (const z of [a, c]) b.box(M, [.14, h1 - h0, .03], [q * (x - .055), h0, z], { c: 0 }); b.box(paint, [.045, h1 - h0 + .06, c - a + .04], [q * (x + .17), h1 - .06, (a + c) / 2], { c: .01, rz: q * 1.15 }); // raised shutter
+      // skirt, plates and rivets, arches, steps
+      for (const [z, l] of [[-.55, .5], [.36, 1.5]]) { b.box(paint, [.06, .5, l], [q * (x + .01), .7, z + .1], { c: .012 }); if (!low) for (let k = 0; k < 4; k++) for (const Y of [.78, 1.12]) b.cyl('metal', .016, .02, [q * (x + .045), Y, z + .1 + (k / 3 - .5) * (l - .14)], { axis: 'x', seg: 6, c: 0 }); }
+      for (const z of s.axle) { b.cyl(K, s.r + .1, .03, [q * (x - .005), s.r + .02, z], { axis: 'x', seg: 16, c: 0 }); flare(b, K, q * (x + .04), s.r + .02, z, s.r + .12); } b.box(M, [.36, .36, 1.16], [q * .82, y, s.axle[1]], { c: .02 }); for (const z of [-.3, .3, 2.2, 2.8]) b.box(M, [.03, top - y - .06, .05], [q * (x - .12), y, z], { c: 0 }); b.box(K, [.22, .06, 1.5], [q * 1.02, .4, -.1], { c: .02 }); b.box(K, [.16, .34, .5], [q * 1.0, .42, .55], { c: .03 });
+      b.box(paint, [.12, .12, L], [q * (x - .06), top - .02, zm], { c: .035 }); b.box(M, [.12, top - y, .1], [q * (x - .06), y, z1 - .05], { c: .01 }); b.box('lamp_warm', [.05, .025, 1.9], [q * .7, top - .08, .9], { c: 0, detail: true });
+      // bench, lockers, straps
+      b.box(M, [.38, .06, 1.7], [q * .8, y + .42, -.02 + (q > 0 ? .1 : 0)], { c: .015 }); b.box('shop_black', [.36, .08, 1.66], [q * .8, y + .48, -.02 + (q > 0 ? .1 : 0)], { c: .03 }); for (const z of [-.7, .7]) b.beam(M, [q * .66, y, z], [q * .66, y + .42, z], .04, .04, { c: 0 }); b.box('metal_painted_green', [.2, .3, .9], [q * .88, y + 1.4, -.35], { c: .015 }); b.tube('metal', [[q * .62, top - .14, z0 + .1], [q * .62, top - .14, z1 - .15]], .016);
+    }
+    b.box(paint, [x * 2 - .1, .06, L], [0, top, zm], { c: .015 }); b.box('zinc', [x * 2 - .2, .02, L - .06], [0, top - .05, zm], { c: 0 }); b.lathe(M, [[.4, 0], [.4, .1], [.34, .13], [0, .13]], [0, top + .04, .3], { seg: 14 }); for (const z of [-.5, .5, 1.5, 2.5]) b.box(M, [x * 2 - .22, .05, .06], [0, top - .1, z], { c: 0 }); b.box(M, [x * 2, .16, .12], [0, top - .14, z1 - .06], { c: .01 });
+    b.box(paint, [x * 2 - .1, top - y, .05], [0, y, z0 + .02], { c: 0 }); b.box('zinc', [x * 2 - .2, top - y - .04, .02], [0, y, z0 + .06], { c: 0 }); b.box('car_glass', [.8, .32, .02], [0, y + 1.1, z0 + .075], { c: 0 }); b.box(M, [.9, .04, .05], [0, y + 1.06, z0 + .09], { c: 0 });
+    // crates of ammunition, extinguisher, sill and rear bumper
+    b.box('metal_painted_green', [.5, .26, .32], [-.6, y, 1.35], { c: .015 }); b.box('metal_painted_green', [.5, .26, .32], [-.62, y + .26, 1.38], { c: .015, ry: .12 }); b.box('metal_painted_green', [.34, .2, .5], [.74, y, 1.5], { c: .015 }); b.cyl('shop_red', .07, .4, [.94, y + .1, 2.6], { seg: 10 }); b.box(K, [2.1, .2, .26], [0, .5, z1 + .08], { c: .04 }); b.box('metal_floor', [1.5, .03, .24], [0, .7, z1 + .08], { c: 0 });
+    // cab
+    const nose = [[.8, .5], [2.86, .5], [2.98, .66], [2.98, 1.12], [2.88, 1.3], [2.06, 1.48], [.8, 1.52]]; b.prism(paint, nose, 1.98, [0, 0, 0], { ry: HP }); b.box(paint, [1.94, .1, 1.02], [0, 2.44, -1.02], { c: .04 }); for (const q of [-1, 1]) { b.beam(paint, [q * .93, 1.46, -2.02], [q * .9, 2.46, -1.44], .1, .13, { c: .015 }); b.beam(paint, [q * .94, 1.46, -.92], [q * .92, 2.48, -.92], .1, .16, { c: .015 }); b.box(paint, [.03, .7, .92], [q * 1.0, .72, -1.42], { c: .012 }); b.box(K, [.03, .03, .16], [q * 1.02, 1.32, -1.1], { c: .008 }); b.box(K, [.1, .3, .14], [q * 1.16, 1.5, -1.86], { c: .03 }); b.beam(K, [q * .98, 1.56, -1.86], [q * 1.16, 1.62, -1.86], .03, .03, { c: 0 }); b.box(paint, [.42, .1, .8], [q * .92, .96, -1.95], { c: .03 }); }
+    b.box(paint, [1.86, .12, .1], [0, 1.44, -2.04], { c: .02 }); b.box(paint, [1.86, .16, .08], [0, 2.32, -1.5], { c: .02 }); b.box(paint, [.07, .96, .06], [0, 1.5, -1.75], { c: .01, rx: .53 }); b.box(K, [1.7, .1, .5], [0, 1.3, -1.72], { c: .02 });
+    b.box(K, [1.2, .42, .04], [0, .72, -2.98], { c: .01 }); for (let k = 0; k < 5; k++) b.box(M, [1.14, .035, .05], [0, .75 + k * .08, -2.995], { c: 0 }); b.box(K, [2.1, .28, .26], [0, .42, -3.02], { c: .05 }); for (const q of [-1, 1]) b.tube(K, [[q * .5, .5, -3.12], [q * .5, 1.16, -3.16], [q * .36, 1.24, -3.12]], .038, { bend: .12 }); for (const Y of [.86, 1.2]) b.tube(K, [[-.5, Y, -3.16], [.5, Y, -3.16]], .032);
+    for (const X of [-.6, -.2, .2, .6]) b.box('lamp_amber', [.12, .05, .06], [X, 2.56, -1.44], { c: .01, detail: true }); b.tube(K, [[.86, 2.5, -1], [.86, 3.4, -.8]], .008); if (o.holes !== false) carHoles(b, s, { count: 14, seed: 9 });
+  },
+  glass(b, s, mat, o = {}) { const F = (pts, m) => { const [p, q, r] = pts, U = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], V = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...n); b.add({ p: pts.flat(), n: Array(4).fill(n.map((v) => v / l)).flat(), u: [0, 0, 1, 0, 1, 1, 0, 1], i: [0, 1, 2, 0, 2, 3] }, m, null, { detail: true }); }; b.noShadow(() => { F([[.9, 1.5, -2.04], [-.9, 1.5, -2.04], [-.86, 2.4, -1.5], [.86, 2.4, -1.5]], o.crack ? 'glass_broken' : mat); F([[-.97, 1.5, -1.98], [-.97, 1.5, -.95], [-.93, 2.42, -.95], [-.93, 2.42, -1.44]], mat); F([[.97, 1.5, -.95], [.97, 1.5, -1.98], [.93, 2.42, -1.44], [.93, 2.42, -.95]], mat); }); },
+  // rear leaves: hinge point, closed drawing runs from the hinge toward the centre line; angle is the swing outward
+  doors: [-1, 1].map((q) => ({ name: q < 0 ? 'left' : 'right', hinge: [q * 1.04, .74, 2.99], side: q, open: 1.95, draw(b, paint) { const w = 1.02, X = -q * w / 2, H = 1.8; b.box(paint, [w, H, .05], [X, 0, 0], { c: .012 }); b.box('zinc', [w - .1, H - .12, .02], [X, .06, -.035], { c: 0 }); b.box('metal_dark', [w - .2, .08, .04], [X, .7, .04], { c: .01 }); b.box('car_glass', [.44, .3, .012], [X, 1.2, .03], { c: 0 }); for (const y of [1.18, 1.5]) b.box('metal_dark', [.52, .04, .03], [X, y, .035], { c: 0 }); b.tube('metal', [[-q * (w - .1), .1, .05], [-q * (w - .1), H - .1, .05]], .018); for (const y of [.2, 1.5]) b.cyl('metal_dark', .03, .16, [0, y, .02], { seg: 8, c: 0 }); } })),
+  lights(b, s, { head, tail, only }) { b.noShadow(() => { for (const q of [-1, 1]) { if (only !== 'tail') { b.cyl(head ? 'lamp_cool' : 'lamp_off', .12, .08, [q * .78, 1, -2.98], { axis: 'z', seg: 12, c: 0 }); b.box('metal_dark', [.34, .05, .1], [q * .78, 1.13, -2.98], { c: 0 }); } if (only !== 'head') b.box(tail ? 'lamp_red' : 'shop_red', [.12, .3, .04], [q * .99, .82, 2.97], { c: .01 }); } }); },
+  solid(b) { const { y, z0, z1, x, top, hatch: [a, c, h0, h1] } = HOLD, S = (w, h, d, X, Y, Z, o) => b.solid(w, h, d, X, Y, Z, { surf: 'metal', ...o }); S(2.2, y - .3, 5.9, 0, .3, 0, { cover: true }); S(2, .8, 2.1, 0, y, -1.95); S(1.95, 1, 1.1, 0, 1.5, -1.4); for (const q of [-1, 1]) { S(.12, top - y, a - z0, q * (x - .06), y, (z0 + a) / 2); S(.12, top - y, z1 - c, q * (x - .06), y, (z1 + c) / 2); S(.12, h0 - y, c - a, q * (x - .06), y, (a + c) / 2); S(.12, top - h1, c - a, q * (x - .06), h1, (a + c) / 2); } S(2.16, .1, z1 - z0, 0, top - .02, (z0 + z1) / 2); b.solid(2, top - y, .1, 0, y, z1 - .05, { clip: true }); },
+};
+
+// ---- motorbike -----------------------------------------------------------------------------------------------
+CARS.moto = { L: 2.1, W: .8, armor: 0, axle: [-.7, .68], r: .31, tw: .15, steer: [0, .95, -.5], seats: [[0, .84, .1], [0, .9, .46]], spots: (s) => [[0, s.r, s.axle[0], 1, true], [0, s.r, s.axle[1], 1, false]],
+  body(b, s, paint, o = {}) {
+    const K = 'plastic_black', M = 'metal', D = 'metal_dark', [f, r] = s.axle, low = lowDetail(), blob = (mat, st) => { const n = st.length - 1, N = low ? 8 : 14; b.add(surfPrim(N, n, (u, v) => { const q = st[Math.round(v * n)], a = -HP + u * 2 * PI, c = Math.cos(a), t = Math.sin(a); return [q[1] * Math.sign(c) * Math.abs(c) ** .8, (q[2] + q[3]) / 2 + (q[3] - q[2]) / 2 * Math.sign(t) * Math.abs(t) ** .8, q[0]]; }, { w: 1, h: 1, flip: true }), mat, null); }; // z, half width, bottom, top
+    blob(paint, [[-.44, .03, .76, .86], [-.4, .11, .72, .95], [-.2, .15, .72, 1.01], [.02, .13, .74, .96], [.16, .08, .76, .86], [.18, .02, .79, .83]]); blob(K, [[.04, .02, .8, .84], [.08, .09, .77, .86], [.3, .14, .78, .86], [.5, .11, .82, .93], [.72, .08, .9, .97], [.76, .02, .92, .95]]); blob(paint, [[.3, .03, .74, .8], [.36, .1, .7, .83], [.62, .08, .8, .92], [.84, .04, .9, .95], [.86, .01, .92, .93]]);
+    blob(paint, [[-.84, .03, .84, .9], [-.8, .13, .78, 1], [-.62, .19, .74, 1.12], [-.48, .17, .8, 1.14], [-.44, .05, .9, 1.05]]); for (const q of [-1, 1]) b.beam(paint, [q * .17, .84, -.56], [q * .13, .42, -.12], .02, .3, { c: .008 });
+    b.box(D, [.3, .28, .36], [0, .34, -.06], { c: .04 }); b.box(M, [.24, .26, .2], [0, .54, -.14], { c: .03, rx: -.35 }); if (!low) for (let k = 0; k < 5; k++) b.box(M, [.28, .012, .22], [0, .58 + k * .04, -.15 + k * .013], { c: 0, rx: -.35 }); for (const q of [-1, 1]) b.cyl(D, .12, .06, [q * .16, .45, .04], { axis: 'x', seg: 12 });
+    for (const q of [-1, 1]) { b.tube(M, [[q * .1, .98, -.5], [q * .1, .66, -.59], [q * .1, s.r, f]], .026); b.beam(D, [q * .1, .46, .2], [q * .1, s.r, r], .035, .07, { c: .008 }); b.beam(D, [q * .06, .86, -.44], [q * .12, .5, .2], .035, .06, { c: .008 }); b.tube(K, [[q * .04, 1.02, -.5], [q * .24, 1.08, -.46], [q * .38, 1.04, -.36]], .014, { bend: .05 }); b.tube('rubber', [[q * .28, 1.07, -.43], [q * .4, 1.035, -.35]], .021); b.tube(K, [[q * .16, 1.08, -.58], [q * .28, 1.24, -.56]], .009); b.box(K, [.14, .08, .03], [q * .3, 1.22, -.55], { c: .015 }); b.tube(M, [[q * .16, .4, .16], [q * .26, .4, .16]], .012); b.beam(M, [q * .05, .84, .2], [q * .08, .8, .7], .022, .022, { c: 0 }); }
+    b.tube(M, [[.1, .5, -.24], [.12, .28, -.16], [.15, .24, .2], [.17, .36, .44]], .025, { bend: .08 }); b.cyl(D, .055, .46, [.18, .46, .62], { axis: 'z', seg: 10 }); b.beam(M, [0, .78, .32], [0, .46, .42], .05, .05, { c: .01 }); b.box(K, [.17, .03, .34], [0, s.r * 2 + .05, f + .02], { c: .012, rx: .1 }); b.box(K, [.15, .025, .26], [0, .72, r + .16], { c: .01, rx: -.5 }); b.box('plastic_white', [.17, .1, .01], [0, .7, .9], { c: 0, rx: -.35 }); b.box(K, [.16, .08, .02], [0, 1.1, -.52], { c: .01, rx: -.6 });
+  },
+  glass(b, s, mat) { b.noShadow(() => b.add(surfPrim(6, 2, (u, v) => { const X = (u - .5) * 2; return [X * (.17 - .05 * v), 1.06 + v * .22 - .03 * X * X, -.66 + v * .13 + X * X * .07]; }, { w: 1, h: 1, two: true }), mat, null)); },
+  wheel(b, s, side, rim) { const { r, tw: w } = s, q = { rz: -HP, seg: lowDetail() ? 16 : 28 }; b.lathe('rubber', [[r * .76, -w * .3], [r * .9, -w / 2], [r * .985, -w * .22], [r, 0], [r * .985, w * .22], [r * .9, w / 2], [r * .76, w * .3]], [0, 0, 0], q); b.lathe(rim, [[r * .77, -w * .3], [r * .7, -w * .2], [r * .7, w * .2], [r * .77, w * .3]], [0, 0, 0], q); for (let i = 0; i < 6; i++) { const a = i * PI / 3; b.beam(rim, [0, 0, 0], [0, Math.sin(a) * r * .72, Math.cos(a) * r * .72], .03, .022, { c: 0 }); } for (const k of [-1, 1]) b.cyl('metal', r * .46, .006, [k * .05, 0, 0], { axis: 'x', seg: 16, c: 0 }); b.cyl('metal_dark', .045, .15, [0, 0, 0], { axis: 'x', seg: 8, c: 0 }); },
+  lights(b, s, { head, tail, only }) { b.noShadow(() => { if (only !== 'tail') for (const q of [-1, 1]) b.box(head ? 'lamp_cool' : 'lamp_off', [.1, .06, .03], [q * .065, .88, -.835], { c: .012, ry: q * -.3, rz: q * .2 }); if (only !== 'head') b.box(tail ? 'lamp_red' : 'shop_red', [.12, .035, .03], [0, .925, .865], { c: .01 }); }); },
+  solid(b, s) { b.solid(.4, 1, s.L * .9, 0, 0, 0, { surf: 'metal', cover: true }); },
+};
+Object.assign(CARS.hatch, { armor: 0, seats: [[-.38, .52, .05], [.38, .52, .05], [-.38, .54, .85], [.38, .54, .85]] }); Object.assign(CARS.sedan, { armor: 0, seats: [[-.4, .5, .05], [.4, .5, .05], [-.42, .52, .95], [.42, .52, .95]] }); Object.assign(CARS.suv, { armor: 1, seats: CARS.armored.seats }); Object.assign(CARS.van, { armor: 0, seats: [[-.48, .74, -.85], [.48, .74, -.85]], extra(b, s, paint, o) { if (!o.rear) return; // cargo doors thrown open on a dark hold
+  b.box('plastic_black', [1.66, 1.5, .03], [0, .56, 2.595], { c: 0 }); b.box('metal_floor', [1.6, .04, .1], [0, .56, 2.62], { c: 0 }); b.box('pallet_wood', [.7, .5, .06], [-.38, .6, 2.62], { c: 0 }); b.box('metal_painted_green', [.5, .28, .08], [.45, .6, 2.62], { c: 0 }); for (const q of [-1, 1]) b.at(q * .86, .56, 2.62, q * -1.9, () => { b.box(paint, [.8, 1.5, .05], [-q * .4, 0, 0], { c: .012 }); b.box('car_glass', [.5, .42, .06], [-q * .4, .92, 0], { c: 0 }); }); } });
+
+export function carDoors(b, s, paint = 'car_paint', open = 1) { for (const d of s.doors || []) b.at(...d.hinge, -d.side * d.open * open, () => d.draw(b, paint)); }
+// Whole parked vehicle merged into b. damaged: dents, holes and lost glass; burnt: gutted shell.
+export function car(b, kind, x, z, ry, { y = 0, paint = 'car_paint', head = false, tail = false, burnt = false, damaged = false, flat = 0, open = 1, solid = true, rear = false, seed = 7, lean = 0 } = {}) {
+  const s = CARS[kind], bike = kind === 'moto', o = { seed, dents: burnt ? .9 : damaged ? .6 : 0, gut: burnt, rear }; b.at(x, y - flat * .06, z, ry, () => { carBody(b, s, burnt ? 'rust' : paint, o); if (!burnt) { carGlass(b, s, 'car_glass', { seed, crack: damaged, missing: damaged ? .4 : 0 }); carLights(b, s, { head, tail }); } if (damaged) carHoles(b, s, { count: 12, seed }); carDoors(b, s, burnt ? 'rust' : paint, open);
+    for (const [i, [X, Y, Z, q]] of wheelSpots(s).entries()) { if (burnt && i === 1 && !bike) continue; b.at(X, burnt ? s.r * .74 : Y, Z, 0, () => burnt ? b.cyl('rust', s.r * .7, s.tw, [0, 0, 0], { axis: 'x', seg: 12 }) : carWheel(b, s, q)); } if (solid) carSolid(b, s); }, 0, bike ? lean || .16 : flat * .02);
+}
+
+// Moving vehicle as a scene group. K comes from createKit (ctx.level.kit). Parts are separate objects: userData.parts = { body, glass, head, tail, doors: { left, right }, wheels: [] };
+// a wheel's children turn about X, the wheel itself steers about Y. A door swings with setDoor(name, 0..1). opts as for car(), plus lod: 1 draws the coarse set without small parts.
+export function createVehicle(K, kind, { paint = 'car_paint', damaged = false, burnt = false, open = 1, seed = 7, head = true, tail = true } = {}) {
+  const s = CARS[kind], root = new THREE.Group(), parts = { body: null, glass: null, head: null, tail: null, doors: {}, wheels: [] }, alias = K.alias && { ...K.alias, ...K.alias.vehicle }, make = (fn, name, parent = root) => { const b = new Builder(seed, { chunk: 1e6, alias }), g = new THREE.Group(); g.name = name; fn(b); const m = b.bake(K.resolve, { noShadow: ['car_glass', 'glass_broken'] }); for (const c of [...m.children]) { c.castShadow = name === 'body'; g.add(c); } parent.add(g); return g; }, P = burnt ? 'rust' : paint, o = { seed, dents: burnt ? .9 : damaged ? .6 : 0, gut: burnt };
+  root.name = 'vehicle_' + kind; root.userData = { spec: s, kind, parts, setDoor(n, t) { const d = s.doors?.find((q) => q.name === n); if (d) parts.doors[n].rotation.y = -d.side * d.open * t; } };
+  parts.body = make((b) => { carBody(b, s, P, o); if (damaged) carHoles(b, s, { count: 12, seed }); }, 'body'); if (!burnt) { parts.glass = make((b) => carGlass(b, s, 'car_glass', { seed, crack: damaged, missing: damaged ? .4 : 0 }), 'glass'); parts.head = make((b) => carLights(b, s, { head, only: 'head' }), 'head'); parts.tail = make((b) => carLights(b, s, { tail, only: 'tail' }), 'tail'); }
+  for (const d of s.doors || []) { const g = parts.doors[d.name] = make((b) => d.draw(b, P), 'door_' + d.name); g.position.set(...d.hinge); root.userData.setDoor(d.name, open); }
+  for (const [i, [x, y, z, q, steers]] of wheelSpots(s).entries()) { const w = new THREE.Group(); w.name = 'wheel' + i; w.position.set(x, y, z); w.userData.steers = steers; make((b) => burnt ? b.cyl('rust', s.r * .7, s.tw, [0, 0, 0], { axis: 'x', seg: 12 }) : carWheel(b, s, q), 'spin', w); root.add(w); parts.wheels.push(w); }
+  root.userData.dispose = () => root.traverse((m) => m.geometry?.dispose()); return root;
 }

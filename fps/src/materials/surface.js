@@ -95,7 +95,7 @@ float btRough = bt.r, btMetal = 0., btAo = bt.ao; vec3 btCol = bt.a.rgb;
 #ifdef BT_KIND_PAINT
   btCol += BT_TINT * bt.a.a;
 #endif
-#if defined(BT_KIND_TINT) || defined(BT_DECAL)
+#if defined(BT_KIND_TINT) || defined(BT_DECAL) || (defined(BT_KIND_MINERAL) && defined(BT_VTINT))
   btCol *= BT_TINT;
 #endif
 #ifdef BT_WEATHER
