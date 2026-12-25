@@ -3,7 +3,7 @@ import { worldGeometry, worldMaterial, glowMap } from '../weapons/models/world.j
 import { c4Body } from '../weapons/models/props.js';
 // Sticky charges: brick in the left hand, short arc, snaps to a vehicle or a wall, blinks and beeps faster and faster, goes off on the detonator.
 // Seconds and metres. beep: [first interval, last interval, seconds to get there]. hold: how long the key must stay down for a sequence.
-export const C4 = { carry: 4, cap: 6, speed: 18, lift: 3.2, gravity: 11.5, snap: 1, glide: .07, reach: 130, radius: 6.5, inner: 2, damage: 340, sequence: .12, hold: .28, beep: [1.05, .28, 7], blink: .07, draw: .34, throwTime: .40, release: .16, clacker: 2.4, ready: .30, press: .13, settle: .45, shake: .25 };
+export const C4 = { carry: 4, cap: 6, speed: 18, lift: 3.2, gravity: 11.5, snap: 1, glide: .07, reach: 130, radius: 6.5, inner: 2, damage: 340, sequence: .12, hold: .28, beep: [1.05, .28, 7], blink: .07, draw: .34, throwTime: .40, release: .16, clacker: 2.4, ready: .30, press: .12, settle: .45, shake: .25 };
 const PROBE = []; for (let i = 0; i < 18; i++) { const y = 1 - (i + .5) / 9, r = Math.sqrt(1 - y * y), a = i * 2.39996; PROBE.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
 
 // host: what the weapon system lends. free(): the hands may start this now; enter(seconds); leave(): back to the gun; view: the first-person animation.
