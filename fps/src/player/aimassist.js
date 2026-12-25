@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-// Gamepad only: slows the stick near a visible target and follows part of its angular motion. Never aims on its own.
+// Gamepad and touch: slows the stick near a visible target and follows part of its angular motion. Never aims on its own.
 export function createAimAssist(ctx) {
   const v = new THREE.Vector3(), eye = new THREE.Vector3(), out = { slow: 1, yaw: 0, pitch: 0 }; let last = null, lastYaw = 0, lastPitch = 0, visible = false, nextLook = 0;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

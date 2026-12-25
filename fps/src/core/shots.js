@@ -7,7 +7,7 @@ export function installShots(ctx) {
   const steps = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) ctx.update(dt); };
   const ahead = (dist, side = 0) => { const y = ctx.player.yaw; const p = ctx.player.position; const v = new THREE.Vector3(p.x - Math.sin(y) * dist + Math.cos(y) * side, p.y, p.z - Math.cos(y) * dist - Math.sin(y) * side); return ctx.nav.closest(v) || v; };
   const foe = (dist, side = 0) => ctx.enemies.spawn(ahead(dist, side), { frozen: true, yaw: ctx.player.yaw + Math.PI });
-  const k5 = () => { ctx.weapons.reloading = false; ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
+  const k5 = () => { ctx.input.set('reload', false); for (let i = 0; i < 20 && ctx.weapons.state === 'reload'; i++) steps(12); for (let i = 0; i < 40 && ctx.weapons.viewmodel.busy; i++) steps(12); const i = ctx.weapons.slots.findIndex((q) => q.def.id === 'kestrel'); if (ctx.weapons.index !== i) { ctx.weapons.equip(i); steps(60); } ctx.weapons.current.ammo = ctx.weapons.current.def.mag; ctx.weapons.viewmodel.setWeapon(ctx.weapons.current.def); steps(40); };
   // yaw is relative to facing the player; velocity moves along `dir` (relative to the same axis)
   const foeAt = (kind, dist, side, yaw, p = {}, dir = yaw) => { const y = ctx.player.yaw + Math.PI, d = y + dir, v = p.velocity || 0; return ctx.enemies.spawn(ahead(dist, side), { frozen: true, kind, yaw: y + yaw, pose: { ...p, velocity: new THREE.Vector3(-Math.sin(d) * v, 0, -Math.cos(d) * v) } }); };
   const S = {
@@ -18,6 +18,17 @@ export function installShots(ctx) {
     enemies: () => { pose(0, 0, 32, 0); foe(6, -1.2); foe(9, 1.5); foe(14, 0); steps(20); },
     reload: () => { pose(0, 0, 32, 0); ctx.weapons.current.ammo = 5; ctx.input.set('reload', true); steps(50); },
     combat: () => { pose(0, 0, 32, 0); foe(8, 1); foe(13, -2); ctx.input.set('ads', true); steps(30); ctx.input.set('fire', true); steps(12); },
+    ui_title: () => { pose(0, 0, 32, 0); ctx.ui.demo('title', { foe, steps }); },
+    ui_play: () => { pose(0, 0, 32, 0); ctx.ui.demo('play', { foe, steps }); },
+    ui_loadout: () => { pose(0, 0, 32, 0); ctx.ui.demo('loadout', { foe, steps }); },
+    ui_settings: () => { pose(0, 0, 32, 0); ctx.ui.demo('settings', { foe, steps }); },
+    ui_controls: () => { pose(0, 0, 32, 0); ctx.ui.demo('controls', { foe, steps }); },
+    ui_pause: () => { pose(0, 0, 32, 0); ctx.ui.demo('pause', { foe, steps }); },
+    ui_hud: () => { pose(0, 0, 32, 0); ctx.ui.demo('hud', { foe, steps }); },
+    ui_hud_busy: () => { pose(0, 0, 32, 0); ctx.ui.demo('busy', { foe, steps }); },
+    ui_damage: () => { pose(0, 0, 32, 0); ctx.ui.demo('damage', { foe, steps }); },
+    ui_dead: () => { pose(0, 0, 32, 0); ctx.ui.demo('dead', { foe, steps }); },
+    ui_summary: () => { pose(0, 0, 32, 0); ctx.ui.demo('summary', { foe, steps }); },
     slide: () => { pose(0, 0, 32, 0); ctx.weapons.equip(0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(45); ctx.input.set('crouch', true); steps(18); },
     sprint: () => { pose(0, 0, 32, 0); ctx.weapons.equip(0); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     grenade: () => { pose(0, 0, 32, 0, -8); ctx.weapons.equip(0); steps(50); ctx.weapons.grenades = 2; ctx.input.set('grenade', true); steps(24); ctx.input.set('grenade', false); steps(12); },
@@ -31,13 +42,17 @@ export function installShots(ctx) {
     lane_shed: () => pose(-17.8, 0, 24.6, 2, 3),
     overlook: () => pose(15.2, 3.3, 17.3, 38, -5),
     north: () => pose(-20.6, 0, -36, -148, 3),
+    // paris
+    bastille: () => pose(3, 0, -5.4, 6, 12), column: () => pose(-13.6, 0, -11.4, -43, 24), rivoli: () => pose(-39, 0, 28.6, -84, 5), arcade: () => pose(-12.2, 0, 33.4, -84, 2), cafe: () => pose(8.6, 0, 6.2, -36, 1), balcony: () => pose(-12.8, 4.2, 14.5, 196, -8),
+    metro: () => pose(-20.2, 0, -34.2, -52, -2), metro_hall: () => pose(-9, -3.8, -39.6, -90, 0), courtyard: () => pose(-24, 0, 7.4, 8, 10), crossing: () => pose(-1.6, 0, 28.6, 2, 6), paris_alley: () => pose(-44.4, -.14, 12, 4, 3), arrival: () => pose(29.6, 0, -29, 90, 8),
     // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
-    ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, hold(true)]]; })),
+    ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, () => { pose(0, 0, -20, id === 'heron' ? 178 : 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(60); }]]; })),
     vm_hip: () => { pose(0, 0, -20, 160); k5(); steps(50); },
     vm_ads: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('ads', true); steps(60); },
     ...Object.fromEntries([.33, .67, .84, .785].map((k, i) => [`vm_reload${i + 1}`, () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.current.ammo = i === 3 ? 0 : 5; ctx.input.set('reload', true); const d = ctx.weapons.current.def; steps(Math.max(1, Math.round((i === 3 ? d.reloadEmpty : d.reload) * k * 60) - 8)); }])),
     vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
+    vm_grenade: () => { pose(0, 0, -20, 160); k5(); steps(20); ctx.input.set('grenade', true); steps(60); },
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
     // enemies
     foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },
@@ -47,10 +62,37 @@ export function installShots(ctx) {
     foe_run: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 5.2, -1.4, 1.1, { carry: 1, velocity: 4.6 }, 1.1); foeAt('breach', 7, 1.2, -.5, { aim: 1, velocity: 2.1 }, -1.4); foeAt('marks', 8.5, -3.2, .5, { velocity: 1.7 }, .5); steps(27); },
     foe_cover: () => { pose(0, 0, 32, 0, -2); foeAt('marks', 3.9, -1.1, -.9, { crouch: 1, aim: 1 }); foeAt('rifle', 4.6, .9, .9, { crouch: 1, aim: .15 }); foeAt('breach', 6, 2.4, .3, { crouch: .2, aim: .3, reload: .36 }); steps(30); },
     foe_dead: () => { pose(0, 0, 32, 0, -10); const l = [foeAt('rifle', 4.2, -1.2, .4, { aim: 1 }), foeAt('breach', 5.4, 1.3, -.3, { aim: 1 }), foeAt('marks', 3.6, .4, 1.4, { carry: 1, velocity: 4.6 }, 1.4)]; steps(10); l.forEach((e, i) => e.damage(999, { part: ['head', 'torso', 'legs'][i], point: e.position.clone().setY(e.position.y + [1.7, 1.3, .7][i]), direction: new THREE.Vector3([.1, -.5, .3][i], 0, -1).normalize() })); steps(170); },
+    ...Object.fromEntries(Object.entries({ materials: 'wide', materials_close: 'close:concrete_wall', materials_graze: 'graze:container_red', materials_mid: 'mid:container_red', materials_ground: 'ground:asphalt_wet', materials_floors: 'floors', materials_puddle: 'puddle', materials_decals: 'decals', materials_signs: 'signs', materials_glass: 'glass' }).map(([k, v]) => [k, () => ctx.materials.gallery(v)])),
     // gunplay through the real systems
     ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].map((id) => [`gun_${id}`, () => { pose(0, 0, -20, 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(40); ctx.input.set('fire', true); steps(3); }])),
     mantle: () => { const c = ctx.level.coverPoints.filter((q) => q.height > .8 && q.height < 1.3).sort((a, b) => a.position.distanceTo(ctx.player.position) - b.position.distanceTo(ctx.player.position))[0]; ctx.player.teleport(c.position.clone().addScaledVector(c.normal, .5), Math.atan2(c.normal.x, c.normal.z)); steps(4); ctx.input.set('forward', true); steps(8); ctx.input.set('jump', true); steps(16); },
   };
+  // Effects freeze-frames: spawn, advance to the wanted age, then hold time still.
+  const fxDir = new THREE.Vector3(), fxAt = (age) => { ctx.dt = 0; for (let t = age; t > 1e-5; t -= 1 / 120) ctx.fx.update(Math.min(t, 1 / 120)); ctx.fx.freeze(); };
+  const fxImpact = (surface, age, p, n) => { ctx.fx.impact(p, n, fxDir.subVectors(p, ctx.camera.position).normalize(), surface); fxAt(age); };
+  // Surface point under the view at a small screen offset (x right, y up, in tangent units).
+  const fxHit = (x = 0, y = 0) => ctx.physics.raycast(ctx.camera.position.clone(), new THREE.Vector3(x, y, -1).normalize().transformDirection(ctx.camera.matrixWorld), 60);
+  const fxShoot = (surface, age, x, y) => { const h = fxHit(x, y); if (h) fxImpact(surface, age, h.point, h.normal); };
+  const fxBoom = (age) => () => { pose(0, 0, 32, 0, 2); steps(2); ctx.fx.explosion(new THREE.Vector3(.6, .1, 22.5), 6); fxAt(age); };
+  Object.assign(S, {
+    fx_muzzle: () => { pose(0, 0, 32, 0); steps(20); ctx.weapons.fire(); fxAt(.012); },
+    fx_muzzle_ads: () => { pose(0, 0, 32, 0); ctx.input.set('ads', true); steps(40); ctx.weapons.fire(); fxAt(.012); },
+    fx_impact_concrete: () => { pose(-43, .1, 19.5, 0, 0); steps(2); fxShoot('concrete', .075, -.12, .1); },
+    fx_impact_metal: () => { pose(-28, .1, 24, 180, 0); steps(2); fxShoot('metal', .05, -.12, .1); },
+    fx_impacts: () => { pose(2.4, 0, 30.4, 0, -40); steps(2); const l = [['concrete', -.85, .28], ['wood', -.32, .28], ['dirt', .22, .28], ['water', .78, .28], ['glass', -.72, -.12], ['flesh', -.25, -.12]].map(([k, x, y]) => [k, fxHit(x, y)]); for (const [k, h] of l) if (h) ctx.fx.impact(h.point, h.normal, fxDir.set(.2, -.8, -.5).normalize(), k); fxAt(.1); },
+    fx_explosion1: fxBoom(.035), fx_explosion2: fxBoom(.16), fx_explosion3: fxBoom(.55), fx_explosion4: fxBoom(1.9),
+    fx_decals: () => { pose(-28, .1, 24, 180, -4); steps(2); ['concrete', 'metal', 'wood', 'dirt', 'glass'].forEach((k, i) => { for (let j = 0; j < 3; j++) { const h = fxHit(-.62 + i * .17, .2 - j * .17); if (h) ctx.fx.decal(k, h.point, h.normal, { concrete: .2, metal: .1, wood: .15, dirt: .28, glass: .32 }[k], { variant: j, depth: .2, roll: k === 'wood' ? 0 : i + j }); } }); fxAt(.02); },
+    fx_tracers: () => { pose(0, 0, 32, 0, 1); foe(16, -3); foe(22, 4); steps(4); ctx.enemies.list.forEach((e, i) => { const o = e.position.clone(); o.y += 1.45; ctx.fx.enemyMuzzle({ origin: o, end: new THREE.Vector3(1.4 - i * 2.6, 1.9 - i * .5, 33) }); }); ctx.fx.tracer(new THREE.Vector3(.2, 1.45, 31), new THREE.Vector3(5, 2.4, -20), { speed: 380 }); fxAt(.022); },
+    fx_ambient: () => { pose(-6, 0, 30, -20, 3); for (let i = 0; i < 260; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
+    fx_ambient_indoor: () => { const e = ctx.fx.emitters.list.find((q) => q.type === 'cable'); if (!e) return; pose(e.x + e.dx * 2.6 + .5, 1, e.z + e.dz * 2.6, Math.atan2(-(e.x - e.x - e.dx * 2.6), e.dz * 2.6) * 180 / Math.PI + 8, -2); for (let i = 0; i < 200; i++) ctx.fx.update(1 / 60); e.a = 0; e.b = 3; for (let i = 0; i < 9; i++) ctx.fx.update(1 / 120); ctx.fx.freeze(); },
+    // Ten rounds of automatic fire into a wall at 1, 2 and 5 m, frozen on the tenth.
+    fx_wall_graze: () => { S.fx_wall_brick_1(); ctx.fx.clear(); ctx.fx.frozen = false; ctx.timeScale = 1; const p = ctx.player.position; pose(p.x, p.y, p.z, -52); k5(); ctx.input.set('fire', true); steps(62); ctx.input.down.clear(); ctx.fxPeak = ctx.fx.stats(); ctx.fx.freeze(); },
+    ...Object.fromEntries(['brick', 'metal', 'concrete'].flatMap((k) => [1, 2, 5].map((d) => [`fx_wall_${k}_${d}`, () => {
+      pose(...{ brick: [-43, .1, 19.5, 0], metal: [-28, .1, 24, 180], concrete: [0, 0, 32, 0] }[k]); steps(2); let h = fxHit();
+      if (k === 'concrete') { h = null; for (let r = 4; r < 46 && !h; r += 3) for (let a = 0; a < 6.28 && !h; a += .5) { const o = ctx.nav.closest(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r)); if (!o) continue; const e = o.clone(); e.y += 1.6; for (let b = 0; b < 4 && !h; b++) { const q = new THREE.Vector3(Math.sin(b * Math.PI / 2), 0, Math.cos(b * Math.PI / 2)), c = ctx.physics.raycast(e, q, 12); if (c?.surface === 'concrete' && ctx.fx.skin(c.point, c.normal, 'concrete') === 'concrete' && c.normal.dot(q) < -.98 && c.distance > 5.2) h = c; } } }
+      if (!h) return; const n = h.normal, f = h.point.clone().addScaledVector(n, d); f.y = ctx.nav.closest(f)?.y ?? ctx.player.position.y; pose(f.x, f.y, f.z, Math.atan2(n.x, n.z) * 180 / Math.PI + 12); k5(); ctx.input.set('fire', true); for (let i = 0; i < 90 && ctx.weapons.current.def.mag - ctx.weapons.current.ammo < 10; i++) steps(1); ctx.fxPeak = ctx.fx.stats(); ctx.input.down.clear(); ctx.fx.freeze(); }]))),
+    fx_fire: () => { const l = ctx.fx.emitters.list.filter((q) => q.type === 'fire'), up = new THREE.Vector3(); for (const e of l) for (let a = 0; a < 6.28; a += .4) { const p = ctx.nav.closest(up.set(e.x + Math.sin(a) * 3, e.y, e.z + Math.cos(a) * 3)); if (!p) continue; const o = p.clone(), t = new THREE.Vector3(e.x, e.y + .6, e.z); o.y += 1.6; const d = o.distanceTo(t); if (d < 2.4 || d > 4 || ctx.physics.raycast(o, t.clone().sub(o).normalize(), d - .7)) continue; pose(p.x, p.y, p.z, Math.atan2(p.x - e.x, p.z - e.z) * 180 / Math.PI, -4); for (let i = 0; i < 240; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); return; } },
+  });
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
   ctx.shot = (name, o = {}) => { ctx.ui.hideMenu(); ctx.enemies.clear(); ctx.match.state = 'shot'; ctx.input.down.clear(); if (S[name]) S[name](); else pose(...name.split(',').map(Number)); if (o.hud === false) ctx.ui.setHudVisible(false); if (o.viewmodel === false) ctx.weapons.viewmodel.root.visible = false; steps(o.settle ?? 8); ctx.render(); };

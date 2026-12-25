@@ -30,19 +30,20 @@ async function boot() {
   if (params.get('q')) ctx.settings.quality = params.get('q');
   ctx.scene.add(ctx.camera);
   ctx.input = new Input(canvas, events);
-  const step = (name, f) => { events.emit('load:step', { name }); return f; };
-  ctx.ui = await createUI(ctx);                       step('render');
-  ctx.pipeline = await createPipeline(ctx);           step('physics');
-  ctx.physics = await createPhysics();                step('materials');
-  ctx.materials = await createMaterials(ctx);         step('lighting');
-  ctx.lighting = await createLighting(ctx);           step('world');
-  ctx.level = await createLevel(ctx);                 ctx.physics.world.step(); step('navigation');
-  ctx.nav = await createNav(ctx);                     step('audio');
-  ctx.audio = await createAudio(ctx);                 step('effects');
-  ctx.fx = await createFx(ctx);                       step('player');
-  ctx.player = await createPlayer(ctx);               step('weapons');
-  ctx.weapons = await createWeapons(ctx);             step('enemies');
-  ctx.enemies = await createEnemies(ctx);             step('match');
+  // Hand the browser a frame between steps so the loading bar can paint (timeout covers background tabs).
+  const step = (name) => { events.emit('load:step', { name }); return ctx.headless ? null : new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); }); };
+  ctx.ui = await createUI(ctx);                       await step('render');
+  ctx.pipeline = await createPipeline(ctx);           await step('physics');
+  ctx.physics = await createPhysics();                await step('materials');
+  ctx.materials = await createMaterials(ctx);         await step('lighting');
+  ctx.lighting = await createLighting(ctx);           await step('world');
+  ctx.level = await createLevel(ctx);                 ctx.physics.world.step(); await step('navigation');
+  ctx.nav = await createNav(ctx);                     await step('audio');
+  ctx.audio = await createAudio(ctx);                 await step('effects');
+  ctx.fx = await createFx(ctx);                       await step('player');
+  ctx.player = await createPlayer(ctx);               await step('weapons');
+  ctx.weapons = await createWeapons(ctx);             await step('enemies');
+  ctx.enemies = await createEnemies(ctx);             await step('match');
   ctx.match = await createMatch(ctx);
 
   ctx.update = (raw) => {

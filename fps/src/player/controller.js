@@ -88,7 +88,7 @@ export async function createPlayer(ctx) {
     if (!p.alive) { p.lookDelta.x = p.lookDelta.y = 0; return; }
     const zoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(baseFov(ctx) * Math.PI / 360), scale = 1 + (zoom - 1) * p.ads, s = .0021 * input.sensitivity * (settings.sensitivity ?? 1) * scale;
     let y = -input.dx * s, x = -input.dy * s * (settings.invertY ? -1 : 1);
-    const g = input.pad, a = assist(dt, input.device === 'gamepad');
+    const g = input.pad, a = assist(dt, input.device === 'gamepad' || input.device === 'touch'); if (input.device === 'touch') { y *= a.slow; x *= a.slow; }
     if (g.connected) { const r = (2.7 + 1.9 * g.ramp * (1 - p.ads)) * (settings.padSensitivity ?? 1) * scale * a.slow * dt; y -= g.lookX * r; x -= g.lookY * r * .72 * (settings.invertY ? -1 : 1); }
     y += a.yaw; x += a.pitch; look.yaw = y; look.pitch = x; p.lookDelta.x = y; p.lookDelta.y = x;
     if (x * rec.p < 0) { const c = Math.sign(x) * Math.min(Math.abs(x), Math.abs(rec.p)); rec.p += c; p.recoil.pitch += c; x -= c; }

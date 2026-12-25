@@ -15,19 +15,32 @@ export const shared = {
   btVolSize: { value: new Float32Array([1, 1, 1, 1]) },     // xyz extent, w = slices per half
   btWorld: { value: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }, // render space -> world (camera matrix in the viewmodel pass)
   btSun: { value: new Float32Array([0, 1, 0, 1]) },         // xyz direction to the sun, w = shadow quality
+  btNight: { value: new Float32Array([0, 2, 0, 1]) },       // night gain, slabs in the volume, wet streak strength, openness to the sky
+  btCount: { value: new Float32Array(4) },                  // moving lights, streaks, lamp rows, rim light on moving bodies
+  btDyn: { value: new Float32Array(96) }, btStreak: { value: new Float32Array(80) }, btRows: { value: new Float32Array(24) },
+  btCover: { value: new Float32Array([1, 1]) },             // alpha written by opaque surfaces: static, moving. The world pass uses it as a temporal reactivity mask
 };
-for (const n of ['lambert', 'phong', 'standard', 'physical', 'toon', 'shadow']) if (THREE.ShaderLib[n]) Object.assign(THREE.ShaderLib[n].uniforms, shared);
+for (const n of ['basic', 'lambert', 'phong', 'standard', 'physical', 'toon', 'shadow']) if (THREE.ShaderLib[n]) Object.assign(THREE.ShaderLib[n].uniforms, shared);
 
 export const AMBIENT_GLSL = /* glsl */`
-  uniform sampler3D btVolume; uniform vec4 btVolMin; uniform vec4 btVolSize; uniform mat4 btWorld;
+  uniform sampler3D btVolume; uniform vec4 btVolMin; uniform vec4 btVolSize; uniform mat4 btWorld; uniform vec4 btNight, btCount, btDyn[ 24 ], btStreak[ 20 ], btRows[ 6 ];
   // rgb = one-bounce sun irradiance, w unused; sky = L1 sky visibility
   void btAmbient( vec3 p, vec3 n, out vec4 sky, out vec3 bounce ) {
     vec3 q = ( p + n * 0.75 - btVolMin.xyz ) / btVolSize.xyz;
     vec3 o = abs( q - 0.5 ) - 0.5; float edge = btVolMin.w * ( 1.0 - smoothstep( 0.0, 0.08, max( o.x, max( o.y, o.z ) ) ) );
-    q = clamp( q, 0.0, 1.0 ); float h = 0.5 / btVolSize.w, y = clamp( q.y, h, 1.0 - h ) * 0.5;
+    q = clamp( q, 0.0, 1.0 ); float h = 0.5 / btVolSize.w, y = clamp( q.y, h, 1.0 - h ) / btNight.y;
     sky = mix( vec4( 0.0, 0.5, 0.0, 1.0 ), texture( btVolume, vec3( q.xz, y ) ), edge );
-    bounce = texture( btVolume, vec3( q.xz, y + 0.5 ) ).rgb * edge;
+    bounce = texture( btVolume, vec3( q.xz, y + 1.0 / btNight.y ) ).rgb * edge; sky *= btNight.w;
   }
+  float btFall( float d2, float range ) { float w = clamp( 1.0 - d2 * d2 / ( range * range * range * range ), 0.0, 1.0 ); return w * w / ( d2 + 0.6 ); }
+  // Dominant direction of the baked lamps, length = how directional they are.
+  vec3 btLampDir( vec3 p, vec3 n ) { if ( btNight.y < 2.5 ) return vec3( 0.0 ); vec3 q = clamp( ( p + n * 0.75 - btVolMin.xyz ) / btVolSize.xyz, 0.0, 1.0 ); float h = 0.5 / btVolSize.w; return texture( btVolume, vec3( q.xz, ( clamp( q.y, h, 1.0 - h ) + 2.0 ) / btNight.y ) ).xyz; }
+  // Irradiance from moving lights and endless lamp rows.
+  vec3 btLocal( vec3 p, vec3 n ) { vec3 s = vec3( 0.0 );
+    for ( int i = 0; i < 8; i ++ ) { if ( float( i ) >= btCount.x ) break; vec4 a = btDyn[ i * 3 ], c = btDyn[ i * 3 + 1 ], d = btDyn[ i * 3 + 2 ]; vec3 l = a.xyz - p; float d2 = dot( l, l ); if ( d2 > a.w * a.w ) continue; l *= inversesqrt( d2 + 1e-4 ); float cone = c.w < -1.0 ? 1.0 : smoothstep( c.w, d.w, dot( -l, d.xyz ) ); s += c.rgb * ( btFall( d2, a.w ) * cone * max( 0.0, dot( n, l ) * 0.92 + 0.08 ) ); }
+    for ( int i = 0; i < 2; i ++ ) { if ( float( i ) >= btCount.z ) break; vec4 o = btRows[ 0 ], x = btRows[ 1 ], r = btRows[ 2 + i * 2 ], c = btRows[ 3 + i * 2 ]; vec3 e = p - o.xyz; float t = dot( e.xz, x.xy ) - x.z, u = dot( e.xz, vec2( x.y, -x.x ) ) - r.x, k = floor( t / o.w );
+      for ( int j = 0; j < 2; j ++ ) { float z = ( k + float( j ) ) * o.w - t; vec3 l = vec3( x.x * z - x.y * u, r.y - e.y, x.y * z + x.x * u ); float d2 = dot( l, l ); s += c.rgb * ( btFall( d2, r.z ) * max( 0.0, dot( n, l ) * inversesqrt( d2 + 1e-4 ) * 0.92 + 0.08 ) ); } }
+    return s; }
   float btSkyVis( vec4 sky, vec3 n ) { return clamp( 0.5 * sky.w + dot( sky.xyz, n ), 0.0, 1.0 ) + ( 0.5 - 0.5 * n.y ) * sky.w; }
 `;
 
@@ -48,8 +61,14 @@ export const SUN_PCF_GLSL = /* glsl */`
 `;
 
 const C = THREE.ShaderChunk;
+C.common += '\nuniform highp vec2 btCover;\n';
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
+swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING
+  diffuseColor.a = btCover.y;
+#else
+  diffuseColor.a = btCover.x;
+#endif`);
 swap('shadowmap_pars_fragment', '#define SUN_LIGHT_CASCADES 2', `#define SUN_LIGHT_CASCADES ${CASCADES}`);
 { // replace getSunShadow whole: selects the sharpest cascade that contains the point and cross-fades at its border
   const s = C.shadowmap_pars_fragment, a = s.indexOf('float getSunShadow('), b = s.indexOf('#endif', s.indexOf('return shadow;', a));
@@ -110,11 +129,26 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   vec3 btRot = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
   vec3 btPos = ( btWorld * vec4( ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, 1.0 ) ).xyz;
   vec3 btN = mat3( btWorld ) * btRot; vec4 btSky; vec3 btBounce; btAmbient( btPos, btN, btSky, btBounce );
-  iblIrradiance += getIBLIrradiance( geometryNormal ) * btSkyVis( btSky, btN ) + btBounce;`);
+  // light that bounced more than once fills deep shade: the enclosed part of the view returns a share of what the open part lets in
+  float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
+  iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5 * ( 1.0 - btNight.x );
+  if ( btNight.x > 0.0 ) {
+    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += btBounce * ( 0.10 + 0.40 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
+    #if defined( RE_Direct )
+      if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+    #endif
+    #ifdef BT_MOVING
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.10, 0.13, 0.19 ) * btCount.w * 5.0; totalEmissiveRadiance += vec3( 0.50, 0.68, 1.0 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+    #endif
+  }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
   #if defined( STANDARD )
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
-    iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness );
+    iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness ) * ( 1.0 - 0.7 * btNight.x );
+    if ( btNight.z > 0.0 && btN.y > 0.6 ) { // lamps smeared toward the eye by wet ground
+      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness, sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
+      for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; sum += btStreak[ i * 2 + 1 ].rgb * ( exp( -x * x - y * y ) / ( ( d2 + 6.0 ) * w * sy ) ); }
+      iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.6, 0.9, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
     #ifdef BT_SSR
       if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {
         vec4 btHit = btReflect( btPos, btR, material.roughness );
