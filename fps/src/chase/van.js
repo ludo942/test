@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 // The player's van: cargo bay seen from inside, rear doors latched open, cab bulkhead behind. Local frame: forward -Z, ground at y 0.
-export const VAN = { L: 6, W: 2.2, floor: .64, back: 2.7, seat: new THREE.Vector3(0, .64, 1.55) };
+export const VAN = { L: 6, W: 2.2, floor: .64, back: 2.7, seat: new THREE.Vector3(-.12, .64, 1.2) };
 export function buildVan(K) {
   const root = new THREE.Group(), bake = (seed, f) => { const b = new Builder(seed, { chunk: 1e5, alias: K.alias }); f(b); const g = b.bake((n) => K.resolve(n), { split: 1e9, cell: 0 }); for (const m of g.children) { m.matrixAutoUpdate = true; m.frustumCulled = false; m.castShadow = false; m.userData.moving = true; } return g; }; root.name = 'chase-van'; const H = 2.62, F = VAN.floor, Z = VAN.back;
   const shell = bake(3, (b) => {

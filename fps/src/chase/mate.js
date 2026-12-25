@@ -4,7 +4,7 @@ export function createMate(ctx) {
   const P = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), seat = new THREE.Vector3(.74, .64, 2.02); let e = null, cool = 1, left = 0, next = 0, yaw = 0, band = null;
   const flat = (x, z, y) => y;
   function build() {
-    e = ctx.enemies.spawn(P.set(0, -50, 0), { frozen: true, kind: 'rifle', pose: { aim: 1, crouch: .8 } }); ctx.enemies.list.splice(ctx.enemies.list.indexOf(e), 1); const mat = new THREE.MeshStandardMaterial({ color: 0xc8f03c, roughness: .8, emissive: 0x2a3608 });          // out of the list: nothing can aim at her or count her
+    e = ctx.enemies.spawn(P.set(0, -50, 0), { frozen: true, kind: 'rifle', pose: { aim: 1, crouch: .8 } }); ctx.enemies.list.splice(ctx.enemies.list.indexOf(e), 1); const mat = new THREE.MeshStandardMaterial({ color: 0x9db82e, roughness: .8, emissive: 0x0c1002 });          // out of the list: nothing can aim at her or count her
     band = ['LeftArm', 'RightArm'].map((n) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.079, .074, .085, 12, 1, true), mat); m.userData.bone = e.rig.sh.ix[n]; m.userData.end = e.rig.sh.ix[n.replace('Arm', 'ForeArm')]; m.frustumCulled = false; ctx.scene.add(m); return m; });
   }
   const set = (v) => { if (!e) return; for (const [i, m] of e.meshes.entries()) { m.visible = v && i === 0; m.castShadow = false; } for (const b of band) b.visible = v; };

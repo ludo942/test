@@ -65,6 +65,7 @@ export function createCars(ctx, K, road) {
     remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); },
     clear() { while (list.length) api.remove(list[0]); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps]) m.count = 0; },
     update(dt, van) {
+      if (!(dt > 0)) { for (const c of list) pose(c, 0); return; }
       const n = Math.max(1, Math.ceil(dt / (1 / 60) - .01)), h = dt / n; for (let i = 0; i < n; i++) { for (const c of list) step(c, h, van); collide(h, van); }
       for (const c of list) { pose(c, dt); effects(c, dt, van); }
     },
