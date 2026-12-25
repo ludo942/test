@@ -8,6 +8,7 @@ import { createDebris } from './debris.js';
 import { createRings } from './ring.js';
 import { createDecals } from './decals.js';
 import { createEffects } from './effects.js';
+import { createArsenalFx } from './arsenal.js';
 import { createMotes, createEmitters, createFixtures } from './ambient.js';
 
 const Q = {
@@ -41,7 +42,7 @@ export async function createFx(ctx) {
     explosion(x, y, z, r) { const d = tmp.set(x, y, z).distanceTo(camera.position), k = THREE.MathUtils.clamp(1 - d / (r * 4.5), 0, 1); shake.add(k * k * 1.1); shake.kick = Math.max(shake.kick, k * k); },
     update(dt) { const t = sys.time; shake.trauma = Math.max(0, shake.trauma - dt * 1.15); shake.kick *= Math.exp(-7 * dt); const a = shake.trauma * shake.trauma, N = (f, p) => Math.sin(t * f + p) * .6 + Math.sin(t * f * 1.73 + p * 2.1) * .4; shake.position.set(N(31, 1) * .035 * a, N(37, 4) * .045 * a - shake.kick * .04, N(29, 7) * .02 * a); shake.rotation.set(N(33, 2) * .022 * a + shake.kick * .035, N(27, 5) * .018 * a, N(24, 9) * .035 * a); } };
 
-  const sys = { W, V, K, D, C, rng, lights, shake, rings, scale: cfg.scale, time: 0 }, fxs = createEffects(ctx, sys), emitters = createEmitters(ctx, sys, fxs), trails = []; let heat = 0, wisp = 0, vent = 1, last = -9;
+  const sys = { W, V, K, D, C, rng, lights, shake, rings, scale: cfg.scale, time: 0 }, fxs = createEffects(ctx, sys), emitters = createEmitters(ctx, sys, fxs), arsenal = createArsenalFx(ctx, sys, fxs), trails = []; let heat = 0, wisp = 0, vent = 1, last = -9;
 
   // A blast is announced twice, by a direct call that does not know its kind and by the event that does. Whatever has no event by the next step plays as a grenade.
   const said = Array.from({ length: 6 }, () => ({ t: -9, x: 0, y: 0, z: 0, kind: '' })), mute = { t: -9, x: 0, y: 0, z: 0, r: 6, on: false }; let saidAt = 0;
@@ -82,14 +83,14 @@ export async function createFx(ctx) {
     impact: (point, normal, direction, surface = 'concrete', body = null) => fxs.impact(point, normal, direction, skin(point, normal, surface), body), tracer: (from, to, o) => { tmp.copy(to).sub(from); const d = tmp.length(); K.tracer(from, tmp.divideScalar(d), d, o); }, enemyMuzzle: enemyFire, footDust: fxs.footDust,
     decal: (kind, point, normal, size, o) => C.add(point, normal, kind, size, o), addEmitter: (type, position, o) => emitters.add(type, position, o),
     trail(o, seconds = 6) { trails.push({ o, t: seconds, a: 0 }); },
-    clear() { W.clear(); V.clear(); K.clear(); D.clear(); C.clear(); trails.length = 0; heat = 0; shake.trauma = shake.kick = 0; rings.clear(); fxs.columns.clear(); mute.on = false; for (const q of said) q.t = -9; for (const s of LS) s.t = 0; for (const l of L) l.intensity = 0; vt = 0; vl.intensity = 0; rng0 = makeRng(4711); emitters.reset(); },
+    clear() { W.clear(); V.clear(); K.clear(); D.clear(); C.clear(); trails.length = 0; heat = 0; shake.trauma = shake.kick = 0; rings.clear(); fxs.columns.clear(); arsenal.clear(); mute.on = false; for (const q of said) q.t = -9; for (const s of LS) s.t = 0; for (const l of L) l.intensity = 0; vt = 0; vl.intensity = 0; rng0 = makeRng(4711); emitters.reset(); },
     // Holds the whole game still for a freeze-frame; released by the next named shot.
     freeze() { ctx.timeScale = 0; api.frozen = true; }, frozen: false,
     step(dt) { api.update(dt); },
     update(dt) {
       flush(); sys.time += dt; keep = 1e9; held = false; frame.probe();
       for (let i = 0; i < 3; i++) { const s = LS[i]; if (s.t > 0) { const u = s.t / s.life; L[i].position.x += s.vx * dt; L[i].position.z += s.vz * dt; L[i].intensity = s.peak * u * u; s.t -= dt; } else if (dt > 0) L[i].intensity = 0; } if (vt > 0) { vl.intensity = vpeak * Math.min(1, vt / .03); vt -= dt; } else if (dt > 0) vl.intensity = 0;
-      frame.u.uTime.value = sys.time; emitters.update(dt); fxs.columns.update(dt); rings.update(dt);
+      frame.u.uTime.value = sys.time; emitters.update(dt); fxs.columns.update(dt); arsenal.update(dt); rings.update(dt);
       if (heat > 0 && ctx.weapons) { heat = Math.max(0, heat - dt * .28); wisp += dt * (sys.time - last > .12 ? 16 : 0) * Math.min(1, heat * 2.4); if (wisp > 1) { wisp = 0; ctx.weapons.viewmodel.muzzleWorld(m); W.emit({ x: m.x, y: m.y, z: m.z, vx: rng.range(-.04, .04), vy: rng.range(.18, .34), vz: rng.range(-.04, .04), drag: 1, buoy: .22, turb: 1.1, wind: .35, size0: .009, near: .2, size1: rng.range(.05, .10), grow: 1.4, life: rng.range(.8, 1.5), alpha: .16 * vent * Math.min(1, heat * 2), tin: .1, fall: 1.4, layer: fxs.smoke(), roll: rng.range(0, 6.28), spin: rng.range(-.8, .8), r: .72, g: .71, b: .70, soft: .05 }); } }
       for (let i = trails.length - 1; i >= 0; i--) { const r = trails[i], o = r.o; r.t -= dt; if (r.t <= 0 || (o.isObject3D && !o.parent) || (o.isValid && !o.isValid())) { trails.splice(i, 1); continue; } const p = o.position || o.translation(); if ((r.a += dt) > .02) { r.a = 0; W.emit({ x: p.x, y: p.y, z: p.z, vy: .15, drag: 1.4, wind: .7, turb: .7, size0: .022, size1: rng.range(.13, .22), grow: 1.8, life: rng.range(.7, 1.3), alpha: .34, tin: .02, fall: 1.5, layer: fxs.smoke(), roll: rng.range(0, 6.28), spin: rng.range(-1, 1), r: .66, g: .65, b: .63, soft: .1 }); } }
       if (ctx.player?.sliding && dt > 0 && (slideT -= dt) < 0) { slideT = .045; fxs.footDust(ctx.player.position, 'concrete', 1.5); }
