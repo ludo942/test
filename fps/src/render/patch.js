@@ -15,8 +15,9 @@ export const shared = {
   btVolSize: { value: new Float32Array([1, 1, 1, 1]) },     // xyz extent, w = slices per half
   btWorld: { value: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }, // render space -> world (camera matrix in the viewmodel pass)
   btSun: { value: new Float32Array([0, 1, 0, 1]) },         // xyz direction to the sun, w = shadow quality
+  btCover: { value: new Float32Array([1, 1]) },             // alpha written by opaque surfaces: static, moving. The world pass uses it as a temporal reactivity mask
 };
-for (const n of ['lambert', 'phong', 'standard', 'physical', 'toon', 'shadow']) if (THREE.ShaderLib[n]) Object.assign(THREE.ShaderLib[n].uniforms, shared);
+for (const n of ['basic', 'lambert', 'phong', 'standard', 'physical', 'toon', 'shadow']) if (THREE.ShaderLib[n]) Object.assign(THREE.ShaderLib[n].uniforms, shared);
 
 export const AMBIENT_GLSL = /* glsl */`
   uniform sampler3D btVolume; uniform vec4 btVolMin; uniform vec4 btVolSize; uniform mat4 btWorld;
@@ -48,8 +49,14 @@ export const SUN_PCF_GLSL = /* glsl */`
 `;
 
 const C = THREE.ShaderChunk;
+C.common += '\nuniform highp vec2 btCover;\n';
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
+swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING
+  diffuseColor.a = btCover.y;
+#else
+  diffuseColor.a = btCover.x;
+#endif`);
 swap('shadowmap_pars_fragment', '#define SUN_LIGHT_CASCADES 2', `#define SUN_LIGHT_CASCADES ${CASCADES}`);
 { // replace getSunShadow whole: selects the sharpest cascade that contains the point and cross-fades at its border
   const s = C.shadowmap_pars_fragment, a = s.indexOf('float getSunShadow('), b = s.indexOf('#endif', s.indexOf('return shadow;', a));
@@ -110,7 +117,9 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   vec3 btRot = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
   vec3 btPos = ( btWorld * vec4( ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, 1.0 ) ).xyz;
   vec3 btN = mat3( btWorld ) * btRot; vec4 btSky; vec3 btBounce; btAmbient( btPos, btN, btSky, btBounce );
-  iblIrradiance += getIBLIrradiance( geometryNormal ) * btSkyVis( btSky, btN ) + btBounce;`);
+  // light that bounced more than once fills deep shade: the enclosed part of the view returns a share of what the open part lets in
+  float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
+  iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5;`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
   #if defined( STANDARD )
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
