@@ -23,3 +23,12 @@ Two carriageways of four lanes, concrete central barrier, orange tunnel sections
 
 ## Rules
 No real shop, car, film, game or product brand. No civilians. No reference to any real attack or police force: hostiles are the fictional group already in the game. Budgets on `low`: < 150 draw calls, < 500 k triangles, < 150 MB of textures, for the chase as for the map.
+
+## Tone requested by the user
+Reference: a blockbuster console chase through Paris, "like an action film". Our scenes, characters, dialogue and layout stay original. What to take from the genre:
+- **Open mid-chase.** First frame: already moving, already under fire, a companion shouting next to you, glass breaking. No introduction.
+- **Close and physical.** Door frame, broken window edge and a companion's arm or weapon in view; the vehicle jolts, scrapes walls and clips parked cars; sparks, glass and debris fly past the camera.
+- **Change of rhythm every 30 to 40 s**: tight street, tunnel, ring road, then the crash or hard stop that puts the player on foot.
+- **Two firing positions if time allows**: leaning out of the side window in the streets, then the back of the van on the ring road. Van first; the window is the second step.
+- **On foot**: long tree-lined street, wet cobbles covered with yellow leaves, wrecked and bullet-riddled cars as cover, vans with open doors, cornices and balconies above, one distant explosion as a landmark, an emplaced gun or armoured car further down, an ammunition stop in an open van.
+- Hostile vehicles are unmarked or carry the fictional group's colours, never police.
