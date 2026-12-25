@@ -50,6 +50,7 @@ void main(){
     if (young > 0.) { float lod = log2(float(textureSize(tBigL, 0).x)) - 4., in0 = mix(textureLod(tBigL, p, lod).a, textureLod(tBigL, q, lod).a, z), grain = n2.b * .5 + n3.b * .34 + n3.a * .16;
       A.a *= mix(1., smoothstep(.04, .34, in0 * 1.5 - grain * .62), young * smoothstep(3., 9., F)) * mix(1., smoothstep(.03, .15, vUv.y + (grain - .5) * .22), young);
       vec2 c = (vUv - vec2(.5, .27)) * vec2(1., 1.15); float core = exp(-dot(c, c) * 24.) * (1. - smoothstep(5., 13., F)), heat = in0 * .95 + (n1.g - .5) * 1.1 + (n2.b - .5) * .8 + (n3.b - .5) * .42 + (B.a - .35) * .3, cold = mix(-.45, .72, smoothstep(3., 18., F)), e = smoothstep(cold, cold + .95, heat);
+      e *= mix(1., .5 + .8 * smoothstep(.3, .75, n1.g * .4 + grain * .6), smoothstep(5., 10., F)) * mix(.62, 1., clamp((uFire - 1.) / 1.6, 0., 1.));
       B.a = mix(B.a, e * mix(.52, .33, smoothstep(3., 9., F)) + core * 1.15, young) * mix(1., A.a, young); } }
   else { A = texture(tLit, vec3(vUv, vFrame.x)); B = texture(tAux, vec3(vUv, vFrame.x)); if (vFrame.z > .01 && vFrame.y != vFrame.x) { A = mix(A, texture(tLit, vec3(vUv, vFrame.y)), vFrame.z); B = mix(B, texture(tAux, vec3(vUv, vFrame.y)), vFrame.z); } }
   float a = clamp(A.a * vMisc.x, 0., 1.) * vMix.x * fade; float em = B.a * vMix.y;
