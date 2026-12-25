@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le temple du jaguar d'or</title>
+<meta name="claude:search" content="Jeu d'aventure 3D à la troisième personne, dans l'esprit de Tomb Raider, qui se passe dans une jungle et une pyramide du Mexique. On choisit Jaguar ou Quetzal, puis on saute, grimpe, évite des pièges, résout une énigme à deux et fuit une boule de pierre. Ambiance coucher de soleil rose, clavier ou tactile.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--rose:#e4007c;--creme:#fff3dc;--nuit:#2a1030;--or:#ffc53d;--jade:#12a68a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--nuit);color:var(--creme);font:500 16px/1.45 "Familjen Grotesk",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+h1,h2{font:400 clamp(30px,7vw,52px)/1.05 "Bowlby One",Impact,sans-serif;margin:0;text-wrap:balance}
+button{font:700 16px/1.2 inherit;font-family:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+[hidden]{display:none!important}
+.plein{padding:14px 26px;background:var(--rose);color:#fff;border-radius:4px;font-size:18px}
+.plein:hover{background:#ff1f97}.nu{padding:12px 18px;background:#ffffff24;border-radius:4px}.nu:hover{background:#ffffff3d}
+
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#menu>*{pointer-events:auto}#menu header{text-align:center;text-shadow:0 3px 0 #7a0a4a,0 6px 24px #2a103099;pointer-events:none}
+#menu header p{margin:6px 0 0;font-size:17px;text-shadow:0 1px 8px #2a1030}
+#pied{width:min(720px,100%);margin:0 auto;display:grid;gap:10px}
+#choix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.carte{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;padding:12px 14px;background:#2a1030d9;border-radius:4px;border:3px solid transparent;cursor:pointer}
+.carte[aria-pressed=true]{background:var(--creme);color:var(--nuit);border-color:var(--rose)}
+.carte b{display:block;font:400 clamp(19px,5vw,26px)/1.1 "Bowlby One",Impact,sans-serif;overflow-wrap:anywhere}.carte span{display:block;font-weight:700;margin-top:4px}.carte small{display:block;font-size:14px}
+#ligne{display:flex;gap:10px}#ligne input{flex:1;font:700 16px "Familjen Grotesk",sans-serif;padding:0 14px;border:0;border-radius:4px;background:#ffffffeb;color:var(--nuit);min-height:52px;user-select:text;-webkit-user-select:text}
+
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#haut{display:flex;justify-content:space-between;align-items:start;gap:8px}
+#vie{display:flex;gap:4px;margin-bottom:6px}#vie svg{width:26px;height:26px;filter:drop-shadow(0 2px 3px #0007)}
+#butin{display:flex;gap:14px;font-weight:700;font-size:18px;text-shadow:0 1px 5px #000a;font-variant-numeric:tabular-nums}#butin i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--or);margin-right:6px;box-shadow:inset -2px -2px 0 #c37a08}#butin i.j{border-radius:50% 50% 60% 60%;background:var(--jade);box-shadow:inset -2px -2px 0 #06604f}
+.outils{display:flex;gap:8px;pointer-events:auto}.outils button{padding:0 14px;background:#2a1030b3;border-radius:4px;font-size:14px}
+#dit{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));padding:10px 16px;background:var(--creme);color:var(--nuit);border-radius:4px;font-weight:700;text-align:center;transition:opacity .3s;opacity:0}#dit.vu{opacity:1}
+#alerte{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px #d3142a;opacity:0;transition:opacity .4s}
+#tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:196px;height:200px;pointer-events:none}
+#tact button{position:absolute;border-radius:50%;pointer-events:auto;background:#2a1030a6;border:2px solid #fff3dc99;font-size:14px;touch-action:none;padding:0}
+#bS{right:0;bottom:0;width:98px;height:98px;background:#e4007ccc!important;font-size:17px!important}#bA{right:104px;bottom:4px;width:78px;height:78px}#bP{right:8px;bottom:108px;width:74px;height:74px}#bC{right:92px;bottom:92px;width:66px;height:66px}
+#bA.actif{background:var(--or)!important;color:var(--nuit)}
+#manche{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #fff3dc88;background:#2a103055}#manche i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--creme)}
+#aide{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:14px;font-size:14px;text-shadow:0 1px 5px #000c}
+#voile{position:fixed;inset:0;background:#160819;opacity:0;pointer-events:none;transition:opacity .28s}
+.boite{position:fixed;inset:0;display:grid;place-items:center;background:#1c0822b8;padding:16px;overflow:auto}
+.boite>div{width:min(520px,100%);background:var(--nuit);border-radius:4px;padding:24px;display:grid;gap:14px;border-top:10px solid var(--rose)}
+.boite h2{font-size:clamp(26px,6vw,38px)}.boite p{margin:0}.actions{display:flex;flex-wrap:wrap;gap:10px}
+#fin{place-items:end center}#fin>div{background:#2a1030ee}#fin img{width:100%;max-height:34vh;object-fit:cover;object-position:50% 45%;border:8px solid var(--creme);transform:rotate(-1.2deg)}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}#stats div{display:flex;flex-direction:column-reverse}#stats dd{margin:0;font:400 24px/1.1 "Bowlby One",Impact,sans-serif;color:var(--or)}#stats dt{font-size:14px}
+dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:15px}.touches dt{font-weight:700;color:var(--or)}.touches dd{margin:0}
+#charge{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--nuit);gap:10px;padding:20px}
+@media(max-height:520px){#menu header p,.carte small{display:none}h1{font-size:28px}#fin img{display:none}#dit{top:12px}.carte{padding:6px 12px}#pied{gap:6px}#ligne input,.plein{min-height:44px;padding-block:8px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Scène de jeu"></canvas>
+<div id="voile"></div>
+<section id="menu" hidden>
+  <header><h1>Le temple du jaguar d’or</h1><p>Jungle, cénote et pyramide : qui mène l’expédition ?</p></header>
+  <div id="pied"><div id="choix"></div>
+    <div id="ligne"><input id="prenom" maxlength="14" autocomplete="off" aria-label="Prénom de l’aventurier choisi"><button class="plein" id="go">Partir à l’aventure</button></div></div>
+</section>
+<section id="hud" hidden>
+  <div id="alerte"></div>
+  <div id="haut"><div><div id="vie" role="img"></div><div id="butin"><span><i></i><b id="nP">0</b></span><span><i class="j"></i><b id="nM">0/5</b></span></div></div>
+    <div class="outils"><button id="son" aria-pressed="true">Son : oui</button><button id="pause">Pause</button></div></div>
+  <div id="dit" role="status"></div><div id="manche" hidden><i></i></div>
+  <div id="aide">Flèches ou ZQSD : bouger · Espace : sauter · E : agir · F : attends ou viens · C : changer · souris : caméra</div>
+  <div id="tact" hidden><button id="bC">Changer</button><button id="bP">Attends</button><button id="bA">Agir</button><button id="bS">Sauter</button></div>
+</section>
+<section id="pauseB" class="boite" hidden><div><h2>Pause</h2>
+  <dl class="touches"><dt>Bouger</dt><dd>flèches ou ZQSD, manche à gauche sur téléphone</dd><dt>Sauter</dt><dd>espace ; près d’un rebord, on s’y accroche et on grimpe tout seul</dd><dt>Agir</dt><dd>E : tourner une stèle, prendre l’idole</dd><dt>Attends, viens</dt><dd>F : votre partenaire reste sur place ou vous rejoint</dd><dt>Changer</dt><dd>C : prendre le contrôle de l’autre</dd><dt>Caméra</dt><dd>glisser à la souris ou au doigt, à droite</dd></dl>
+  <div class="actions"><button class="plein" id="reprendre">Reprendre</button><button class="nu" id="recom">Dernier point de passage</button><button class="nu" id="quitter">Choix du personnage</button></div></div></section>
+<section id="fin" class="boite" hidden><div><h2 id="finT">Sortis vivants !</h2><img id="photo" src="souvenir.jpg" alt="Illustration souvenir : le couple au bord de l’eau, au coucher du soleil"><dl id="stats"></dl><p id="finP"></p>
+  <div class="actions"><button class="plein" id="encore">Rejouer</button></div></div></section>
+<div id="charge"><h2>Le temple du jaguar d’or</h2><p id="chargeT">On taille les pierres du temple…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
+</body>
+</html>
