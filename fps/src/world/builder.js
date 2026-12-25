@@ -15,7 +15,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // Stone carries a per-vertex tone on every tier: Builder.tone colours the building, a primitive's `s` darkens recesses and undersides.
 const STONE = { limestone: ['stone_v', [255, 255, 255]] };
 // Car paint too: colour on the vertices, a primitive's `d` lays road dirt (alpha) over it.
-const VERTEX = { ...STONE }; { const c = new THREE.Color(); for (const n in MATERIALS) if (n.startsWith('car_')) { c.setHex(MATERIALS[n].color); VERTEX[n] = ['car_v', [c.r * 255, c.g * 255, c.b * 255].map(Math.round)]; } }
+export const VERTEX = { ...STONE }; { const c = new THREE.Color(); for (const n in MATERIALS) if (n.startsWith('car_')) { c.setHex(MATERIALS[n].color); VERTEX[n] = ['car_v', [c.r * 255, c.g * 255, c.b * 255].map(Math.round)]; } }
 
 class Buf {
   constructor(tint) { this.c = tint ? new Uint8Array(4096 * 4) : null; this.v = new Float32Array(4096 * 8); this.i = new Uint32Array(8192); this.nv = 0; this.ni = 0; }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { setLowDetail } from './builder.js';
 import { createAtlas } from './atlas.js';
 import { MATERIALS } from '../materials/manifest.js';
+import { mirrorAlpha } from './kit/shops.js';
 
 // Low tier: materials that differ only by colour share one, with the colour on the vertices.
 const TINTED = { paint_v: (o) => ['metal_painted', { ...o, color: 0xffffff, vtint: true, streak: .55, grime: .65 }], plastic_v: (o) => ['plastic_black', { ...o, color: 0xffffff, vtint: true }], tarp_v: (o) => ['tarp', { ...o, color: 0xffffff, vtint: true }], stone_v: (o) => ['limestone', { ...o, vtint: true }], sandbag_v: (o) => ['sandbag', { ...o, color: 0xffffff, vtint: true }] };
@@ -34,7 +35,7 @@ export function createKit(ctx, { art = null, own: extra = {}, skip = null } = {}
   const own = { decal: A.material, lamp_warm: emit('lamp_warm', 0xffb870, 9), lamp_cool: emit('lamp_cool', 0xe9efff, 1.2), lamp_red: emit('lamp_red', 0xff2a18, 5), globe: emit('globe', 0xffd9a6, 3.2), lamp_green: emit('lamp_green', 0x35ff7a, 4), lamp_amber: emit('lamp_amber', 0xff7a1e, 4), lamp_blue: emit('lamp_blue', 0x3c78ff, 4), coal: emit('coal', 0xff5a18, 2.2), puddle: Object.assign(materials.get('asphalt_wet', { wet: 1.35, damp: 0 }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), sandbag_b: materials.get('sandbag', { color: 0xb9ab8c }), lamp_off: new THREE.MeshStandardMaterial({ name: 'world_lamp_off', color: 0x9aa0a0, roughness: .15, metalness: .1 }), brass: new THREE.MeshStandardMaterial({ name: 'world_brass', color: 0x8a6a34, roughness: .42, metalness: .85 }) };
   Object.assign(own, { car_v: carPaint(low), car_trim: new THREE.MeshStandardMaterial({ name: 'world_car_trim', color: 0x1b1c1f, roughness: .8 }), car_seat: new THREE.MeshStandardMaterial({ name: 'world_car_seat', color: 0x4d4943, roughness: .9 }), lamp_amber_off: new THREE.MeshStandardMaterial({ name: 'world_lamp_amber_off', color: 0x7a3408, roughness: .15 }) });
   setLowDetail(low); const alias = low ? lowAlias() : null;
-  own.car_glass = new THREE.MeshStandardMaterial({ name: 'world_car_glass', color: 0x06090b, roughness: .05, metalness: 0, transparent: true, opacity: .5, depthWrite: false, envMapIntensity: 1.5 });
+  own.car_glass = mirrorAlpha(new THREE.MeshStandardMaterial({ name: 'world_car_glass', color: 0x030506, roughness: .05, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1.5 }), .38);
   if (low) Object.assign(own, { lamp_v: new THREE.MeshBasicMaterial({ name: 'world_lamps', vertexColors: true, color: new THREE.Color(9, 9, 9) }) });
   // containers are modelled rib by rib, so they take the flat paint set; the distant stacks use the baked corrugation
   const resolve = (n, o = {}) => own[n] || (TINTED[n] ? materials.get(...TINTED[n](o)) : n === 'quay' ? materials.get('concrete', { wet: .22 }) : n === 'yard' ? materials.get('asphalt_wet', { wet: .3 }) : n.startsWith('container_') ? materials.get(n, { ...o, flat: true }) : materials.get(n, o));

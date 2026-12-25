@@ -38,7 +38,7 @@ export const MATERIALS = {
   // Paris
   limestone: { ...base, set: 'limestone', streak: .5, detailN: .4, macro: .28 }, setts: { ...base, set: 'setts', wet: .34, damp: .9, detailN: .4, macro: .3 },
   paving: { ...base, set: 'paving', wet: .36, damp: .9, detailN: .4 }, tile: { ...base, set: 'tile', streak: .25, detailN: 0, macro: .15, grimeH: .3 },
-  zinc: painted(0x6d7983, { streak: .5 }), iron_black: satin(0x101214), iron_green: satin(0x0e2f24), bronze: satin(0x24483c, { streak: .7 }), terracotta: satin(0x7d3f26), marble: satin(0xaaa391, { streak: .5 }), bark: satin(0x4c463a), wall_white: satin(0xb4ac9a), wall_cream: satin(0x9c8960), shutter_grey: satin(0x8b9092),
+  zinc: painted(0x6d7983, { streak: .5 }), iron_black: satin(0x101214), iron_green: satin(0x0e2f24), bronze: satin(0x2b382f, { streak: .7 }), terracotta: satin(0x7d3f26), marble: satin(0xaaa391, { streak: .5 }), bark: satin(0x4c463a), wall_white: satin(0xb4ac9a), wall_cream: satin(0x9c8960), shutter_grey: satin(0x8b9092),
   shop_green: satin(0x14342a), shop_red: satin(0x4a1016), shop_blue: satin(0x122a44), shop_black: satin(0x17181b), shop_cream: satin(0xa99a78), car_paint: lacquer(0x2b2f34), car_white: lacquer(0xa9aaa6), car_yellow: lacquer(0x9a6a10), car_red: lacquer(0x5a1015), car_blue: lacquer(0x142c48), car_green: lacquer(0x15362c), car_black: lacquer(0x111215), car_olive: lacquer(0x2f3428),
   awning_red: { ...soft, set: 'tarp', color: 0x6b1218, detailN: .2, streak: .2 }, awning_green: { ...soft, set: 'tarp', color: 0x16402f, detailN: .2, streak: .2 }, awning_cream: { ...soft, set: 'tarp', color: 0xa8987a, detailN: .2, streak: .2 },
   water: { water: true, surface: 'water' },
