@@ -11,7 +11,7 @@ def smooth(o, it, fac=.5, keep_boundary=True):
     bm = bmesh.new(); bm.from_mesh(o.data); vs = [v for v in bm.verts if not (keep_boundary and v.is_boundary)]
     for _ in range(it): bmesh.ops.smooth_vert(bm, verts=vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(o.data); bm.free(); return o
-def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, folds.slim(n, v), f)
+def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, folds.slim(n, v, f), f)
 def cutz(o, lo=-9, hi=9):
     bm = bmesh.new(); bm.from_mesh(o.data)
     for z, n in ((lo, -1), (hi, 1)):
@@ -39,9 +39,11 @@ def two(o, main, other, mask):
     """Two materials on one form, split by mask(face centres, normals)."""
     o.data.materials.clear(); o.data.materials.append(mat(main)); o.data.materials.append(mat(other)); n = len(o.data.polygons); c = np.empty(n * 3); o.data.polygons.foreach_get('center', c); nn = np.empty(n * 3); o.data.polygons.foreach_get('normal', nn); o.data.polygons.foreach_set('material_index', np.asarray(mask(c.reshape(-1, 3), nn.reshape(-1, 3)), np.int32)); return (None, o)
 ss = smoothstep
-def molle(P, z0, z1, pitch=.038, h=.025, up=.0017, tack=.038):
+def assign(o, name, mask):                              # paints an extra material onto the masked faces
+    me = o.data; q = np.empty(len(me.polygons) * 3); me.polygons.foreach_get('center', q); q = q.reshape(-1, 3); mi = np.empty(len(q), np.int32); me.polygons.foreach_get('material_index', mi); me.materials.append(mat(name)); mi[mask(q)] = len(me.materials) - 1; me.polygons.foreach_set('material_index', mi); return o
+def molle(P, z0, z1, pitch=.038, h=.025, up=.0030, tack=.038):
     z = P[:, 2]; f = ((z - z0) / pitch) % 1 * pitch; on = ss(0, .0012, f) * (1 - ss(h - .0012, h, f)) * (z > z0) * (z < z1); t = np.abs(((P[:, 0] / tack) % 1) - .5) * 2; return on * up * (1 + .9 * (1 - t ** 6) * .8), on > .5
-def seam(P, H, inset=.007, depth=.0012, w=.0016, axes=(0, 2)):
+def seam(P, H, inset=.007, depth=.0022, w=.0021, axes=(0, 2)):
     d = np.minimum(H[axes[0]] - np.abs(P[:, axes[0]]), H[axes[1]] - np.abs(P[:, axes[1]])); return -depth * np.exp(-((d - inset) / w) ** 2) + depth * .5 * np.exp(-((d - inset * .45) / (inset * .4)) ** 2)
 def pouch(size, puff=.006, mats=('cordura', 'webbing'), flap=.0, webs=0, wr=.0016, seed=0, r=.007, taper=0, n=2):
     """Sewn pouch: front is -Y, back flat at y=+d/2."""
@@ -52,7 +54,7 @@ def pouch(size, puff=.006, mats=('cordura', 'webbing'), flap=.0, webs=0, wr=.001
         def h(P, N):
             o = fbm(P, 38, 3, seed) * wr + fbm(P * [1, 1, 2.2], 14, 2, seed + 5) * wr * 1.4; fr = (N[:, 1] < -.5); o += seam(P, H) * fr + seam(P, H, axes=(1, 2)) * (np.abs(N[:, 0]) > .5)
             if flap: z = H[2] - flap; o += fr * (.0022 * ss(z, z + .0015, P[:, 2]) - .0008 * np.exp(-((P[:, 2] - z) / .0018) ** 2))
-            if webs: a, _ = molle(P, -H[2] * .78, -H[2] * .78 + webs * .038, up=.0014); o += fr * a
+            if webs: a, _ = molle(P, -H[2] * .78, -H[2] * .78 + webs * .038, up=.0026); o += fr * a
             return o
         o = softbox(size, r, tuple(max(4, int(x / .0032)) for x in size) if hi else (n, 1, n), 4 if hi else 1, d, h if hi else None)
         return o, H
@@ -77,9 +79,9 @@ def many(*ms): return lambda hi: [x for m in ms for x in m(hi)]
 def one(m, fn): return lambda hi: [(m, fn(hi))]
 
 # ---- body-derived ---------------------------------------------------------------------------------------------------
-def pants(k, S, mt='camo', pads=True, seed=1):
-    o = loadcloth('pants'); mod(o, 'SUBSURF', levels=2); freeze(o); recalc(o, 0); folds.trousers(o, seed, pads)
-    for sx in (-1, 1):                                # cargo pockets become part of the trouser leg
+def pants(k, S, mt='camo', pads=True, seed=1, blouse=True, cargo=True):
+    o = loadcloth('pants'); mod(o, 'SUBSURF', levels=2); freeze(o); recalc(o, 0); folds.trousers(o, seed, pads, blouse)
+    for sx in (-1, 1) if cargo else ():               # cargo pockets become part of the trouser leg
         c = np.array([sx * .235, -.0, .74]); h, nn = S['pants'].ray(c + [sx * .2, 0, 0], (-sx, 0, 0)); ang = 90 * sx
         q = k.add(f'cargo{sx}', 'body', at(pouch((.15, .024, .17), .007, (mt, mt), .055, 0, .0035, 11 + sx, n=3), h - [sx * .001, 0, 0], (0, sx * -5, ang))); folds.tag(q, np.zeros(len(q.data.vertices)), np.full(len(q.data.vertices), 10. + (sx > 0)))
     k.add('pants', 'body', [(mt, o)], 8200, cull=True)
@@ -111,7 +113,7 @@ def gloves(k, S, m='glove', plate=True):
             k.add(s + 'Knuckle', {s + 'Hand': .75, s + 'HandMiddle1': .25}, plt)
         k.add(s + 'Glove', 'body', parts, 1700)
         c = hj + ax * .006; SS = Surf([o]); lp, ln = SS.loop(c, ax, .08, 32, 2, .0005); k.add(s + 'Wrist', {s + 'Hand': .45, s + 'ForeArm': .55}, one('webbing', lambda hi: ribbon(lp[::1 if hi else 3], ln[::1 if hi else 3], .024, .003, True, k=2 if hi else 1, ridges=5)))
-def boots(k, m='leather'):
+def boots(k, m='leather', sm='rubber'):
     for s, sg in (('Left', 1), ('Right', -1)):
         o = bodypart('boot', lambda v: V[v][0] * sg > 0 and V[v][2] < .2); n = normals(o); a = co(o); t = J[s + 'ToeBase']['head']; an = J[s + 'Foot']['head']
         setco(o, a + n * (.003 + .011 * ss(.135, .08, a[:, 2]))[:, None]); mod(o, 'SOLIDIFY', thickness=.012, offset=-1); mod(o, 'REMESH', mode='VOXEL', voxel_size=.0045); mod(o, 'SMOOTH', iterations=22, factor=.6); freeze(o); a = co(o)
@@ -130,9 +132,9 @@ def boots(k, m='leather'):
             if hi:
                 for i, (l, q) in enumerate(laces):
                     if l is None or q is None: continue
-                    mid = (l + q) / 2; hh, nn = SS.near(mid); r.append(('lace', tube([l, hh + nn * .003, q], .0021, 8, 8)))
-                    if i + 1 < len(laces) and laces[i + 1][1] is not None: r.append(('lace', tube([l, SS.near((l + laces[i + 1][1]) / 2)[0] + SS.near((l + laces[i + 1][1]) / 2)[1] * .003, laces[i + 1][1]], .0019, 8, 8)))
-                    for p in (l, q): e, en = SS.near(p); r.append(('steel', lathe([(-.001, .0036), (.0012, .004), (.0018, .0028)], 10, e, 'z')))
+                    mid = (l + q) / 2; hh, nn = SS.near(mid); r.append(('elastic', tube([l, hh + nn * .0045, q], .0034, 8, 8)))
+                    if i + 1 < len(laces) and laces[i + 1][1] is not None: r.append(('elastic', tube([l, SS.near((l + laces[i + 1][1]) / 2)[0] + SS.near((l + laces[i + 1][1]) / 2)[1] * .0045, laces[i + 1][1]], .0032, 8, 8)))
+                    for p in (l, q): e, en = SS.near(p); r.append(('steel', lathe([(-.001, .005), (.0022, .0055), (.003, .004)], 10, e, 'z')))
             return r
         from scipy.spatial import ConvexHull
         low = co(up); low = low[low[:, 2] < .05][:, :2]; hv = low[ConvexHull(low).vertices]; c = hv.mean(0); ang = np.linspace(0, 2 * np.pi, 41)[:-1]; rr = []
@@ -147,10 +149,12 @@ def boots(k, m='leather'):
             if hi:
                 r = [o]; q2 = outline(38); d2 = q2 - c; d2 /= np.linalg.norm(d2, axis=1, keepdims=True)
                 for i in range(len(q2)): r.append(place(box((.0045, .009, .009), (0, 0, 0), .001, 2), (*(q2[i] + d2[i] * .0025 * 1), -.0125 + lift(q2[i:i + 1])[0]), (0, 0, math.degrees(math.atan2(d2[i][1], d2[i][0])))))
-                return [('rubber', x) for x in r]
-            return [('rubber', o)]
+                return [(sm, x) for x in r]
+            return [(sm, o)]
         bpy.data.objects.remove(up); fw = {s + 'Foot': 1}
-        k.add(s + 'Boot', 'boot' + s, [(m, o)] + mk(True), 1500); k.add(s + 'Sole', 'boot' + s, sole)
+        # suede vamp and heel, dark nylon quarters and tongue, rubber toe bumper
+        o.data.materials.clear(); o.data.materials.append(mat(m)); assign(o, 'bungee', lambda c: (c[:, 2] > .088 + .03 * ss(.17, .11, c[:, 1] - toe)) & (c[:, 1] - toe > .1) & (c[:, 1] - toe < .262) & (np.abs(c[:, 1] - toe - .2) > .011) | (np.abs(c[:, 0] - cx(c[:, 1])) < .015) & (c[:, 1] - toe > .088) & (c[:, 1] - toe < .2) & (c[:, 2] > .06)); assign(o, sm, lambda c: (c[:, 1] - toe < .05) & (c[:, 2] < .052) | (c[:, 1] - toe > .262) & (c[:, 2] < .06))
+        k.add(s + 'Boot', 'boot' + s, [(None, o)] + mk(True), 1500); k.add(s + 'Sole', 'boot' + s, sole)
 
 # ---- limbs and belt ----------------------------------------------------------------------------------------------------
 def strap(k, name, w, S, c, axis, R, width=.03, thick=.0028, off=.003, n=48, m='webbing', step=4, ref=None, bk=None):
@@ -198,7 +202,7 @@ YF, YB, ZC, CF, CB = -.176, .1, 1.283, 1.5, 1.25
 def onfront(x, z, d): t = math.atan(2 * CF * x); return np.array([x, YF - .0175 + CF * x * x, z]) + np.array([math.sin(t), -math.cos(t), 0]) * (d / 2 + .001), (0, 0, math.degrees(t))
 def onback(x, z, d): t = math.atan(2 * CB * x); return np.array([x, YB + .0165 - CB * x * x, z]) + np.array([math.sin(t), math.cos(t), 0]) * (d / 2 + .001), (0, 0, 180 - math.degrees(t))
 def carrier(k, S, side='webbing', thick=.034, cord='cordura'):
-    sz = np.array((.292, thick, .355)); H = sz / 2; tp = lambda z: 1 - .36 * ss(.075, .178, z) - .05 * ss(-.12, -.178, z)
+    sz = np.array((.316, thick, .36)); H = sz / 2; tp = lambda z: 1 - .36 * ss(.075, .178, z) - .05 * ss(-.12, -.178, z)
     def bag(front):
         def make(hi):
             def h(P, N):
@@ -222,8 +226,8 @@ def carrier(k, S, side='webbing', thick=.034, cord='cordura'):
         pts = [np.array([sx * .088, YF + .012, 1.435])]; nr = [np.array([0, -1, .1])]
         for y in np.linspace(-.105, .075, 9): h, n = S['shirt'].ray((sx * .095, y, 1.8), (0, 0, -1)); pts.append(h + [0, 0, .005]); nr.append(n)
         pts.append(np.array([sx * .088, YB - .004, 1.435])); nr.append(np.array([0, 1, .1])); p = spline(pts, 40); nn = spline(nr, 40); p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
-        k.add(f'shoulder{sx}', {'Spine2': .92, s_(sx) + 'Shoulder': .08}, lambda hi, p=p, nn=nn: [(cord, ribbon(p[::1 if hi else 4], nn[::1 if hi else 4], .062, .016, k=2 if hi else 1)), ('webbing', ribbon(p[::1 if hi else 4] + nn[::1 if hi else 4] * .0155, nn[::1 if hi else 4], .038, .003, k=2 if hi else 1, ridges=7))])
-        q, qn = p[6] + nn[6] * .019, nn[6]; pit = math.degrees(math.atan2(-qn[1], qn[2])); k.add(f'sbuckle{sx}', {'Spine2': 1}, at(lambda hi: buckle(hi, .036), q, (pit - 90, 0, 0)))
+        k.add(f'shoulder{sx}', {'Spine2': .92, s_(sx) + 'Shoulder': .08}, lambda hi, p=p, nn=nn: [(cord, ribbon(p[::1 if hi else 4], nn[::1 if hi else 4], .078, .021, k=2 if hi else 1)), ('webbing', ribbon(p[::1 if hi else 4] + nn[::1 if hi else 4] * .0205, nn[::1 if hi else 4], .044, .004, k=2 if hi else 1, ridges=7))])
+        q, qn = p[6] + nn[6] * .024, nn[6]; pit = math.degrees(math.atan2(-qn[1], qn[2])); k.add(f'sbuckle{sx}', {'Spine2': 1}, at(lambda hi: buckle(hi, .036), q, (pit - 90, 0, 0)))
     k.add('drag', VEST, lambda hi: [('webbing', tube([(-.05, YB + .022, 1.44), (-.04, YB + .04, 1.462), (.04, YB + .04, 1.462), (.05, YB + .022, 1.44)], .006, 16 if hi else 6, 10 if hi else 5))])
 def s_(sx): return 'Left' if sx > 0 else 'Right'
 def magtops(hi, n=1, w=.066):
@@ -233,10 +237,10 @@ def magtops(hi, n=1, w=.066):
         if hi: r += [('polymag', box((w * .8, .0245, .0025), (0, y, z), .0008, 2)) for z in (.028, .036, .044)] + [('webbing', box((.012, .003, .05), (.01, y - .013, .035), .001, 2))]
     return r
 def frontmags(k, z=1.182, doubled=False):
-    for i, x in enumerate((-.088, 0, .088)):
-        d = .056 if doubled else .034; p, r = onfront(x, z, d); k.add(f'magp{i}', VEST, at(many(pouch((.079, d, .125), .003, seed=20 + i, wr=.0014, webs=2), at(lambda hi: magtops(hi, 2 if doubled else 1), (0, 0, .05)), lambda hi: [('bungee', tube([(-.03, -d / 2 - .001, .05), (-.028, -.008 - d / 4, .1), (0, -.0, .121), (.028, -.008 - d / 4, .1), (.03, -d / 2 - .001, .05)], .0026, 20 if hi else 8, 8 if hi else 4)), ('plastic', box((.016, .006, .022), (0, -.004, .125), .002, 3 if hi else 1))]), p, r))
+    for i, x in enumerate((-.096, 0, .096)):
+        d = .056 if doubled else .046; p, r = onfront(x, z, d); k.add(f'magp{i}', VEST, at(many(pouch((.086, d, .128), .003, seed=20 + i, wr=.0014, webs=2), at(lambda hi: magtops(hi, 2 if doubled else 1), (0, 0, .05)), lambda hi: [('bungee', tube([(-.03, -d / 2 - .001, .05), (-.028, -.008 - d / 4, .1), (0, -.0, .121), (.028, -.008 - d / 4, .1), (.03, -d / 2 - .001, .05)], .0026, 20 if hi else 8, 8 if hi else 4)), ('plastic', box((.016, .006, .022), (0, -.004, .125), .002, 3 if hi else 1))]), p, r))
 def admin(k, extra=True):
-    p, r = onfront(0, 1.352, .024); k.add('admin', VEST, at(many(pouch((.17, .024, .095), .004, flap=.028, seed=31, webs=0, n=3), lambda hi: [('patch', place(softbox((.072, .004, .04), .0015, (12, 1, 6) if hi else (1, 1, 1), 2 if hi else 1), (.0, -.0165, -.012)))]), p, r))
+    p, r = onfront(0, 1.352, .036); k.add('admin', VEST, at(many(pouch((.18, .036, .1), .006, flap=.028, seed=31, webs=0, n=3), lambda hi: [('patch', place(softbox((.072, .004, .04), .0015, (12, 1, 6) if hi else (1, 1, 1), 2 if hi else 1), (.0, -.0235, -.012)))]), p, r))
     if not extra: return
     p, r = onfront(-.112, 1.33, .02); k.add('chem', VEST, at(lambda hi: [('chem', lathe([(-.045, .003), (-.042, .006), (.04, .006), (.044, .0045)], 14 if hi else 6, (dx, -.002, 0), 'z')) for dx in (-.007, .008)] + [('webbing', box((.034, .012, .012), (0, 0, z), .002, 2 if hi else 1)) for z in (-.02, .018)], p, (0, 8, r[2])))
     p, r = onfront(.108, 1.375, .02); k.add('ptt', VEST, at(lambda hi: [('plastic', box((.036, .017, .05), (0, 0, 0), .004, 3 if hi else 1)), ('rubber', lathe([(0, .011), (.004, .011), (.0055, .009)], 20 if hi else 8, (0, -.0145, .004), 'y'))], p, r))
@@ -245,7 +249,7 @@ def radio(k, sx=1, ang=118):
     k.add('radio', VEST, at(many(pouch((.072, .042, .14), .003, seed=40, webs=2), lambda hi: [('plastic', place(softbox((.06, .034, .06), .005, (6, 3, 6) if hi else (1, 1, 1), 3 if hi else 1), (0, 0, .075))), ('plastic', lathe([(.1, .009), (.118, .009), (.12, .007)], 16 if hi else 7, (.017, 0, 0), 'z')), ('rubber', tube([(-.016, 0, .1), (-.016, 0, .14), (-.018, .004, .24), (-.03, .02, .36)], .0045, 14 if hi else 6, 10 if hi else 5, radii=[.0065, .0065, .004, .0032, .0028]))]), c, rot)); return c
 def cable(k, name, pts, r=.0032, w=VEST): k.add(name, w, lambda hi: [('rubber', tube(pts, r, 48 if hi else 14, 8 if hi else 4))])
 def sidepouches(k, sx, frag=True, seed=50):
-    a = math.radians(-14); c = np.array([sx * .186 * math.cos(a), -.036 + .152 * math.sin(a), 1.185]); k.add(f'side{sx}', VEST, at(pouch((.085, .04, .125), .007, flap=.045, seed=seed, webs=0), c, (0, 0, sx * 78)))
+    a = math.radians(-14); c = np.array([sx * .196 * math.cos(a), -.036 + .16 * math.sin(a), 1.185]); k.add(f'side{sx}', VEST, at(pouch((.105, .058, .15), .009, flap=.045, seed=seed, webs=0), c, (0, 0, sx * 78)))
     if frag:
         a = math.radians(-46); c = np.array([sx * .178 * math.cos(a), -.036 + .15 * math.sin(a), 1.2])
         def fr(hi):
@@ -269,12 +273,52 @@ def gaiter(k, seed=1, big=1., m='knit'):
         def fn(U, Vv):
             a, b = U * 2 * np.pi, Vv * 2 * np.pi; rx, ry = .083, .093; r = .031 * big; fold = np.zeros(len(a))
             for i, (f, g, ph, am) in enumerate(((1, 3, .4, .006), (2, 4, 1.7, .005), (3, 5, 2.9, .003))): fold += am * np.sin(f * a + g * b + ph + seed + 1.2 * np.sin(a * 2 + i))
-            P0 = np.column_stack([np.cos(a), np.sin(a), 0 * a]); rr = r + fold; h = 1.45 + .35 * (np.sin(a) < 0) * -np.sin(a); P = c + P0 * np.column_stack([rx + rr * np.cos(b), ry + rr * np.cos(b), 0 * a]); P[:, 2] += rr * np.sin(b) * h - .022 * -np.sin(a) * (np.sin(a) < 0) - .0 ; return P
-        P, Fq = grid(fn, 200 if hi else 22, 72 if hi else 9, True, True); o = recalc(obj('ga', P, Fq))
+            fold = fold * .7 + .015 * big * (np.abs(np.sin(1.5 * b + a + .7 * np.sin(2 * a + seed))) - .62) + .005 * (np.abs(np.sin(2.5 * b - 2 * a + 1.3 * np.sin(a + seed))) - .6)   # wrapped layers: round crests, sharp valleys
+            P0 = np.column_stack([np.cos(a), np.sin(a), 0 * a]); rr = r + fold; h = 1.45 + .35 * (np.sin(a) < 0) * -np.sin(a); P = c + P0 * np.column_stack([rx + rr * np.cos(b), ry + rr * np.cos(b), 0 * a]); P[:, 2] += rr * np.sin(b) * h - .022 * -np.sin(a) * (np.sin(a) < 0); fr = np.clip(-np.sin(a), 0, 1) ** 5 * np.clip(-np.sin(b) + .25, 0, 1); P[:, 2] -= .055 * big * fr; P[:, 1] -= .012 * fr; return P
+        P, Fq = grid(fn, 260 if hi else 30, 110 if hi else 12, True, True); o = recalc(obj('ga', P, Fq))
         if hi: a = co(o); n = normals(o); setco(o, a + n * (fbm(a, 34, 4, seed) * .003)[:, None])
         return [(m, o)]
     k.add('gaiter', {'Neck': .45, 'Spine2': .55}, mk)
 
+# ---- street clothes: jacket skirt, hoods, beanie, armbands ---------------------------------------------------------------
+def skirt(k, S, m='plain', z0=.895, seed=1):
+    A = np.linspace(0, 2 * np.pi, 145)[:-1]; Zs = np.linspace(1.125, z0, 12); R_ = np.zeros((12, 144)); c = np.array([0, -.03, 0])
+    for i, z in enumerate(Zs):
+        for j, a in enumerate(A): d = np.array([math.sin(a), -math.cos(a), 0]); h, _ = S['torso'].ray(c + d * .45 + [0, 0, z], -d); R_[i, j] = np.linalg.norm((h - c)[:2]) if h is not None else .15
+    for i in range(1, 12): R_[i] = np.maximum(R_[i], R_[i - 1] * .985)
+    for _ in range(10): R_ = (np.roll(R_, 1, 1) + 2 * R_ + np.roll(R_, -1, 1)) / 4
+    from scipy.ndimage import map_coordinates
+    def mk(hi):
+        nv = 90 if hi else 12
+        def fn(U, Vv):
+            per = Vv * 2; out = per <= 1; v = np.where(out, per, 2 - per); r = map_coordinates(R_, [v * 11, (U * 144) % 144], order=1, mode='grid-wrap') if False else map_coordinates(np.concatenate([R_, R_[:, :1]], 1), [v * 11, (U % 1) * 144], order=1)
+            a = U * 2 * np.pi; z = Zs[0] + (z0 - Zs[0]) * v; r = r + .009 + .013 * np.sin(np.pi * np.minimum(v / .86, 1)) - .001 * v - np.where(out, 0, .005); d = np.column_stack([np.sin(a), -np.cos(a), 0 * a]); P = c + d * r[:, None]; P[:, 2] = z - .018 * v * (d[:, 1] > 0) * d[:, 1]
+            if hi: P += d * (out * ((np.abs(np.sin(a * 7 + 5 * v + 2 * np.sin(a * 3 + seed))) - .6) * .006 * ss(.0, .3, v) * ss(1, .8, v) + fbm(P * [1, 1, .6], 14, 3, seed) * .006 - .0022 * np.exp(-((v - .86) / .012) ** 2) + (.001 + .0014 * np.sin(a * 110)) * (v > .87) - .003 * np.exp(-(np.abs(((a + np.pi) % (2 * np.pi)) - np.pi) / .02) ** 2)))[:, None]
+            return P
+        P, Fq = grid(fn, 300 if hi else 34, nv, True, True); o = recalc(obj('skirt', P, Fq))
+        if hi: folds.tag(o, np.zeros(len(o.data.vertices)), np.full(len(o.data.vertices), 12.))
+        return [(m, o)]
+    k.add('skirt', 'body', mk)
+def hoodown(k, m='plain', seed=1, big=1.):              # collar at the throat, hood lying in folds on the back
+    c = np.array([0, -.035, 1.548])
+    def mk(hi):
+        def fn(U, Vv):
+            a, b = U * 2 * np.pi, Vv * 2 * np.pi; bk = np.clip(np.sin(a), 0, 1) ** 1.3; fr = np.clip(-np.sin(a), 0, 1); r = .019 + .034 * bk * big; r = r + (.004 + .012 * bk) * (np.abs(np.sin(1.5 * b + a + .8 * np.sin(2 * a + seed))) - .6)
+            P0 = np.column_stack([np.cos(a), np.sin(a), 0 * a]); P = c + P0 * np.column_stack([.078 + r * np.cos(b), .086 + r * np.cos(b) + .022 * bk, 0 * a]); P[:, 2] += r * np.sin(b) * (1.75 - .1 * bk) - .034 * bk - .012 * fr; return P
+        P, Fq = grid(fn, 240 if hi else 28, 90 if hi else 11, True, True); o = recalc(obj('hd', P, Fq))
+        if hi: a = co(o); n = normals(o); setco(o, a + n * (fbm(a, 26, 3, seed) * .003)[:, None]); folds.tag(o, np.zeros(len(o.data.vertices)), np.full(len(o.data.vertices), 13.))
+        return [(m, o)]
+    k.add('hood', {'Neck': .3, 'Spine2': .7}, mk)
+def hoodup(k, m='plain', seed=2):
+    o = headmesh(34, .024, 1.555); a = co(o); a[:, 1] += .02 * ss(-.02, .06, a[:, 1]) * ss(1.6, 1.8, a[:, 2]); a[:, 2] += .016 * ss(1.76, 1.84, a[:, 2]); a[:, 1] += .012 * ss(1.7, 1.8, a[:, 2]) * ss(-.04, .04, a[:, 1]); setco(o, a); bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if (lambda p: p.y < -.055 and (abs(p.x) / .070) ** 2.6 + (abs(p.z - 1.683) / .098) ** 2.6 < 1)(f.calc_center_median())], context='FACES'); bm.to_mesh(o.data); bm.free(); mod(o, 'SMOOTH', iterations=3); mod(o, 'SUBSURF', levels=1); freeze(o); a = co(o); n = normals(o); d = (np.abs(a[:, 0]) / .070) ** 2.6 + (np.abs(a[:, 2] - 1.683) / .098) ** 2.6; h = fbm(a * [1, 1, .8], 13, 3, seed) * .008 + (np.abs(np.sin(a[:, 1] * 46 + a[:, 2] * 24 + 3 * a[:, 0] * 9)) - .6) * .0045 * ss(-.08, .0, a[:, 1]) + .005 * np.exp(-((d - 1.12) / .16) ** 2) * (a[:, 1] < -.03)
+    setco(o, a + n * h[:, None]); mod(o, 'SOLIDIFY', thickness=.007, offset=-1); freeze(o); recalc(o, 0); folds.tag(o, np.zeros(len(o.data.vertices)), np.full(len(o.data.vertices), 14.)); k.add('hoodup', 'head', [(m, o)], 1500)
+def beanie(k, m='accent', seed=3):
+    o = headmesh(12, .0105, 1.6); bm = bmesh.new(); bm.from_mesh(o.data); lim = lambda p: 1.742 - .22 * (p.y + .04)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if (lambda p: p.z < lim(p))(f.calc_center_median())], context='FACES'); bm.to_mesh(o.data); bm.free(); mod(o, 'SUBSURF', levels=2); freeze(o); a = co(o); n = normals(o); e = a[:, 2] - (1.742 - .22 * (a[:, 1] + .04)); ph = np.arctan2(a[:, 0], -(a[:, 1] + .04)); cuff = ss(.04, .036, e); h = .0055 * cuff - .002 * np.exp(-((e - .04) / .003) ** 2) + (np.abs(np.sin(ph * 42)) - .5) * .0022 * ss(1.86, 1.82, a[:, 2]) + fbm(a, 20, 3, seed) * .004 * (1 - cuff)
+    a = a + n * h[:, None]; a[:, 2] += .012 * ss(1.8, 1.87, a[:, 2]); a[:, 1] += .010 * ss(1.8, 1.87, a[:, 2]); setco(o, a); mod(o, 'SOLIDIFY', thickness=.005, offset=-1); freeze(o); recalc(o, 0); k.add('beanie', HW, [(m, o)], 900)
+def armbands(k, S, sides=('Left', 'Right'), m='accent'):
+    for s in sides: a, b = J[s + 'Arm']['head'], J[s + 'ForeArm']['head']; ax = (b - a) / np.linalg.norm(b - a); strap(k, s + 'Band', {s + 'Arm': 1}, S['shirt'], tuple(a + ax * .135), tuple(ax), .13, .046, .003, .0045, n=48, m=m, step=4, ref=(0, 1, 0))
 # ---- head --------------------------------------------------------------------------------------------------------------
 HC = np.array([0, -.052, 1.735]); HW = {'Head': 1}; EYE = 1.712
 def headmesh(it=10, inf=.003, zlo=1.53): 
@@ -439,17 +483,13 @@ def heavy(k, S):
 
 def build(kind):
     reset(); k = Kit(); S = {}; pn, sh = loadcloth('pants'), loadcloth('shirt'); S['pants'] = Surf([pn]); S['shirt'] = Surf([sh]); bm = bmesh.new(); bm.from_mesh(sh.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs(v.co.x) > .19], context='VERTS'); bm.to_mesh(sh.data); bm.free(); S['torso'] = Surf([sh, pn]); bpy.data.objects.remove(pn); bpy.data.objects.remove(sh)
-    pants(k, S, 'camo2' if kind != 'rifle' else 'camo', kind != 'marks', {'rifle': 1, 'breach': 5, 'marks': 9}[kind]); sd = {'rifle': 1, 'breach': 5, 'marks': 9}[kind]; shirt(k, 'camo' if kind != 'marks' else 'plain', sd, S, kind == 'rifle'); gloves(k, S); boots(k); belt(k, S)
-    if kind != 'marks': kneepads(k, S)
-    balaclava(k, S, skin=kind != 'breach')
-    if kind == 'rifle':
-        carrier(k, S); frontmags(k); admin(k); r = radio(k, 1); sidepouches(k, 1); sidepouches(k, -1, False, 52); helmet(k, shroud=False); chinstrap(k, S); headset(k); goggles(k, S, .47); gaiter(k); pack(k, (.24, .075, .36), 1.275)
-        cable(k, 'cableA', [r + [-.03, -.0, .12], (.165, .0, 1.4), (.125, -.13, 1.43), (.112, -.178, 1.4)]); cable(k, 'cableB', [(.1, -.178, 1.395), (.075, -.17, 1.46), (.1, -.08, 1.545), (.106, .012, 1.6), (.106, .0, 1.665)], .0026, {'Spine2': .5, 'Neck': .2, 'Head': .3})
-    if kind == 'breach':
-        carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S); nvg(k); gaiter(k, 3, .8); pack(k, (.23, .06, .3), 1.29)
-    if kind == 'marks':
-        carrier(k, S, thick=.028); frontmags(k, 1.175); admin(k, False); r = radio(k, 1); sidepouches(k, -1, False, 56); cap(k); headset(k, x=.086, band=True); glasses(k); gaiter(k, 5, 1.25, 'knit'); pack(k, (.3, .14, .44), 1.31, True)
-        cable(k, 'cableB', [r + [-.03, -.0, .12], (.165, .02, 1.42), (.12, .03, 1.52), (.1, .014, 1.6), (.1, .0, 1.665)], .0026, {'Spine2': .5, 'Neck': .2, 'Head': .3})
+    sd = {'rifle': 1, 'breach': 5, 'marks': 9}[kind]; heavyset = kind == 'breach'; pants(k, S, 'denim', heavyset, sd, blouse=heavyset, cargo=kind != 'rifle'); shirt(k, 'plain', sd, S, False); gloves(k, S); boots(k, sm='rubber' if heavyset else 'solew'); armbands(k, S, ('Left', 'Right') if heavyset else ('Left',) if kind == 'rifle' else ('Right',)); balaclava(k, S, skin=kind != 'breach')
+    if kind == 'rifle':                                   # softshell, jeans, light plates, beanie
+        skirt(k, S, z0=.948, seed=1); hoodown(k); carrier(k, S); frontmags(k); admin(k, False); radio(k, 1); sidepouches(k, -1, False, 52); beanie(k)
+    if kind == 'breach':                                  # the heavy: bump helmet, mask, thick vest, pads
+        belt(k, S); kneepads(k, S); carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S)
+    if kind == 'marks':                                   # grey hoodie with the hood up, slim chest rig, day pack
+        skirt(k, S, z0=.915, seed=4); hoodown(k, seed=4, big=.55); hoodup(k); carrier(k, S, thick=.028); frontmags(k, 1.175); radio(k, 1); pack(k, (.26, .10, .38), 1.29)
     pts = None
     def gun(which): 
         def f(hi): nonlocal pts; A, B, pts = guns.rifle(kind, hi); D = (A, B)[which]; other = (B, A)[which]; [bpy.data.objects.remove(o) for l in other.values() for o in l]; return [(m, place(o, GUNREST)) for m, l in D.items() for o in l]
@@ -459,7 +499,7 @@ def build(kind):
         if o.name not in keep: bpy.data.objects.remove(o)
     return k, pts
 if __name__ == '__main__':
-    pal = {'camo': (.17, .16, .11), 'camo2': (.12, .12, .085), 'plain': (.16, .15, .12), 'cordura': (.13, .115, .08), 'webbing': (.17, .15, .1), 'knit': (.05, .05, .045), 'leather': (.2, .15, .09), 'rubber': (.02, .02, .02), 'glove': (.06, .055, .045), 'packcloth': (.12, .11, .08), 'skin': (.5, .32, .24), 'lens': (.02, .025, .03), 'shell': (.05, .05, .052), 'eye': (.6, .6, .58), 'velcro': (.1, .09, .07), 'patch': (.3, .28, .2), 'polyt': (.22, .17, .11), 'brass': (.6, .4, .15), 'olive': (.09, .1, .06), 'chem': (.3, .7, .3), 'elastic': (.05, .05, .05), 'lace': (.08, .07, .05), 'foam': (.02, .02, .02), 'bungee': (.05, .05, .04)}
+    pal = {'camo': (.17, .16, .11), 'camo2': (.12, .12, .085), 'plain': (.045, .06, .085), 'cordura': (.014, .015, .017), 'webbing': (.03, .032, .035), 'knit': (.05, .05, .045), 'leather': (.2, .15, .09), 'rubber': (.02, .02, .02), 'glove': (.06, .055, .045), 'packcloth': (.12, .11, .08), 'skin': (.5, .32, .24), 'lens': (.02, .025, .03), 'shell': (.05, .05, .052), 'eye': (.6, .6, .58), 'velcro': (.1, .09, .07), 'patch': (.4, .1, .04), 'accent': (.4, .1, .04), 'denim': (.07, .1, .18), 'solew': (.55, .54, .5), 'polyt': (.22, .17, .11), 'brass': (.6, .4, .15), 'olive': (.09, .1, .06), 'chem': (.3, .7, .3), 'elastic': (.05, .05, .05), 'lace': (.08, .07, .05), 'foam': (.02, .02, .02), 'bungee': (.05, .05, .04)}
     for kind in sys.argv[1:] or ['rifle', 'breach', 'marks']:
         t = time.time(); k, P = build(kind); print(kind, 'built', round(time.time() - t), 'tris', sum(sum(len(p.vertices) - 2 for p in x['lo'].data.polygons) for x in k.p), 'hi', sum(len(x['hi'].data.polygons) for x in k.p)); print(sorted(((x['name'], sum(len(p.vertices) - 2 for p in x['lo'].data.polygons)) for x in k.p), key=lambda x: -x[1])[:24])
         for m in bpy.data.materials: m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*pal.get(m.name, (.03, .03, .033)), 1); b.inputs['Roughness'].default_value = .12 if m.name in ('lens', 'glass') else .45 if m.name in ('gun', 'steel', 'plastic', 'shell') else .85

@@ -19,28 +19,32 @@ class Folds:
         r = s.r
         for i in range(n): s.one(t, phi, t0 + (t1 - t0) * (i + .5 + r.uniform(-.32, .32)) / n, p0 + r.uniform(-pj, pj), span * r.uniform(.65, 1.25), slope * r.uniform(-1.2, 1.2) if slope >= 0 else -slope * r.uniform(.6, 1.3), amp * r.uniform(.65, 1.2), w * r.uniform(.75, 1.25), curve * r.uniform(.4, 1.4))
 def groove(d, depth=.0016, w=.0022): return -depth * np.exp(-(d / w) ** 2) + depth * .55 * (np.exp(-((d - w * 2.1) / (w * .8)) ** 2) + np.exp(-((d + w * 2.1) / (w * .8)) ** 2))
-def slim(n, a):
+def slim(n, a, f=()):
     """Takes the balloon out of the sleeves and calves."""
     a = np.array(a, float)
+    if n == 'pants':                                  # the simulation leaves fine vertical ribs below the knee: iron them out, broad folds go on later
+        E = np.array([(p[i], p[i - 1]) for p in f for i in range(len(p))]); dg = np.bincount(E.ravel(), minlength=len(a))[:, None]; k = (.55 * ss(.47, .40, a[:, 2]) * ss(.10, .15, a[:, 2]))[:, None]
+        for _ in range(45): Q = np.zeros_like(a); np.add.at(Q, E[:, 0], a[E[:, 1]]); np.add.at(Q, E[:, 1], a[E[:, 0]]); a = a * (1 - k) + Q / dg * k
     for sd, sg in (('Left', 1), ('Right', -1)):
         if n == 'shirt':
-            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'Arm'), H(sd + 'ForeArm'), H(sd + 'Hand')); m = (a[:, 0] * sg > .17) & (r < .16); k = np.interp(s / L1, [-.1, .1, .4, .8, 1., 1.3, 1.9, 2.], [1., .95, .87, .88, .9, .86, .9, .95]); k = 1 + (k - 1) * ss(.175, .215, a[:, 0] * sg); a[m] = (f + rv * k[:, None])[m]
+            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'Arm'), H(sd + 'ForeArm'), H(sd + 'Hand')); m = (a[:, 0] * sg > .17) & (r < .16); k = np.interp(s / L1, [-.1, .1, .4, .8, 1., 1.3, 1.9, 2.], [1.03, 1., .92, .91, .92, .88, .9, .95]); k = 1 + (k - 1) * ss(.175, .215, a[:, 0] * sg); a[m] = (f + rv * k[:, None])[m]
         else:
-            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = (a[:, 0] * sg > 0) & (s > .12); k = np.interp(s / L1, [.25, .5, .9, 1.1, 1.5, 1.85, 2], [1, .95, .97, .97, .93, 1.03, 1]); a[m] = (f + rv * k[:, None])[m]
+            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = (a[:, 0] * sg > 0) & (s > .12); k = np.interp(s / L1, [.25, .5, .9, 1.1, 1.5, 1.85, 2], [1, .97, .99, .99, .97, 1.05, 1]); a[m] = (f + rv * k[:, None])[m]
     return a
 def tag(o, h, panel):
     for n, x in (('fold', h), ('panel', panel)): o.data.attributes.new(n, 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(x, np.float32))
-def trousers(o, seed, pads=True):
+def trousers(o, seed, pads=True, blouse=1.):
     a = co(o).astype(float); n = normals(o); h = np.zeros(len(a)); panel = np.zeros(len(a)); tot = np.zeros(len(a))
     for sd, sg in (('Left', 1), ('Right', -1)):
         s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = a[:, 0] * sg > 0; phi = phi * sg; D = Folds(a, seed + (sg > 0)); q = D.many   # phi: 0 front, + outside, pi back
         q(6, s, phi, L1 - .10, L1 + .10, np.pi, .5, 1.25, .025, .0075, .0105); q(4, s, phi, L1 + .05, L1 + .16, .4, 1.4, 1.0, .03, .0055, .010)
-        q(8, s, phi, L1 + .15, L - .055, 0, 3.1, 1.15, .02, .0085, .0105)                             # stacked above the boot
+        q(4, s, phi, L1 + .16, L - .075, 0, 3.1, 1.5, .05, .0095, .021)                             # stacked above the boot
         q(5, s, phi, .02, .17, -.5, .5, 1.0, -.055, .0075, .012); q(4, s, phi, .10, .27, np.pi, .8, 1.0, .03, .0055, .012); q(4, s, phi, L1 - .22, L1 - .085, .6, 1.8, 1.0, .03, .0065, .011)
         mask = np.where(pads, 1 - .8 * np.exp(-((s - L1) / .085) ** 4) * (np.cos(phi) > -.2) - .55 * np.exp(-((np.abs(s - L1 - .005) - .073) / .016) ** 2), 1 - .3 * np.exp(-((s - L1) / .07) ** 2) * (np.cos(phi) > .3)).clip(.12, 1) * ss(L - .012, L - .04, s) * ss(-.06, .02, s) * ss(1.04, .97, a[:, 2])
-        drape = fbm(a * [1, 1, .33], 15, 3, seed + 4) * .0055 * ss(L - .02, L - .08, s) * np.where(np.exp(-((s - L1) / .085) ** 4) > .4, .3, 1); arc = np.maximum(r, .03)
+        drape = fbm(a * [1, 1, .6], 9, 3, seed + 4) * .0065 * ss(L - .02, L - .08, s) * np.where(np.exp(-((s - L1) / .085) ** 4) > .4, .3, 1); arc = np.maximum(r, .03)
         g = groove((np.abs(phi) - 1.62) * arc, .002) * (s > .0) + groove((s - L1 * .30 - .25 * phi * r), .0013) * (np.cos(phi) < -.3)   # side seams and seat yoke
         g += .0012 * ss(.0, .003, .055 - np.abs(wrap(phi)) * arc) * (np.abs(s - L1) < .125) if not pads else 0
+        bl = L - .088; bn = 1 + .32 * (fbm(a, 26, 2, seed + 7) - .5) * 2; g += (.017 if blouse else .005) * bn * np.exp(-((s - bl) / .036) ** 2) - (.005 if blouse else -.006) * np.exp(-((s - L + .034) / (.013 if blouse else .03)) ** 2)   # bloused over the boot top
         h = np.where(m, (D.h * mask + drape), h); tot = np.where(m, D.h * mask + drape + g, tot); panel = np.where(m, 1 + (sg > 0) + 2 * (np.abs(phi) > 1.62), panel)
     tot += groove(a[:, 0], .0018) * (a[:, 2] > H('LeftUpLeg')[2] - .06)
     setco(o, a + n * tot[:, None]); tag(o, h, panel); return o

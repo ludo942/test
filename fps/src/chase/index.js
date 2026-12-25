@@ -18,7 +18,7 @@ const PLAN = [
 
 export function createChase(ctx) {
   const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], tokens = 0, bossDone = false, tick = 0;
-  const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, bump = null, crashed = false, limp = 0;
+  const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, freeAt = 0, bump = null, crashed = false, limp = 0;
   const van = { s: START, x: 1.8, v: SPEED, vx: 0, L: VAN.L, W: VAN.W, yaw: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, lane: 1.8, jolt: 0, pos: new V3(), quat: new THREE.Quaternion(), vel: new V3(), mat: new THREE.Matrix4(),
     // a pursuer hit us: rel is the closing speed, q the side it came from
     hit(c, rel, q) { van.wr += q * (.35 + rel * .12); van.wp -= .18 + rel * .06; van.vx += q * .5; van.wh += .5; van.jolt = 1; player.addShake(Math.min(.55, .22 + rel * .06)); events.emit('chase:ram', { car: c, speed: Math.max(1.5, rel) }); if (rel > 1.2) player.damage(Math.min(9, 3 + rel), c.pos.clone().setY(1), 'ram'); c.ramAt = ctx.time; if (c.mode === 'ram') { c.mode = 'chase'; c.modeT = 0; c.gap = c.home; } } };
@@ -27,26 +27,27 @@ export function createChase(ctx) {
     active: false, loaded: false, hold: false, mount, arrive, state: 'idle', van, beat: 0, progress: 0, tunnel: 0, marks, stats: { kills: 0, wrecks: 0, damage: 0, rams: 0 }, get cars() { return cars; }, get road() { return road; }, get checkpoint() { return beat; }, get left() { return Math.max(0, STOP - van.s); },
     load() {
       if (api.loaded) return; K = createKit(ctx, { skip: /./, own }); K.own.tile_orange = ctx.materials.get('tile', { color: 0xc8601c }); K.own.kerb = ctx.materials.get('paving');
-      road = createRoad(ctx, K); cars = createCars(ctx, K, road); body = buildVan(K); sound = createChaseSound(ctx, api); ctx.scene.add(road.root, cars.root, body.root); api.loaded = true; road.root.visible = cars.root.visible = body.root.visible = false;
+      road = createRoad(ctx, K); cars = createCars(ctx, K, road); body = buildVan(K); sound ||= createChaseSound(ctx, api); ctx.scene.add(road.root, cars.root, body.root); api.loaded = true; road.root.visible = cars.root.visible = body.root.visible = false;
     },
     // Puts the chase in front of the camera for the first frames so its shaders compile with everything else.
     preview(on) { if (!api.loaded) return; road.root.visible = cars.root.visible = body.root.visible = on; if (on) { road.update(START); cars.draw(); } else road.park(); },
     start(checkpoint = 0) {
-      api.load(); ctx.enemies.cover; ctx.enemies.clear(); cars.clear(); ctx.fx.clear(); marks.length = 0; beat = api.beat = clamp(checkpoint, 0, 2); cursor = 0; nextAt = beat === 2 ? 1.2 : .1; laneT = 5; stopT = 0; fade = 0; tokens = 0; crashed = false; limp = 0; bump = null; lastSay = -9; cue = CUES.findIndex((q) => q[0] >= BEATS[beat]); if (cue < 0) cue = CUES.length; intro = beat ? 9 : 0; body.glass(!beat); body.open(beat ? 1 : 0); mate.show(); bossDone = false; api.stats.started ??= ctx.time;
+      freeAt = 0; api.load(); ctx.enemies.cover; ctx.enemies.clear(); cars.clear(); ctx.fx.clear(); marks.length = 0; beat = api.beat = clamp(checkpoint, 0, 2); cursor = 0; nextAt = beat === 2 ? 1.2 : .1; laneT = 5; stopT = 0; fade = 0; tokens = 0; crashed = false; limp = 0; bump = null; lastSay = -9; cue = CUES.findIndex((q) => q[0] >= BEATS[beat]); if (cue < 0) cue = CUES.length; intro = beat ? 9 : 0; body.glass(!beat); body.open(beat ? 1 : 0); mate.show(); bossDone = false; api.stats.started ??= ctx.time;
       Object.assign(van, { s: BEATS[beat], x: 1.8, lane: 1.8, v: SPEED, vx: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, yaw: 0, jolt: 0 }); parked(false); api.active = true; api.hold = false; api.state = 'drive'; ctx.level.root.visible = false; road.root.visible = cars.root.visible = body.root.visible = true; body.root.matrixAutoUpdate = true;
       rhythm = lighting.lamps.setRhythm({ origin: [0, 0, 0], axis: [0, 0, -1], spacing: SEG, rows: [{ x: 0, y: 8.7, color: 0xffa350, intensity: 210, range: 30, size: 1.1 }, { x: 0, y: 8.7, color: 0xffa350, intensity: 210, range: 30, size: 1.1 }] });
       drive(0); road.update(van.s); player.mountOn(mount, mount.yaw); if (beat === 0) { arrive('sedan', 12.5, 1.8); nextAt = 7; } else { arrive(beat === 1 ? 'moto' : 'hatch', 26, -1); } cars.update(0, van); crews(0); cars.draw(); ctx.pipeline.snapExposure?.(); events.emit('chase:start', { checkpoint: beat });
     },
     update(dt) {
-      if (!api.active || !dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
+      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
       const w = ctx.weapons.current; if (w) w.reserve = Math.max(w.reserve, w.def.reserve);
     },
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
     raycast(o, d, max) { const e = ctx.enemies.raycast(o, d, max); return cars.raycast(o, d, e ? e.distance : max) || e; },
     sound(dt, eng) { sound?.update(dt, eng); },
-    stop() { if (!api.active) return; api.active = false; api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; ctx.pipeline.snapExposure?.(); },
+    stop() { if (!api.active) return; api.active = false; api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
-    dispose() { api.stop(); if (!api.loaded) return; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); api.loaded = false; road = cars = body = null; },
+    // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
+    dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); api.loaded = false; road = cars = body = null; },
   };
 
   function drive(dt) {
@@ -134,11 +135,11 @@ export function createChase(ctx) {
   function finish(dt) { if (!crashed) return; stopT += dt; fade = clamp((stopT - .3) / .12, 0, 1); ctx.ui.cover?.(fade); if (fade >= 1) arriveInCity(); }
   function arriveInCity() {
     const L = ctx.level.arrival, a = L?.exit || L || { position: ctx.level.playerSpawns[0].position, yaw: ctx.level.playerSpawns[0].yaw ?? 0 }; try { localStorage.setItem('blacktide.chase', '1'); } catch { /* private mode */ }
-    api.stop(); api.state = 'done'; player.teleport(a.position, a.yaw, -.22); player.addShake(.5); ctx.fx.clear(); ctx.ui.lift?.(.3);
+    api.stop(); api.state = 'done'; freeAt = ctx.time + 2.5; player.teleport(a.position, a.yaw, -.22); player.addShake(.5); ctx.fx.clear(); ctx.ui.lift?.(.3);
     parked(true); events.emit('chase:done', {});
   }
   events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) say(e.car.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
-  events.on('match:quit', () => { api.stop(); parked(true); }); events.on('match:start', (e) => { if (e.mode !== 'mission') { api.stop(); parked(true); } });
+  events.on('match:quit', () => { api.stop(); }); events.on('match:start', (e) => { if (e.mode !== 'mission') { api.stop(); parked(true); } });
   return api;
 }
 // [distance, what, argument]: q is the side, + is the van's right.
