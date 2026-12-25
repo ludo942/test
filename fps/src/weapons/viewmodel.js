@@ -82,7 +82,7 @@ export async function createViewmodel(ctx) {
     for (let n = Math.ceil(dt * 240), h = dt / n; n > 0; n--) { sway.step(h); kick.step(h); jolt.step(h); }
 
     // base pose
-    const e = smooth(ads); P.set(...K.hip.p).lerp(gun.ads, e); E.set(K.hip.r[0] * (1 - e), K.hip.r[1] * (1 - e), K.hip.r[2] * (1 - e)); const arc = Math.sin(Math.PI * e); P.y -= arc * .010; P.z += arc * .012; E.z -= arc * .10; E.x += arc * .03;
+    const e = smooth(ads); P.set(...K.hip.p).lerp(gun.ads, e); E.set(K.hip.r[0] * (1 - e), K.hip.r[1] * (1 - e), K.hip.r[2] * (1 - e)); const arc = Math.sin(Math.PI * e); P.y -= arc * .010; P.z += arc * .012; E.z -= arc * .10; E.x += arc * .03; if (K.single && ctx.input?.useTouch) { P.x += .030 * (1 - e); P.y -= .020 * (1 - e); }   // off the thumb-side HUD on phones
     const live = 1 - (act ? .7 : 0); add(smoother(w.sprint) * (1 - w.tac), K.sprint); add(smoother(w.tac), K.tac); add(smoother(w.slide) * calm, K.slide); add(w.crouch * calm, [-.004, .006, .008, .01, .02, -.05]); add(w.air * calm, [.004, .010, .004, .05, 0, -.03]); add(smoother(w.mantle), K.mantle);
     // locomotion bob: figure of eight with a heel-strike accent
     const mv = clamp01(speed / 4.6) * (grounded ? 1 : .15), run = w.sprint; phase += dt * (speed > .1 ? MathUtils.lerp(5.2, 8.6, clamp01((speed - 2) / 5)) : 0); const bs = mv * (1 - .88 * ads) * live * (1 + run * 1.9), c = Math.cos(phase), sn = Math.sin(phase), s2 = Math.sin(phase * 2), st = Math.max(0, -Math.cos(phase * 2 + .5)) ** 3;
