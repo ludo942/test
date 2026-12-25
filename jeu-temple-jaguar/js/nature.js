@@ -61,7 +61,7 @@ const Nature = {
 
   // --- matériaux et modèles photoscannés : ils remplacent les textures calculées dès qu'ils sont chargés
   dossier: 'tex/' + (matchMedia('(pointer:coarse)').matches ? 512 : 1024) + '/', attente: [],
-  image(nom, couleur, retourne = true, fait) { const p = new Promise(ok => { const t = new THREE.TextureLoader().load(this.dossier + nom + '.webp', x => { fait && fait(x); ok(1); }, undefined, () => ok(0)); t.flipY = retourne; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (couleur) t.colorSpace = THREE.SRGBColorSpace; }); this.attente.push(p); },
+  image(nom, couleur, retourne = true, fait) { let t; const p = new Promise(ok => { t = new THREE.TextureLoader().load(this.dossier + nom + '.webp', x => { fait && fait(x); ok(1); }, undefined, () => ok(0)); t.flipY = retourne; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (couleur) t.colorSpace = THREE.SRGBColorSpace; }); this.attente.push(p); return t; },
   gris: (() => { const t = new THREE.DataTexture(new Uint8Array([255, 225, 0, 255]), 1, 1); t.needsUpdate = true; return t; })(),
   scanne(mat, nom, arm = true) { this.image(nom + '_d', 1, true, t => { mat.map = t; }); this.image(nom + '_n', 0, true, t => { mat.normalMap = t; mat.normalScale.set(1.15, 1.15); }); if (arm) this.image(nom + '_a', 0, true, t => { mat.userData.arm.value = t; }); return mat; },
   modeles() { // géométries compactes -> mètres

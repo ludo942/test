@@ -37,8 +37,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-off
 #alerte{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px #d3142a;opacity:0;transition:opacity .4s}
 #tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:250px;height:200px;pointer-events:none}
 #tact button{position:absolute;border-radius:50%;pointer-events:auto;background:#2a1030a6;border:2px solid #fff3dc99;font-size:14px;touch-action:none;padding:0}
-#bS{right:0;bottom:0;width:98px;height:98px;background:#e4007ccc!important;font-size:17px!important}#bA{right:104px;bottom:4px;width:78px;height:78px}#bP{right:8px;bottom:108px;width:74px;height:74px}#bC{right:92px;bottom:92px;width:66px;height:66px}
-#bA.actif{background:var(--or)!important;color:var(--nuit)}
+#bS{right:0;bottom:0;width:98px;height:98px;background:#2a1030d9!important;border-color:#fff3dc!important;font-size:17px!important}#bA{right:104px;bottom:4px;width:78px;height:78px}#bP{right:8px;bottom:108px;width:74px;height:74px}#bC{right:92px;bottom:92px;width:66px;height:66px}
+#bA:not(.actif){opacity:.5}#bA.actif{background:var(--or)!important;color:var(--nuit);border-color:#fff;font-weight:700;box-shadow:0 0 0 4px #ffc45e55;animation:eveil .3s ease-out}@keyframes eveil{0%{transform:scale(.72)}60%{transform:scale(1.13)}}
 #manche{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #fff3dc88;background:#2a103055}#manche i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--creme)}
 #bR{right:178px;bottom:0;width:66px;height:66px}
 #sous{position:absolute;left:50%;bottom:max(7%,26px);transform:translateX(-50%);margin:0;width:max-content;max-width:min(640px,calc(100% - 40px));text-align:center;font-size:18px;text-shadow:0 1px 3px #000,0 0 12px #000;opacity:0;transition:opacity .25s}#sous.vu{opacity:1}#sous b{color:var(--or)}
@@ -80,6 +80,6 @@ dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;fon
   <div class="actions"><button class="plein" id="encore">Rejouer</button></div></div></section>
 <div id="charge"><h2>Le temple du jaguar d’or</h2><p id="chargeT">On taille les pierres du temple…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/visages.js"></script><script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/rendu.js"></script><script src="js/cite.js"></script><script src="js/modeles.js"></script><script src="js/nature.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
+<script src="js/corps.js"></script><script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/rendu.js"></script><script src="js/cite.js"></script><script src="js/modeles.js"></script><script src="js/nature.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
 </body>
 </html>
