@@ -11,7 +11,7 @@ First-person shooter, three.js r187 (WebGL2) + Rapier + Recast. Setting: **Dry D
 | world | `src/world/**` | `ctx.level.{root,navMeshes,coverPoints,bounds,playerSpawns,enemySpawns,update}`; every collider tagged with a `surface` |
 | player | `src/player/**`, `src/weapons/{system,defs}.js`, `src/core/{physics,input}.js`, `tools/feel*.mjs` | see **Player and weapon fields** |
 | viewmodel | `src/weapons/viewmodel*`, `src/weapons/models/**` | `root,setWeapon,fire,reload,muzzleWorld,update(dt,state)` |
-| enemies | `src/enemies/**` | `list,alive,spawn(pos,{frozen,yaw}),clear,raycast(o,d,max)` |
+| enemies | `src/enemies/**` | `list,alive,spawn(pos,{frozen,yaw}),createSoldier({seat,anchor}),clear,raycast(o,d,max)`; see **Seated soldiers** |
 | fx | `src/fx/**` | `explosion(pos,radius)`, listens to events |
 | audio | `src/audio/**` | `resume,play,setVolume` |
 | ui | `src/ui/**`, `src/game/**` | `hideMenu,showMenu,setHudVisible`; `ctx.match.{state,start,score,kills,wave}` |
@@ -49,3 +49,19 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - `ctx.lighting.chase = { speed 0..1, spray 0..1, ground (road height), tunnel 0..1, velocity (Vector3) }`. `velocity` is how the static world slides past a still camera in m/s; it must be set on a treadmill, or temporal smoothing ghosts. Set everything back to 0 afterwards. `ctx.pipeline.rush.x/y` is the vanishing point of the edge smear in screen units.
 - `mesh.userData.moving = true` before `mapChanged()` marks rigid movers (cars): no temporal ghosting, and a night rim light. Skinned meshes have both already.
 - Wet streaks need no setup: up-facing materials under open sky reflect the strongest lamps, tighter as roughness falls (asphalt .35 to .6 reads best).
+
+## Seated soldiers
+`const e = ctx.enemies.createSoldier({ kind, seat, anchor, position, yaw, difficulty })` puts one soldier in a vehicle. `anchor` is any `Object3D`; the soldier follows its full transform (roll and pitch included), so update the vehicle before `ctx.enemies.update`. `position` is the seat in the anchor's frame: the top of the cushion under the pelvis, -Z towards the front of the vehicle (use `yaw` when the seat faces elsewhere). `kind` is `rifle`, `breach` or `marks`.
+
+| `seat` | Pose | On death |
+|---|---|---|
+| `driver` | hands on the wheel (centre .40 up, .47 ahead of the seat), no rifle | slumps in place |
+| `passenger` | rifle in the lap, shouldered while aiming | slumps in place |
+| `leanL`, `leanR` | hips on the window edge, upper body outside once aiming; the head is about .8 m to the side of the seat | falls out |
+| `rider` | motorcycle, hands on bars (.33 to each side, .30 up, .60 ahead), feet on pegs (.36 down) | falls off |
+| `pillion` | behind the rider, aims past him | falls off |
+
+- `e.setSeat(name, anchor?, { position, yaw }?)` changes seat at any time; `e.dismount(position, yaw)` puts him on foot and hands him to the squad AI.
+- `e.aimAt(point | null)` raises or lowers the rifle (about .4 s) and tracks a world point. `e.fire(end?, hit?, damage?)` fires one round: emits `enemy:fire` from the real muzzle and wounds the player when `hit` is true; returns false while the rifle is not up. `e.reload()`, `e.steer(-1..1)` for drivers and riders (call each frame).
+- `enemies.raycast`, `e.damage(amount, hit)` and the events work as on foot. Falls take the vehicle's velocity. `e.eject(velocity)` throws a living or slumped soldier out (crash, explosion). A slumped soldier stays until `e.remove()` or `enemies.clear()`.
+- Detail level, shadow hull and budgets are the same as on foot. These soldiers never use the navmesh or cover, so they need no level.
