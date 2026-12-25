@@ -19,7 +19,7 @@ const Q = {
 export async function createFx(ctx) {
   const cfg = Q[ctx.settings.quality] || Q.high, { events, camera } = ctx; let rng0 = makeRng(4711); const rng = () => rng0(); rng.range = (a, b) => a + rng0() * (b - a); rng.int = (a, b) => Math.floor(a + rng0() * (b - a + 1));
   const frame = createFrame(ctx), atlas = await bakeAtlas(ctx.renderer, { size: cfg.atlas, blast: cfg.blast, half: cfg.half });
-  const W = createSprites(frame, atlas, cfg.sprites), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals, cfg.marks), motes = createMotes(ctx, frame, rng, cfg.motes);
+  const W = createSprites(frame, atlas, cfg.sprites, { thinnest: cfg.half ? .045 : .012 }), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals, cfg.marks), motes = createMotes(ctx, frame, rng, cfg.motes);
 
   // Transparent layer. Drawn over the finished world (after its occlusion and fog) and under the weapon, by riding on the
   // first moment of the view-model pass. Depth against the world is tested in the shaders with the copy taken in the main pass.
@@ -50,7 +50,7 @@ export async function createFx(ctx) {
     const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); vent = veil; fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
     tmp.copy(e.end).sub(w); const d = tmp.length();
     // Against a wall the light backs off toward the shooter and dims, or the inverse square burns every raised edge white.
-    const gap = THREE.MathUtils.clamp(d / 3, .12, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, 11 * s * gap, 11, .05); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
+    const gap = THREE.MathUtils.clamp(Math.pow(d / 4.5, 1.4), .05, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, 9 * s * gap, 11, .05); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
     const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; fxs.brass(q.x, q.y, q.z, u.x + (v?.x || 0), u.y + 1.1, u.z + (v?.z || 0), ej.length / .045, ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z, veil); }
     heat = Math.min(1, heat + .11); last = sys.time;
   };

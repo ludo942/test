@@ -58,7 +58,7 @@ void main(){
 }`;
 
 const F = 24;   // floats per instance
-export function createSprites(frame, atlas, cap, { view = false } = {}) {
+export function createSprites(frame, atlas, cap, { view = false, thinnest = 0 } = {}) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * F), F).setUsage(THREE.DynamicDrawUsage); ['iPos', 'iAxis', 'iTex', 'iMix', 'iCol', 'iMisc'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0;
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: view ? { VIEW: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, tLit: { value: atlas.lit }, tAux: { value: atlas.aux }, tBigL: { value: atlas.blastLit }, tBigA: { value: atlas.blastAux }, uNear: { value: view ? .02 : .12 } },
@@ -82,8 +82,10 @@ export function createSprites(frame, atlas, cap, { view = false } = {}) {
       }
       for (let i = 1; i < n; i++) { const p = order[i], d = p.d2; let j = i - 1; while (j >= 0 && order[j].d2 < d) { order[j + 1] = order[j]; j--; } order[j + 1] = p; }
       // `near` is the share of the half-height a sprite may cover: closer than that it thins out instead of blinding the player.
+      // A fireball (near > 2) is one card and is never traded away for the dust in front of it.
+      // `thinnest`: wide cards fainter than this are not worth their fill, and flames are never dimmed by the smoke before them.
       // Fill-rate guard: walk front to back and fade out whatever lies behind the budgeted number of full-screen layers.
-      let acc = 0; for (let i = n - 1; i >= 0; i--) { const p = order[i]; if (p.age < 0) { p.area = 0; continue; } const u = p.age / p.life, e = 1 - Math.pow(1 - u, p.grow), s = p.size0 + (p.size1 - p.size0) * e; p.cur = s; p.e = e; const q = Math.max(s, (p.len + p.len1) * .4), h = q / (Math.sqrt(p.d2) * tanHalf + .01), n1 = h > p.near ? Math.pow(p.near / h, 2.5) : 1; if (n1 < .06) { p.area = 0; continue; } const f = Math.min(1, h); acc += f * f * (p.alpha > 0 ? 1 : .3); p.area = n1 * Math.min(1, Math.max(0, (budget * 1.4 - acc) / (budget * .4))); } this.layers = acc;
+      let acc = 0; for (let i = n - 1; i >= 0; i--) { const p = order[i]; if (p.age < 0) { p.area = 0; continue; } const u = p.age / p.life, e = 1 - Math.pow(1 - u, p.grow), s = p.size0 + (p.size1 - p.size0) * e; p.cur = s; p.e = e; const q = Math.max(s, (p.len + p.len1) * .4), h = q / (Math.sqrt(p.d2) * tanHalf + .01), n1 = h > p.near ? Math.pow(p.near / h, 2.5) : 1; const life = Math.pow(1 - Math.max(0, u - p.hold) / (1 - p.hold), p.fall); if (n1 < .06 || (h > .22 && p.em === 0 && p.alpha * life * n1 < thinnest && p.age > p.tin)) { p.area = 0; continue; } if (p.near > 2) { p.area = 1; continue; } const f = Math.min(1, h); acc += f * f * (p.alpha > 0 ? 1 : .3); if (p.em > 0 && h < .6) p.area = n1; else p.area = n1 * Math.min(1, Math.max(0, (budget * 1.4 - acc) / (budget * .4))); } this.layers = acc;
       const a = buf.array; let o = 0, m = 0;
       for (let i = 0; i < n; i++) {
         const p = order[i]; if (p.age < 0 || p.area <= 0) continue; const u = p.age / p.life, env = p.area * Math.min(1, p.tin > 0 ? p.age / p.tin : 1) * Math.pow(1 - Math.max(0, u - p.hold) / (1 - p.hold), p.fall), al = p.alpha * env, em = p.em * env * Math.exp(-p.emFall * p.age) * (1 + p.pop * Math.exp(-24 * p.age)); if (al < .004 && em < .01) continue;
