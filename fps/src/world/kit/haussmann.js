@@ -62,12 +62,12 @@ export function stripPrim(L, pts, m0 = 0, m1 = 0, uvH = 0) {
 }
 // Wall panel with one opening and its reveals. Origin at the base centre, front face at z = 0.
 // lid: how dark the wall gets just under the ledge above it (1 = not at all).
-export function holePrim(w, h, hw, y0, y1, depth, arch = 0, lid = 1) {
+export function holePrim(w, h, hw, y0, y1, depth, arch = 0, lid = 1, seg = 0) {
   const g = { p: [], n: [], u: [], i: [], s: [] }, q = (a, b, c, d, n) => { const k = g.p.length / 3; for (const p of [a, b, c, d]) { g.p.push(...p); g.s.push((p[2] < -.02 ? .42 : n[1] < 0 ? .6 : 1) * (p[1] > h - .01 ? lid : p[1] < .01 && lid < 1 ? .9 : 1)); g.n.push(...n); g.u.push(n[0] ? p[2] : p[0], n[1] ? p[2] : p[1]); } g.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }, W = w / 2, X = hw / 2, F = [0, 0, 1];
   q([-W, 0, 0], [-X, 0, 0], [-X, h, 0], [-W, h, 0], F); q([X, 0, 0], [W, 0, 0], [W, h, 0], [X, h, 0], F); if (y0 > 0) q([-X, 0, 0], [X, 0, 0], [X, y0, 0], [-X, y0, 0], F); if (y1 < h && !arch) q([-X, y1, 0], [X, y1, 0], [X, h, 0], [-X, h, 0], F);
   q([-X, y0, 0], [-X, y0, -depth], [-X, y1, -depth], [-X, y1, 0], [1, 0, 0]); q([X, y0, -depth], [X, y0, 0], [X, y1, 0], [X, y1, -depth], [-1, 0, 0]); if (y0 > 0) q([-X, y0, 0], [X, y0, 0], [X, y0, -depth], [-X, y0, -depth], [0, 1, 0]);
   if (!arch) q([-X, y1, -depth], [X, y1, -depth], [X, y1, 0], [-X, y1, 0], [0, -1, 0]);
-  else { const N = lowDetail() ? 6 : 10; for (let i = 0; i < N; i++) { const a = PI - i * PI / N, b = PI - (i + 1) * PI / N, p = [Math.cos(a) * X, y1 + Math.sin(a) * arch], r = [Math.cos(b) * X, y1 + Math.sin(b) * arch]; q([p[0], p[1], 0], [r[0], r[1], 0], [r[0], h, 0], [p[0], h, 0], F); const m = (a + b) / 2; q([p[0], p[1], -depth], [r[0], r[1], -depth], [r[0], r[1], 0], [p[0], p[1], 0], [-Math.cos(m), -Math.sin(m), 0]); } }
+  else { const N = seg || (lowDetail() ? 6 : 10); for (let i = 0; i < N; i++) { const a = PI - i * PI / N, b = PI - (i + 1) * PI / N, p = [Math.cos(a) * X, y1 + Math.sin(a) * arch], r = [Math.cos(b) * X, y1 + Math.sin(b) * arch]; q([p[0], p[1], 0], [r[0], r[1], 0], [r[0], h, 0], [p[0], h, 0], F); const m = (a + b) / 2; q([p[0], p[1], -depth], [r[0], r[1], -depth], [r[0], r[1], 0], [p[0], p[1], 0], [-Math.cos(m), -Math.sin(m), 0]); } }
   return g;
 }
 const quad = (w, h, [u0, v0, u1, v1], flip = false) => ({ p: [-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: flip ? [u1, v0, u0, v0, u0, v1, u1, v1] : [u0, v0, u1, v0, u1, v1, u0, v1], i: [0, 1, 2, 0, 2, 3] });
@@ -132,15 +132,16 @@ export function facades(b, K, pts, segs, closed = false) {
 export const ARC = { pitch: 3.4, pier: .7, spring: 3.1, H: 5.4, d: .85 };
 // Arcade along X from bay k0 to k1 (centres at k * pitch), street face at z, walk behind it `walk` metres deep.
 export function arcade(b, K, z, k0, k1, { walk = 3.6, lampEvery = 2 } = {}) {
-  const { pitch: p, pier, spring, H, d } = ARC, r = (p - pier) / 2, zb = z + d + walk, low = lowDetail();
+  const { pitch: p, pier, spring, H, d } = ARC, r = (p - pier) / 2, zb = z + d + walk, low = lowDetail(), AS = low ? 10 : 18;
   b.at(0, 0, z, PI, () => { // local +Z looks at the street (north), local x is mirrored
     for (let k = k0; k <= k1; k++) {
-      const X = -k * p; b.add(holePrim(p, H, r * 2, 0, spring, d, r), 'limestone', b.xf([X, 0, 0], {}), { uv: 'world' }); b.at(X, 0, -d, PI, () => b.add(holePrim(p, H, r * 2, 0, spring, .01, r), 'limestone', null, { uv: 'world' }));
+      const X = -k * p; b.add(holePrim(p, H, r * 2, 0, spring, d, r, 1, AS), 'limestone', b.xf([X, 0, 0], {}), { uv: 'world' }); b.at(X, 0, -d, PI, () => b.add(holePrim(p, H, r * 2, 0, spring, .01, r, 1, AS), 'limestone', null, { uv: 'world' }));
       b.box('limestone', [.36, .62, d + .16], [X, spring + r - .06, -d / 2], { uv: 'world', c: .03 }); // keystone
       const px = X + p / 2; for (const [y, h, e, t] of [[0, .5, .06, .62], [spring - .2, .07, .03, 1], [spring - .13, .08, .06, 1], [spring - .05, .06, .09, 1]]) { const old = b.tone; if (t < 1) b.tone = [t, t * .97, t * .92]; b.box('limestone', [pier + e * 2, h, d + e * 2], [px, y, -d / 2], { uv: 'world', c: .025 }); b.tone = old; }
+      for (const q of [-1, 1]) for (const Z of [0, -d]) b.box('limestone', [.034, spring - .2 - .5, .034], [px + q * pier / 2, .5, Z], { uv: 'world', c: 0, ry: PI / 4 }); // worn arris
       b.solid(pier, H, d, px, 0, -d / 2, { cover: true }); b.solid(p, H - spring - r, d, X, spring + r, -d / 2, { nav: false }); for (const q of [-1, 1]) b.solid(r * .32, r * .75, d, X + q * r * .84, spring + r * .3, -d / 2, { nav: false });
       // flat plaster ceiling between transverse arches, one per pier
-      const hz = walk / 2, C = spring + r + .28, rib = .5; b.noShadow(() => b.plane('limestone', p, walk, [X, C, -d - hz], { rx: PI / 2, uv: 'world' })); b.at(px, 0, -d - hz, PI / 2, () => { const g = holePrim(walk, C, walk - .5, 0, spring - .35, rib, C - spring + .12); for (const [z, y] of [[rib / 2, 0], [rib / 2, PI]]) b.at(0, 0, y ? -z : z, y, () => b.add(y ? holePrim(walk, C, walk - .5, 0, spring - .35, .01, C - spring + .12) : g, 'limestone', null, { uv: 'world' })); });
+      const hz = walk / 2, C = spring + r + .28, rib = .5; b.noShadow(() => b.plane('limestone', p, walk, [X, C, -d - hz], { rx: PI / 2, uv: 'world' })); b.at(px, 0, -d - hz, PI / 2, () => { const g = holePrim(walk, C, walk - .5, 0, spring - .35, rib, C - spring + .12, 1, AS); for (const [z, y] of [[rib / 2, 0], [rib / 2, PI]]) b.at(0, 0, y ? -z : z, y, () => b.add(y ? holePrim(walk, C, walk - .5, 0, spring - .35, .01, C - spring + .12, 1, AS) : g, 'limestone', null, { uv: 'world' })); });
       for (const q of [0, 1]) b.at(X, 0, -d - (q ? walk : 0), q ? 0 : PI, () => b.add(stripPrim(p, [[0, C - .22], [.05, C - .2], [.07, C - .1], [.16, C - .03], [.16, C]]), 'limestone', null, { uv: 'world' }));
       if (k % lampEvery === 0) { K.lantern(b, X, 3.35, -d - hz, spring + r + .28 - 3.97); K.lamp([X, 3.55, -d - hz], 0xffbe7c, 9, 9, 'lantern', b); }
     }
