@@ -40,6 +40,8 @@ def main():
             al, em = np.clip(f[..., 6], 0, 1), np.clip(f[..., 7], 0, 1); lit = bleed(f[..., :6], al); y, x = (i // cols) * res, (i % cols) * res; sl = np.s_[y:y + res, x:x + res]
             S[0][sl] = lit[::-1, :, [0, 1, 2]]; S[1][sl] = lit[::-1, :, [3, 4, 5]]; S[2][sl] = np.dstack([al, em, al])[::-1]
         for k, q, im in zip('abc', (86, 86, 92), S): Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f'{name}_{k}.webp'), quality=q, method=6)
+        os.makedirs(os.path.join(OUT, 'half'), exist_ok=True)
+        for k in 'abc': im = Image.open(os.path.join(OUT, f'{name}_{k}.webp')); im.resize((im.width * 160 // 384 if name == 'blast' else im.width // 2, im.height * 160 // 384 if name == 'blast' else im.height // 2), Image.BOX if name != 'blast' else Image.LANCZOS).save(os.path.join(OUT, 'half', f'{name}_{k}.webp'), quality=84, method=6)
         print(name, F.shape, flush=True)
 
 

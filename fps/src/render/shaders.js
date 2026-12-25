@@ -32,19 +32,19 @@ export const BILATERAL = /* glsl */`
     for ( int i = -3; i <= 3; i ++ ) { vec2 u = vUv + dir * float( i ); float q = textureLod( g, u, 0.0 ).g, k = exp( -float( i * i ) * 0.07 ) * exp( -abs( q - d ) / ( 0.03 * d ) ); s += textureLod( t, u, 0.0 ) * k; w += k; } o = s / w; KEEP }`;
 // Height fog: raymarched against the sun cascades inside the yard, analytic beyond it. Output: in-scattered light, transmittance.
 export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
-  uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform float indoor; uniform vec4 fog; // density, 1 / height, march range, anisotropy
+  uniform mat4 camWorld; uniform sampler2DShadow sunMap; uniform mat4 casc[ 3 ]; uniform vec3 sunDir, sunColor, ambient; uniform float indoor; uniform vec4 fog, slabs; // density, 1 / height, march range, anisotropy
   uniform sampler3D btVolume; uniform vec4 btVolMin, btVolSize;
   float sun( vec3 p ) { for ( int i = 0; i < 3; i ++ ) { vec3 q = ( casc[ i ] * vec4( p, 1.0 ) ).xyz; vec2 l = q.xy - ( i == 1 ? vec2( 0.5, 0.0 ) : i == 2 ? vec2( 0.0, 0.5 ) : vec2( 0.0 ) ); if ( all( greaterThan( l, vec2( 0.004 ) ) ) && all( lessThan( l, vec2( 0.496 ) ) ) ) return texture( sunMap, vec3( q.xy, q.z - 0.0008 ) ); } return 1.0; }
   float hg( float m, float g ) { return 0.0795775 * ( 1.0 - g * g ) / pow( 1.0 + g * g - 2.0 * g * m, 1.5 ); }
   void main() {
     float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec3 v = viewPos( vUv, 1.0 ); float k = length( v ); vec3 rd = mat3( camWorld ) * ( v / k ), ro = camWorld[ 3 ].xyz; float L = z >= 1.0 ? 900.0 : d * k;
-    float m = dot( rd, sunDir ), ph = mix( hg( m, fog.w ), hg( m, 0.2 ), 0.45 ), end = min( L, fog.z ); float T = 1.0; vec3 S = vec3( 0.0 );
+    float m = dot( rd, sunDir ), ph = mix( hg( m, fog.w ), hg( m, 0.2 ), 0.45 ), end = min( L, fog.z ); float T = 1.0; vec3 S = vec3( 0.0 ), lampS = vec3( 0.0 );
     float j = ign( gl_FragCoord.xy );
-    for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) * 0.5 ), 0.0 ).a; }
+    for ( int i = 0; i < FOG_STEPS; i ++ ) { float a = ( float( i ) + j ) / float( FOG_STEPS ), t = end * a * a, dt = 2.0 * a * end / float( FOG_STEPS ); vec3 p = ro + rd * t; float s0 = fog.x * exp( -max( p.y, 0.0 ) * fog.y ); vec3 q = ( p - btVolMin.xyz ) / btVolSize.xyz; float sky = 1.0; if ( btVolMin.w > 0.0 && all( greaterThan( q, vec3( 0.0 ) ) ) && all( lessThan( q, vec3( 1.0 ) ) ) ) { float hh = 0.5 / btVolSize.w; sky = textureLod( btVolume, vec3( q.xz, clamp( q.y, hh, 1.0 - hh ) / slabs.y ), 0.0 ).a; if ( slabs.x > 0.0 ) lampS += T * s0 * dt * textureLod( btVolume, vec3( q.xz, ( clamp( q.y, hh, 1.0 - hh ) + 1.0 ) / slabs.y ), 0.0 ).rgb; } sky *= slabs.w;
       float dust = 1.0 - smoothstep( 0.15, 0.5, sky ), s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ) * ( 1.0 + indoor * dust ), tr = exp( -s * dt ); // dust hangs in enclosed spaces
       S += T * ( 1.0 - tr ) * ( sunColor * mix( ph, max( ph, 0.16 ) * 1.6, dust ) * sun( p ) + ambient * sky ); T *= tr; }
     if ( L > end ) { float y = max( ro.y + rd.y * end, 0.0 ), len = L - end, a = rd.y * fog.y, od = fog.x * exp( -y * fog.y ) * ( abs( a ) > 1e-5 ? ( 1.0 - exp( -a * len ) ) / a : len ), tr = exp( -clamp( od, 0.0, 30.0 ) ); if ( z >= 1.0 ) tr = mix( 1.0, tr, 0.35 ); S += T * ( 1.0 - tr ) * ( sunColor * ph + ambient ); T *= tr; }
-    o = vec4( S, T );
+    o = vec4( S + lampS * 0.0796 * slabs.x * 1.6, T );
   }`;
 export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
   uniform sampler2D tColor, tAO, tFog; uniform vec4 on; uniform mat4 camWorld, sunMat, sunMat1; uniform sampler2DShadow sunMap; uniform vec2 lowRes;
@@ -79,7 +79,8 @@ export const TEMPORAL = /* glsl */`
     if ( a < 1.0 ) { vec3 g = past( u ), e = sd * mix( 1.7, 1.1, clamp( px * 0.25, 0.0, 1.0 ) ) + 1e-4, lo = max( mn, m1 - e ), up = min( mx, m1 + e ), ce = 0.5 * ( lo + up ), ex = 0.5 * ( up - lo ) + 1e-4, dv = g - ce, r = abs( dv / ex ); g = ce + dv / max( 1.0, max( r.x, max( r.y, r.z ) ) ); now = mix( g, now, a ); }
     o = vec4( dec( now ), 1.0 );
   }`;
-export const COPY = 'uniform sampler2D t; void main() { o = vec4( texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ).rgb, 1.0 ); }';
+// Hands the finished world to the viewmodel pass; at speed its borders smear away from the vanishing point, weapon untouched.
+export const COPY = /* glsl */`uniform sampler2D t; uniform vec4 rush; void main() { vec3 c = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ).rgb; if ( rush.z > 0.0 ) { vec2 d = vUv - rush.xy; float r = length( d ), k = rush.z * smoothstep( 0.12, 0.65, r ); if ( k > 0.002 ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); for ( int i = 1; i < 6; i ++ ) c += textureLod( t, vUv - d * k * ( float( i ) - n ) / 5.0, 0.0 ).rgb; c /= 6.0; } } o = vec4( c, 1.0 ); }`;
 export const HISTORY = `${DEPTH} uniform sampler2D tColor; void main() { o = vec4( min( textureLod( tColor, vUv, 0.0 ).rgb, vec3( 60.0 ) ), min( viewZ( vUv ), 900.0 ) ); }`;
 // Lens pass: viewmodel contact shading, near-field defocus of the weapon while aiming, camera motion blur of the world.
 export const LENS = /* glsl */`${DEPTH}
@@ -107,12 +108,15 @@ export const UP = /* glsl */`uniform sampler2D t, base; uniform vec2 px; uniform
 export const EXPOSURE = /* glsl */`uniform sampler2D t, prev; uniform vec4 ev; uniform float rate, snap, lod; void main() { float s = 0.0, w = 0.0; for ( int y = 0; y < 9; y ++ ) for ( int x = 0; x < 16; x ++ ) { vec2 u = ( vec2( x, y ) + 0.5 ) / vec2( 16.0, 9.0 ), c = u - vec2( 0.5, 0.48 ); float k = exp( -dot( c, c ) * 5.0 ), l = dot( textureLod( t, u, lod ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); s += k * log( clamp( l, 0.004, 6.0 ) ); w += k; }
     float e = clamp( ev.x * pow( exp( s / w ), -ev.y ), ev.z, ev.w ), p = textureLod( prev, vec2( 0.5 ), 0.0 ).r; o = vec4( snap > 0.5 || ! ( p > 0.0 ) ? e : p * pow( e / p, 1.0 - exp( -rate * ( e < p ? 2.2 : 1.0 ) ) ), 0.0, 0.0, 1.0 ); }`;
 export const GRADE = /* glsl */`
-  uniform sampler2D t, bloom, tExp; uniform vec2 res; uniform float time, bloomAmt, aberration, vignette, hurt, pulse, dead, flash; uniform vec4 heat[ 6 ];
+  uniform sampler2D t, bloom, tExp; uniform vec2 res; uniform float time, bloomAmt, aberration, vignette, hurt, pulse, dead, flash, night; uniform vec4 heat[ 6 ];
   // AgX display transform (after Troy Sobotka, polynomial fit by Benjamin Wrensch)
   vec3 agx( vec3 c ) { const mat3 A = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104 ); c = A * c; c = clamp( log2( max( c, 1e-10 ) ), -12.47393, 4.026069 ); c = ( c + 12.47393 ) / 16.5; vec3 x2 = c * c, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232; }
   vec3 agxOut( vec3 c ) { const mat3 B = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 ); return B * c; }
+  // Heat haze: two octaves of rising value noise as a displacement, so there is no ribbon and no rim.
+  vec2 hh( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ) - 0.5; }
+  vec2 haze( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 ); return mix( mix( hh( i ), hh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hh( i + vec2( 0.0, 1.0 ) ), hh( i + 1.0 ), f.x ), f.y ); }
   void main() {
-    vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); uv += k * 0.004 * vec2( sin( vUv.y * 190.0 - time * 9.0 + sin( vUv.x * 70.0 + time * 3.0 ) * 1.5 ), cos( vUv.x * 150.0 + time * 5.0 ) * 0.4 ); }
+    vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); vec2 p = d / heat[ i ].z; uv += min( k, 1.0 ) * min( heat[ i ].z, 0.35 ) * 0.022 * ( haze( p * 5.0 + vec2( 0.0, -time ) ) + 0.6 * haze( p * 11.0 + vec2( 3.7, -time * 2.1 ) ) ) * vec2( 1.0, 0.6 ); }
     vec2 r = uv - 0.5; float r2 = dot( r, r ); vec2 ca = r * r2 * ( aberration + 0.012 * hurt ); vec3 c;
     c.r = textureLod( t, uv - ca, 0.0 ).r; c.g = textureLod( t, uv, 0.0 ).g; c.b = textureLod( t, uv + ca, 0.0 ).b;
     vec3 b = textureLod( bloom, uv, 0.0 ).rgb; c = mix( c, b, bloomAmt );
@@ -120,8 +124,9 @@ export const GRADE = /* glsl */`
     float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 );
     c = agx( c );
     // look: contrast through the midtones with a readable toe, cool shadows against warm highlights, full saturation returned to the midtones
-    float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( mix( 1.26, 1.5, smoothstep( 0.0, 0.36, y ) ) ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, 1.34 );
+    float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( mix( mix( 1.26, 1.10, night ), mix( 1.5, 1.38, night ), smoothstep( 0.0, 0.36, y ) ) ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, mix( 1.34, 1.26, night ) );
     c *= mix( vec3( 0.93, 1.0, 1.075 ), vec3( 1.035, 1.0, 0.945 ), smoothstep( 0.05, 0.62, y ) );
+    c *= mix( vec3( 1.0 ), mix( vec3( 0.90, 0.98, 1.12 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.04, 0.45, y ) ), night ); c += night * vec3( 0.004, 0.007, 0.014 );
     c = clamp( agxOut( c ), 0.0, 1.0 );
     if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), clamp( h * 0.86 + pulse * 0.25 + dead * 0.3, 0.0, 0.96 ) ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), h * 0.45 ); // drained, harder contrast, vision closing in: no colour cast
       c *= 1.0 - edge * clamp( h * 0.72 + pulse * 0.4, 0.0, 0.85 ); c *= 1.0 - dead * 0.55; }

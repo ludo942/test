@@ -42,8 +42,8 @@ S surf(vec2 p){
 void main(){ vec2 p = vUv*2. - 1.; float e = 1. / 128.; S s = surf(p); float hx = surf(p + vec2(e, 0.)).h - surf(p - vec2(e, 0.)).h, hy = surf(p + vec2(0., e)).h - surf(p - vec2(0., e)).h; vec3 n = normalize(vec3(-hx, -hy, 2.*e*2.2));
   gl_FragColor = vec4(sqrt(s.c), s.a); nrm = vec4(n.xy*.5 + .5, s.r, s.m); }`;
 
-export function createDecals(ctx, frame, noiseTex, cap) {
-  const { renderer, scene } = ctx, size = 256;
+export function createDecals(ctx, frame, noiseTex, cap, size = 256) {
+  const { renderer, scene } = ctx;
   const rt = arrayTarget(size, MARK.total, { anisotropy: 4 });
   const bm = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BAKE, uniforms: { uN: { value: noiseTex }, uKind: { value: 0 }, uSeed: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), q = new FullScreenQuad(bm), old = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
   ['concrete', 'metal', 'wood', 'dirt', 'glass', 'scorch', 'brick'].forEach((k, i) => MARK[k].forEach((l, j) => { bm.uniforms.uKind.value = i; bm.uniforms.uSeed.value = j * 1.37 + i; renderer.setRenderTarget(rt, l); q.render(renderer); }));
@@ -64,7 +64,7 @@ export function createDecals(ctx, frame, noiseTex, cap) {
       du = clamp(du, -.25, .25); dv = clamp(dv, -.25, .25);`)
       .replace('#include <map_fragment>', `vec4 dc = textureGrad(tCol, vec3(duv, vInfo.x), du, dv); dNR = textureGrad(tNrm, vec3(duv, vInfo.x), du, dv); diffuseColor.rgb = dc.rgb * dc.rgb * vInfo.z; diffuseColor.a = dc.a * vInfo.y * smoothstep(.25, .5, facing);  if (diffuseColor.a < .01) discard;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = dNR.z;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = dNR.w;')
-      .replace('#include <normal_fragment_maps>', 'vec3 bN = facing > .96 ? aN : gN; vec3 nt = vec3(dNR.xy*2. - 1., 0.); nt.z = sqrt(max(0., 1. - dot(nt.xy, nt.xy))); normal = normalize(normalize(vDX)*nt.x + normalize(vDY)*nt.y + bN*nt.z);')
+      .replace('#include <normal_fragment_maps>', 'vec3 bN = facing > .96 ? aN : gN; vec3 nt = vec3(dNR.xy*2. - 1., 0.); nt.z = sqrt(max(0., 1. - dot(nt.xy, nt.xy))); nt = normalize(vec3(nt.xy * .75, max(nt.z, .45))); normal = normalize(normalize(vDX)*nt.x + normalize(vDY)*nt.y + bN*nt.z);')
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('vViewPosition', 'dView'));
   };
   const mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1e6; scene.add(mesh);
