@@ -6,7 +6,7 @@ export default function kestrel() {
   const b = new Builder(), bolt = new Builder(), mag = new Builder(), charge = new Builder(), trig = new Builder(), A = M.black, C = { ...M.slate, camo: 1 }, top = 30;
   // upper: rear block, port block, front block share one section so the joints read as machined seams
   const cs = [[-12.5, -13], [12.5, -13], [14.4, -9.5, 1], [14.4, 7, 2], [9.6, 18, 2], [9.6, 23], [-9.6, 23], [-9.6, 18, 2], [-14.4, 7, 2], [-14.4, -9.5, 1]];
-  b.set(A).prism(cs, { plane: 'front', d: 116, w: 29, b: .5 }); b.prism(cs, { plane: 'front', d: 24, w: -106, b: .5 });
+  b.set(A).prism(cs, { plane: 'front', d: 116, w: 29, b: .9, bs: 2 }); b.prism(cs, { plane: 'front', d: 24, w: -106, b: .9, bs: 2 });
   b.prism([[-12.5, -13], [12.5, -13], [14.4, -9.5, 1], [14.4, -6.4, .4], [-4, -8], [-9.6, -4, 4], [-9.6, 6, 6], [-4, 12.4], [12.2, 12.4, .4], [9.6, 18, 2], [9.6, 23], [-9.6, 23], [-9.6, 18, 2], [-14.4, 7, 2], [-14.4, -9.5, 1]], { plane: 'front', d: 65, w: -61.5, b: .4 });
   b.set(M.dark).box(1, 18, 62, -8.8, 2, -61.5, 0); 
   // port frame, open dust cover, brass deflector
@@ -52,7 +52,7 @@ export default function kestrel() {
   for (const [u, d, r] of [[457, 7, 13.4], [467.4, 4.6, 13.4], [477, 4.6, 13.4], [486.6, 4.6, 13.4], [497, 7.4, 13.8]]) b.prism(br(r), { plane: 'front', d, w: -u, b: .9, bs: 2, holes: [circle(u > 490 ? 5.4 : 6.6, 28)] });
   b.box(11, 4.6, 40, 0, 10, -477, .7); b.box(11, 4.6, 40, 0, -10, -477, .7); b.set(M.dark).lathe([[454, 6.4], [494, 6.4]], { seg: 20 });
   // stock
-  b.set(M.steel).lathe([[-87, 17], [-93, 17], [-93, 14.6], [-206, 14.6], [-206, .1]].reverse(), { seg: 40, y: -6 }); b.set(M.polyGrey);
+  b.set(M.tube).lathe([[-87, 17], [-93, 17], [-93, 14.6], [-206, 14.6], [-206, .1]].reverse(), { seg: 40, y: -6 }); b.set(M.polyGrey);
   b.prism([[-138, 12, 4], [-292, 12, 5], [-296, 6, 3], [-296, -112, 8], [-280, -116, 6], [-262, -92, 14], [-214, -46, 14], [-148, -34, 6], [-138, -26, 4]], { d: 34, b: 3, bs: 3, holes: [[[-218, -30, 5], [-278, -30, 6], [-279, -84, 9], [-262, -72, 9]]] });
   b.set(M.poly).prism([[-150, 14, 4], [-286, 14, 4], [-286, 21, 5], [-162, 19, 5]], { d: 27, b: 3.4, bs: 3 }); b.set(M.rubber).prism([[-295, 9, 4], [-309, 6, 5], [-311, -108, 6], [-295, -113, 4]], { d: 33, b: 3.4, bs: 3 }); for (let i = 0; i < 12; i++) b.prism(rect(-312.6, -100 + i * 9, -309, -96 + i * 9, .8), { d: 26, b: .7 });
   b.set(A).mirror(() => { b.at(17.4, -14, 176, () => b.prism(circle(6.6, 30), { plane: 'front', d: 2, b: .6, holes: [circle(4.4, 24)] }), 0, 90); P.screw(b, 17.2, -20, 282, 0, 90, 3, 'torx'); }); b.set(M.poly).prism([[-150, -34, 3], [-178, -40, 3], [-176, -46, 3], [-148, -40, 3]], { d: 14, b: 1.6, bs: 2 });
@@ -62,13 +62,13 @@ export default function kestrel() {
   charge.set(M.steel).prism(rect(96, -3, 110, 1.9, 1), { d: 7, w: -17, b: .7 }); charge.at(-20.5, -.6, -104, () => { charge.prism(rect(-6.4, -4.2, 6.4, 4.2, 2), { d: 4, b: 1, bs: 2 }); charge.set(M.pin); charge.at(-9, 0, 0, () => { charge.prism([[-6, -5.4, 3.4], [6, -4.4, 3.4], [7.4, 5.4, 3.4], [-4, 5.4, 3.4]], { d: 15, b: 1.8, bs: 3 }); for (let i = 0; i < 5; i++) charge.box(1.1, 8.4, 1.3, -5 + i * 2.5, 0, 6.2, .4); }); });
   P.magazine(mag, { u: 66, top: -18, len: 62, w: 21.6, h: 158, curve: 17, m: M.polyGrey, ribs: 6, rounds: 3, cal: 5.7, caseL: 45 });
   const glass = [P.reflex(b, 26, top, { w: 30, h: 27, depth: 34 })];
-  P.backupSight(b, -58, top); P.backupSight(b, 322, top, true); P.laser(b, 366, top); P.foregrip(b, 214, -31, M.poly, 74);
-  b.set(M.rubber).tube([[-9, 40, -340], [-14, 38, -330], [-13, 26, -320], [-13.6, 22, -290], [-13.4, 22, -262]], 1.7, { n: 40, seg: 8 }); b.box(12, 3.4, 40, -15.6, 14.4, -244, 1.2);
+  P.backupSight(b, -58, top); P.backupSight(b, 322, top, true); b.at(21.4, -5, 0, () => P.laser(b, 366, 0), 0, 0, -90); P.foregrip(b, 214, -31, M.poly, 74);
+  b.set(A).prism(rect(-10.4, 15.5, 10.4, 26.5), { plane: 'front', d: 276, w: -260, b: .4 });
   return {
     parts: { body: b, bolt, charge, mag, trigger: trig, selector: sel }, glass, muzzle: [0, 0, -503], eject: [16, 2, -62], ejectDir: [1, .42, .22], caseMm: 45, caseR: 4.8,
-    pivots: { trigger: [0, -43, 0], selector: [0, -29, 40] }, travel: { bolt: 62, charge: 66 }, sight: { y: glass[0].y, u: 26, eye: 168 }, kind: 'rifle', camo: 0x20282d,
+    pivots: { trigger: [0, -43, 0], selector: [0, -29, 40] }, travel: { bolt: 62, charge: 66, chargeRecip: true }, sight: { y: glass[0].y, u: 26, eye: 168 }, kind: 'rifle', camo: 0x20282d,
     decals: [
       { t: 'KESTREL-5', s: 'L', u: -38, v: -1.6, h: 6.2 }, { t: 'CAL 5.7x45  DD9 ARMOURY', s: 'L', u: -33, v: -7.2, h: 2.6 }, { t: 'SN K5-0091774', s: 'L', u: -56, v: -34.5, h: 2.7, d: 13.3 }, { t: 'SAFE', s: 'L', u: -56, v: -21, h: 2.5, d: 13.3 }, { t: 'AUTO', s: 'L', u: -28, v: -35.5, h: 2.5, d: 13.3 }, { t: 'SEMI', s: 'L', u: -29, v: -20.6, h: 2.5, d: 13.3 },
-      { t: 'KESTREL', s: 'L', u: 65, v: -37, h: 6, d: 12.4 }, { t: 'BLACKTIDE ORDNANCE', s: 'R', u: -40, v: -2, h: 4, d: 14.5 }, { t: 'KESTREL-5', s: 'R', u: 65, v: -37, h: 6, d: 12.4 }, { t: 'K5 / 30', s: 'L', u: 74, v: -98, h: 6.5, d: 10.95, part: 'mag' }, { icon: 'chevrons', s: 'L', u: 150, v: -5, h: 9, d: 21.7 }, { icon: 'laser', s: 'L', u: 352, v: 41, h: 9, d: 16.1 } ],
+      { t: 'KESTREL', s: 'L', u: 65, v: -37, h: 6, d: 12.4 }, { t: 'BLACKTIDE ORDNANCE', s: 'R', u: -40, v: -2, h: 4, d: 14.5 }, { t: 'KESTREL-5', s: 'R', u: 65, v: -37, h: 6, d: 12.4 }, { t: 'K5 / 30', s: 'L', u: 74, v: -98, h: 6.5, d: 10.95, part: 'mag' }, { icon: 'chevrons', s: 'L', u: 150, v: -5, h: 9, d: 21.7 } ],
   };
 }

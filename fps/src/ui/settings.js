@@ -1,7 +1,8 @@
 import { setLang } from './strings.js';
+import { prefersTouch } from './touch.js';
 // Single source for user settings. Stored under blacktide.settings, mirrored into ctx.settings, applied live.
 const KEY = 'blacktide.settings';
-export const DEFAULTS = { quality: 'high', renderScale: 1, fov: 97, sensitivity: 1, adsSensitivity: 1, invertY: false, adsToggle: false, crouchToggle: false, autoSprint: false, motionBlur: true, dynamicResolution: true, volume: .8, sfxVolume: 1, musicVolume: .7, crosshair: 'lines', crosshairColor: 'foam', palette: 'default', reducedMotion: false, hudScale: 1, language: 'en', mode: 'holdout', difficulty: 'regular', primary: 'kestrel', secondary: 'marten' };
+export const DEFAULTS = { touchInit: false, quality: 'high', renderScale: 1, fov: 97, sensitivity: 1, adsSensitivity: 1, invertY: false, adsToggle: false, crouchToggle: false, autoSprint: false, motionBlur: true, dynamicResolution: true, volume: .8, sfxVolume: 1, musicVolume: .7, crosshair: 'lines', crosshairColor: 'foam', palette: 'default', reducedMotion: false, hudScale: 1, language: 'en', mode: 'holdout', difficulty: 'regular', primary: 'kestrel', secondary: 'marten' };
 export const PALETTES = {
   default: { friend: '#46e3a6', hostile: '#ff5145', amber: '#ffba3f' },
   deutan: { friend: '#58b8ff', hostile: '#ff8a1c', amber: '#fff06b' },
@@ -12,6 +13,9 @@ export const colors = { ...PALETTES.default, foam: '#eef4f0', cyan: '#6fe8ff', i
 export function createSettings(ctx) {
   const s = ctx.settings; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* storage blocked: session-only settings */ }
   const base = { ...DEFAULTS, language: (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en', reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  // Phones start light, with tap-to-crouch. Applied once over settings saved before touch controls existed.
+  const phone = prefersTouch() || ctx.params.has('touch'), light = { quality: 'low', crouchToggle: true, touchInit: true };
+  if (phone) { Object.assign(base, light); if (!saved.touchInit) Object.assign(saved, light); }
   const forced = ctx.params.get('q'); Object.assign(s, base, saved); if (forced) s.quality = forced; if (ctx.params.get('lang')) s.language = ctx.params.get('lang');
   const save = () => { const o = {}; for (const k in DEFAULTS) o[k] = s[k]; if (forced && saved.quality) o.quality = saved.quality; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* ignored */ } };
   const root = document.documentElement; let basePR = 0, applied = s.quality;
