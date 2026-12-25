@@ -34,6 +34,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-off
 #butin{display:flex;gap:14px;font-weight:600;font-size:15px;opacity:.88;text-shadow:0 1px 5px #000a;font-variant-numeric:tabular-nums}#butin i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--or);margin-right:6px;box-shadow:inset -2px -2px 0 #c37a08}#butin i.j{border-radius:50% 50% 60% 60%;background:var(--jade);box-shadow:inset -2px -2px 0 #06604f}
 .outils{display:flex;gap:8px;pointer-events:auto}.outils button{padding:0 14px;background:#0000;border-radius:4px;font-size:14px;font-weight:500;opacity:.8;text-shadow:0 1px 5px #000c}.outils button:hover{background:#0005;opacity:1}
 #dit{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));padding:10px 16px;background:var(--creme);color:var(--nuit);border-radius:4px;font-weight:700;text-align:center;transition:opacity .3s;opacity:0}#dit.vu{opacity:1}
+#feu{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;text-shadow:0 1px 5px #000a}#feu i{display:block;width:92px;height:9px;border-radius:5px;background:#0009;overflow:hidden}#feu b{display:block;height:100%;background:linear-gradient(90deg,#ff7a1f,#ffd36a);transform-origin:0 50%}#feu.bas{animation:bat .5s infinite alternate}@keyframes bat{to{opacity:.45}}
 #alerte{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px #d3142a;opacity:0;transition:opacity .4s}
 #tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:250px;height:200px;pointer-events:none}
 #tact button{position:absolute;border-radius:50%;pointer-events:auto;background:#2a1030a6;border:2px solid #fff3dc99;font-size:14px;touch-action:none;padding:0}
@@ -67,14 +68,14 @@ dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;fon
 </section>
 <section id="hud" hidden>
   <div id="alerte"></div>
-  <div id="haut"><div><div id="vie" role="img"></div><div id="butin"><span><i></i><b id="nP">0</b></span><span><i class="j"></i><b id="nM">0/5</b></span></div></div>
+  <div id="haut"><div><div id="vie" role="img"></div><div id="butin"><span><i></i><b id="nP">0</b></span><span><i class="j"></i><b id="nM">0/5</b></span></div><div id="feu" hidden><span>Flamme</span><i><b id="feuB"></b></i></div></div>
     <div class="outils"><button id="son" aria-pressed="true">Son : oui</button><button id="pause">Pause</button></div></div>
   <div id="dit" role="status"></div><div id="chap" role="status"></div><p id="sous" role="status"></p><div id="manche" hidden><i></i></div>
   <div id="aide">Flèches ou ZQSD : bouger · Espace : sauter · Maj : rouler · E : agir · F : attends ou viens · C : changer · souris : caméra</div>
   <div id="tact" hidden><button id="bR">Rouler</button><button id="bC">Changer</button><button id="bP">Attends</button><button id="bA">Agir</button><button id="bS">Sauter</button></div>
 </section>
 <section id="pauseB" class="boite" hidden><div><h2>Pause</h2>
-  <dl class="touches"><dt>Bouger</dt><dd>flèches ou ZQSD, manche à gauche sur téléphone</dd><dt>Sauter</dt><dd>espace ; près d’un rebord, on s’y accroche et on grimpe tout seul</dd><dt>Rouler</dt><dd>Maj ou X : esquive, on ne peut pas être blessé pendant la roulade</dd><dt>Agir</dt><dd>E : tourner une stèle ou un miroir, saisir la tyrolienne</dd><dt>Attends, viens</dt><dd>F : votre partenaire reste sur place ou vous rejoint</dd><dt>Changer</dt><dd>C : prendre le contrôle de l’autre</dd><dt>Manette</dt><dd>reconnue si votre navigateur l’autorise</dd><dt>Caméra</dt><dd>glisser à la souris ou au doigt, à droite</dd></dl>
+  <dl class="touches"><dt>Bouger</dt><dd>flèches ou ZQSD, manche à gauche sur téléphone</dd><dt>Sauter</dt><dd>espace ; près d’un rebord, on s’y accroche et on grimpe tout seul</dd><dt>Rouler</dt><dd>Maj ou X : esquive, on ne peut pas être blessé pendant la roulade</dd><dt>Agir</dt><dd>E : prendre ou poser le feu, tourner une stèle ou un miroir, saisir la tyrolienne</dd><dt>Attends, viens</dt><dd>F : votre partenaire reste sur place ou vous rejoint</dd><dt>Changer</dt><dd>C : prendre le contrôle de l’autre</dd><dt>Manette</dt><dd>reconnue si votre navigateur l’autorise</dd><dt>Caméra</dt><dd>glisser à la souris ou au doigt, à droite</dd></dl>
   <div class="actions"><button class="nu" id="qual">Image</button></div><div class="actions"><button class="plein" id="reprendre">Reprendre</button><button class="nu" id="recom">Dernier point de passage</button><button class="nu" id="quitter">Choix du personnage</button></div></div></section>
 <section id="fin" class="boite" hidden><div><h2 id="finT">Sortis vivants !</h2><img id="photo" src="souvenir.jpg" alt="Illustration souvenir : le couple au bord de l’eau, au coucher du soleil"><dl id="stats"></dl><p id="finP"></p>
   <div class="actions"><button class="plein" id="encore">Rejouer</button></div></div></section>

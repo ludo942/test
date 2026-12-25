@@ -33,6 +33,13 @@ const Corps = {
   grain() { if (this._g) return this._g; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.fillStyle = '#999'; x.fillRect(0, 0, S, S); for (let i = 0; i < 5200; i++) { const a = Math.random() * S, b = Math.random() * S, r = .6 + Math.random() * 1.3; x.fillStyle = Math.random() < .7 ? 'rgba(40,40,40,.35)' : 'rgba(235,235,235,.28)'; x.beginPath(); x.ellipse(a, b, r, r * .7, Math.random() * 3, 0, 7); x.fill(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return this._g = t; }
 };
 
+// Texture de mèches : cheveux dessinés un à un, plus clairsemés vers les pointes
+function brins() {
+  const c = document.createElement('canvas'), W = 512, H = 1024; c.width = W; c.height = H; const x = c.getContext('2d'); let g = 97; const al = () => (g = g * 16807 % 2147483647) / 2147483647, coul = ['#4d3c30', '#594638', '#655041', '#705a49', '#7e6653'];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 95; i++) { const e = (al() + al() - 1) * 1.45, u = 64 + e * 38, d = al() * 150, f = H * (.99 - Math.abs(e) * .2 - al() * .16), p = al() * 6; x.strokeStyle = coul[Math.min(4, al() * 5 | 0)]; x.lineWidth = .9 + al() * 1.3; x.beginPath(); for (let y = d; y <= f; y += 16) { const t = y / H, z = k * 128 + 64 + (u - 64) * (1 - .6 * t * t) + Math.sin(t * 7 + p) * 2.5; y === d ? x.moveTo(z, y) : x.lineTo(z, y); } x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 function creerHeros(id) {
   const J = id === 'jaguar', T = THREE, D = CORPS[id], leger = matchMedia('(pointer:coarse)').matches, V3 = a => new T.Vector3(...a);
   const G = () => new T.Group(), racine = G(), corps = G(); racine.add(corps);
@@ -60,7 +67,8 @@ function creerHeros(id) {
       s.fragmentShader = 'uniform sampler2D boucle; varying vec3 vC; varying vec2 vB;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec2 sp = vec2(cos(vC.x * 9.), sin(vC.x * 9.)) * min(1., vC.y / .012); vec2 v2 = vB + sp * .030; float h = texture2D(boucle, v2).r * .72 + texture2D(boucle, vB * 2.3 + sp * .05 + .37).r * .34; if (h < vC.x * .92 + (1. - vC.z) * .8 + .06) discard; diffuseColor.rgb = mix(vec3(${col}), vec3(${clair}), vC.x * vC.x) * (.35 + .75 * h);`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nvec2 gb = vec2(dFdx(h), dFdy(h)); normal = normalize(normal - vec3(gb, 0.) * 1.6);`); }; m.customProgramCacheKey = () => n; return pose(n, Corps.poils(D.parts[n], k), m, false); };
   if (D.parts.poil_cheveux) { mousse('poil_cheveux', leger ? 11 : 18, '.012,.009,.008', '.052,.040,.034', '3.4'); mousse('poil_barbe', leger ? 8 : 13, '.012,.009,.008', '.045,.034,.029', '5.2'); }
   if (D.parts.cheveux) { // longues mèches qui prennent le vent
-    const m = std({ map: tx('cheveux', 1), bumpMap: tx('cheveux', 0), bumpScale: .8, alphaTest: .38, side: T.DoubleSide, roughness: .5 }); m.onBeforeCompile = s => { s.uniforms.vent = vent; s.uniforms.tps = tps; s.vertexShader = 'uniform vec3 vent; uniform float tps;\n' + s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\nfloat lb = smoothstep(${(D.pivots.cou[1] + .05).toFixed(3)}, ${(D.pivots.cou[1] - .33).toFixed(3)}, position.y); transformed += lb * lb * (vent * .032 + .010 * vec3(sin(tps * 1.7 + position.y * 9. + position.x * 14.), 0., cos(tps * 1.3 + position.x * 20.))) ;`); }; const o = pose('cheveux', Corps.geo(D.parts.cheveux), m); o.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: m.map, alphaTest: .4 });
+    const m = std({ map: tx('cheveux', 1), bumpMap: tx('cheveux', 0), bumpScale: .8, alphaTest: .38, side: T.DoubleSide, roughness: .5 }); const souple = m => { m.onBeforeCompile = s => { s.uniforms.vent = vent; s.uniforms.tps = tps; s.vertexShader = 'uniform vec3 vent; uniform float tps;\n' + s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\nfloat lb = smoothstep(${(D.pivots.cou[1] + .05).toFixed(3)}, ${(D.pivots.cou[1] - .33).toFixed(3)}, position.y); transformed += lb * lb * (vent * .032 + .010 * vec3(sin(tps * 1.7 + position.y * 9. + position.x * 14.), 0., cos(tps * 1.3 + position.x * 20.))) ;`); } }; souple(m); const o = pose('cheveux', Corps.geo(D.parts.cheveux), m); o.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: m.map, alphaTest: .4 });
+    if (D.parts.meches) { const mm = std({ map: brins(), alphaTest: .3, side: T.DoubleSide, roughness: .46 }); souple(mm); pose('meches', Corps.geo(D.parts.meches), mm, false); }
   }
   accessoires(J, D, R, tx);
   const inf = Object.fromEntries((tete.geometry.morphAttributes.position || []).map((a, i) => [a.name, i])), regl = (k, v) => { for (const o of peaux) o.morphTargetInfluences[inf[k]] = v; };
@@ -87,7 +95,7 @@ function accessoires(J, D, R, tx) {
     const rose = m(0xe9b4ae, .8), noir = m(0x08080a, .12), arg = m(0xd9d4cc, .25, { metalness: .9 });
     // revers de manche roulés
     const den = m(0xffffff, .9, { side: T.DoubleSide }); den.map = tx('denim', 1); den.map.wrapS = den.map.wrapT = T.RepeatWrapping;
-    (D.manches || []).forEach((q, i) => { const pr = [[.93, .012], [1.03, .016], [1.1, .006], [1.09, -.006], [1.04, -.012], [1.1, -.016], [1.13, -.026], [1.1, -.038], [1.0, -.042], [.9, -.03]].map(a => new T.Vector2(a[0], a[1])), g = new T.LatheGeometry(pr, 40), a = g.attributes.position; for (let k = 0; k < a.count; k++) { const x = a.getX(k), z = a.getZ(k), an = Math.atan2(z, x), f = 1 + .018 * Math.sin(an * 5 + i) + .012 * Math.sin(an * 11 + a.getY(k) * 90); a.setXYZ(k, x * q.r[0] * f, a.getY(k) + .003 * Math.sin(an * 3), z * q.r[1] * f); } g.computeVertexNormals(); add(R['av' + i], g, den, ...q.c); });
+    (D.manches || []).forEach((q, i) => { const pr = [[.95, .034], [.99, .022], [1.03, .016], [1.1, .006], [1.09, -.006], [1.04, -.012], [1.1, -.016], [1.13, -.026], [1.1, -.038], [1.0, -.042], [.9, -.03]].map(a => new T.Vector2(a[0], a[1])), g = new T.LatheGeometry(pr, 40), a = g.attributes.position; for (let k = 0; k < a.count; k++) { const x = a.getX(k), z = a.getZ(k), an = Math.atan2(z, x), f = 1 + .018 * Math.sin(an * 5 + i) + .012 * Math.sin(an * 11 + a.getY(k) * 90); a.setXYZ(k, x * q.r[0] * f, a.getY(k) + .003 * Math.sin(an * 3), z * q.r[1] * f); } g.computeVertexNormals(); add(R['av' + i], g, den, ...q.c); });
     const p = D.poignet; if (p) { const o = new T.Group(); o.position.set(...p.c); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...p.d)); R.av1.add(o); const b = add(o, new T.CylinderGeometry(p.r[0], p.r[0], .022, 24, 1, true), rose, 0, 0, 0, 1, 1, p.r[1] / p.r[0]); rose.side = T.DoubleSide; add(o, boite(.026, .031, .005, .007, .12).rotateY(Math.PI / 2), noir, p.r[0] - .001, 0, 0); }
     for (const o of D.oreilles || []) { const g = new T.Group(); g.position.set(...o); R.tete.add(g); add(g, new T.SphereGeometry(.0026, 8, 6), arg, 0, 0, 0); add(g, new T.CylinderGeometry(.0007, .0007, .018, 5), arg, 0, -.010, 0); add(g, new T.SphereGeometry(.0024, 8, 6), arg, 0, -.02, 0, 1, 1.8, 1); }
   }
@@ -111,6 +119,7 @@ function animerHeros(h, etat, v, dt, t) {
   else if (etat === 'salut') q = [r * .01, 0, r * .004, .05, -2.5, -.12, .5, -.25, -.55 + Math.sin(t * 9) * .28, 0, 0, .02, .02, -.02];
   else if (etat === 'victoire') q = [-.08, 0, Math.abs(Math.sin(t * 4)) * .05, -2.8, -2.8, -.35, .35, -.25, -.25, 0, 0, .04, .04, -.2];
   else q = [r * .012, 0, r * .005, .06 + r * .02, .06 - r * .02, -.13, .13, -.28, -.28, .02, -.03, .04, .06, r * .02];
+  if (h.tient && etat !== 'roule') { q[4] = -1.5 + (etat === 'course' ? s * .08 : 0); q[6] = .22; q[8] = -.75; }
   const P = h.q || (h.q = q.slice()), e = 1 - Math.exp(-dt * (etat === 'course' ? 22 : 13));
   for (let i = 0; i < q.length; i++) P[i] += (q[i] - P[i]) * e;
   const pen = h.pench = (h.pench || 0) + ((h.vire || 0) - (h.pench || 0)) * (1 - Math.exp(-dt * 8)); h.choc = Math.max(0, (h.choc || 0) - dt * 3.4); const cq = Math.sin(h.choc * Math.PI) * .12;
@@ -124,7 +133,7 @@ function animerHeros(h, etat, v, dt, t) {
   h.cou.rotation.x = P[13] * .4; h.tete.rotation.x = P[13] * .6;
   for (const i of [0, 1]) { h.ep[i].quaternion.identity().slerp(h.bras[i].quaternion, .45); h.ha[i].quaternion.identity().slerp(h.cuisse[i].quaternion, .5); }
   h.visage.tps.value = t;
-  { const v = h.visage, k = 1 - Math.exp(-dt * 7), but = h.humeur !== undefined ? h.humeur : etat === 'victoire' || etat === 'salut' ? 1 : etat === 'repos' ? .25 : 0; h.sou = (h.sou || 0) + (but - (h.sou || 0)) * k; v.sourit(h.sou); h.bou = (h.bou || 0) + ((h.parle > 0 ? .25 + .75 * Math.abs(Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1)) : 0) - (h.bou || 0)) * (1 - Math.exp(-dt * 22)); v.parle(h.bou); h.parle = Math.max(0, (h.parle || 0) - dt); }
+  { const v = h.visage, k = 1 - Math.exp(-dt * 7), but = h.humeur !== undefined ? h.humeur : etat === 'victoire' || etat === 'salut' ? 1 : etat === 'repos' ? .25 : 0; h.sou = (h.sou || 0) + (but - (h.sou || 0)) * k; v.sourit(h.sou); h.bou = (h.bou || 0) + ((h.parle > 0 ? h.voix && Son.dite ? Son.niveau() : .25 + .75 * Math.abs(Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1)) : 0) - (h.bou || 0)) * (1 - Math.exp(-dt * 22)); v.parle(h.bou); h.parle = Math.max(0, (h.parle || 0) - dt); }
   h.visage.souffle.set(c * .9 * a, a * 2, (etat === 'chute' ? -5 : 0) - a * 3.2 + s * .8 * a);
   h.clin -= dt; if (h.clin < -.16) h.clin = 2 + Math.random() * 3; h.visage.cligne(h.clin < 0 ? Math.sin(Math.min(1, -h.clin / .16) * Math.PI) : 0);
   const g = Math.floor(t * .55); h.visage.regarde(etat === 'repos' ? Math.sin(g * 7.3) * .06 : 0, etat === 'repos' ? Math.sin(g * 3.1) * .025 : 0);

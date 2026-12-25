@@ -138,7 +138,12 @@ def coiffe_q(V,om,piv,sm,Vb,Nb,Vt):
     dos=(1-av)*bas;V[:,2]-=dos*.012;V[:,1]=yb
     # largeur régulière de haut en bas : pas d'étranglement au cou
     ys=np.linspace(yb.min(),n+.16,40);la=np.array([np.percentile(np.abs(V[np.abs(yb-u)<.018,0]),93) if (np.abs(yb-u)<.018).sum()>8 else np.nan for u in ys]);ok=~np.isnan(la);la=np.interp(ys,ys[ok],la[ok])
-    cib=np.interp(ys,[ys[0],n-.10,n+.02,n+.16],[.092,.104,.100,la[-1]]);V[:,0]*=np.where(yb<n+.16,np.interp(yb,ys,cib/np.maximum(la,.03)),1);return V
+    cib=np.interp(ys,[ys[0],n-.10,n+.02,n+.16],[.112,.128,.128,la[-1]]);V[:,0]*=np.where(yb<n+.16,np.interp(yb,ys,cib/np.maximum(la,.03)),1)
+    # ondulations souples, de plus en plus amples vers les pointes, mèches décalées entre elles
+    th=np.arctan2(V[:,0],V[:,2]-zc);lg=sm(n+.17,n-.12,yb);r=np.hypot(V[:,0],V[:,2]-zc)
+    ph=yb*2*np.pi/.135+1.7*np.sin(th*3.1)+np.sign(V[:,0])*.8;on=lg*(.0085*np.sin(ph)+.0035*np.sin(ph*1.9+th*7))
+    V[:,0]+=np.where(np.abs(V[:,0])>.02,np.sign(V[:,0]),0)*(on*.9+lg*.004);V[:,2]+=lg*.0065*np.cos(ph)*np.where(V[:,2]>zc+.03,1,.4)+lg*av*.003
+    V[:,1]+=sm(n-.10,n-.30,yb)*(.020*np.sin(th*9.)+.012*np.sin(th*23.));return V
 UM='macrodetails/universal-male-young-';UF='macrodetails/universal-female-young-'
 FORMES=dict(
  jaguar=dict(taille=1.80,ecart=.12,morphs=MORPH,masques=mas_j,textures=tex_j,

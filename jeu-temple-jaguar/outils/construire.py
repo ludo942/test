@@ -65,12 +65,17 @@ def pose(P,wts,J,F):
         R,_=tr('shoulder01'+s);loc['upperarm01'+s]=R.T@rot(R@d,but)@R;G.clear()
         R,_=tr('upperarm01'+s);d2=h('wrist')-h('lowerarm01');loc['lowerarm01'+s]=R.T@rot(R@d2,np.array([q*.05,-1,.02]))@R;G.clear()
         # doigts à peine repliés
-        R,_=tr('wrist'+s)
+        # paume vers la cuisse : l'avant-bras et le poignet tournent autour de l'axe du bras
+        for n_,an in(('lowerarm02',.24),('wrist',.24)):
+            R,_=tr(n_+s);loc[n_+s]=R.T@axe(np.array([0,1.,0]),-q*an)@R;G.clear()
+        # main dans l'axe du bras, doigts vers le sol
+        R,_=tr('wrist'+s);dm=R@(J['finger3-1'+s+'____head']-h('wrist'));loc['wrist'+s]=loc['wrist'+s]@(R.T@rot(dm,np.array([-q*.02,-1,.10]))@R);G.clear()
+        R,_=tr('wrist'+s);n_='finger1-1'+s;ha=J[n_+'____head'];loc[n_]=axe(J['finger3-1'+s+'____head']-J['wrist'+s+'____head'],F.get('senspouce',-1)*q*.30)
         for f in range(2,6):
-            for k,a in((1,.18+.05*f),(2,.34),(3,.22)):
+            for k,a in((1,.24+.07*f),(2,.46),(3,.30)):
                 n='finger%d-%d'%(f,k);hd=J.get(n+s+'____head')
                 if hd is None:continue
-                dd=J[n+s+'____tail']-hd;travers=J['finger2-1'+s+'____head']-J['finger5-1'+s+'____head'];loc[n+s]=axe(travers,a*(-1 if q<0 else 1)*F.get('sensdoigts',1))
+                dd=J[n+s+'____tail']-hd;travers=J['finger2-1'+s+'____head']-J['finger5-1'+s+'____head'];loc[n+s]=axe(travers,a*(-1 if q<0 else 1)*F.get('sensdoigts',-1))
         d=h('lowerleg01')-h('upperleg01');loc['upperleg01'+s]=rot(d,np.array([q*.035,-1,.0]));G.clear()
         R,_=tr('upperleg01'+s);d2=h('foot')-h('lowerleg01');loc['lowerleg01'+s]=R.T@rot(R@d2,np.array([q*.02,-1,-.03]))@R;G.clear()
         R,_=tr('lowerleg01'+s);loc['foot'+s]=R.T;G.clear()
@@ -108,6 +113,29 @@ def ecrit(im,nom,q=88,t=(1024,512)):
     im=Image.fromarray((np.clip(im,0,1)*255).round().astype('u1')) if not isinstance(im,Image.Image) else im
     for d_,k in zip((1024,512),t):
         r=k/max(im.size);r=min(r,1);i=im.resize((round(im.width*r),round(im.height*r)),Image.LANCZOS);i.save(f'{JEU}tex/{d_}/{nom}.webp',quality=q,method=6)
+
+def meches(V,piv,zc,tri):
+    """mèches fines posées sur la chevelure : rubans qui suivent sa surface puis tombent librement"""
+    r=np.random.default_rng(11);n=piv['cou'][1];haut=V[:,1].max();az=np.arctan2(V[:,0],V[:,2]-zc);ra=np.hypot(V[:,0],V[:,2]-zc);P=[];N=[];U=[];I=[];K=22
+    A=V[tri[:,0]]-[0,0,zc];E1=V[tri[:,1]]-V[tri[:,0]];E2=V[tri[:,2]]-V[tri[:,0]]
+    def rayon(y,a):
+        d=np.array([np.sin(a),0,np.cos(a)]);h=np.cross(d,E2);det=(E1*h).sum(1);iv=1/np.where(np.abs(det)<1e-12,np.inf,det);q=np.array([0,y,0])-A;u=(q*h).sum(1)*iv;c=np.cross(q,E1);v=(c@d)*iv;t=(E2*c).sum(1)*iv;ok=(det!=0)&(u>=0)&(v>=0)&(u+v<=1)&(t>.02);return t[ok].max() if ok.any() else np.nan
+    for k in range(170):
+        sg=1 if k%2 else -1;th=np.deg2rad(50+130*((k//2+r.random())/85)**.9);av=th<np.deg2rad(105)
+        y0=haut-.035-.05*r.random();y1=(n-.17-.15*r.random()) if av else (n-.03-.07*r.random());ys=np.linspace(y0,y1,K);R=np.full(K,np.nan)
+        for i,y in enumerate(ys):
+            R[i]=rayon(y,sg*th)
+        ok=~np.isnan(R)
+        if ok.sum()<6:continue
+        R=np.interp(np.arange(K),np.arange(K)[ok],R[ok]);g=np.convolve(np.pad(R,4,'edge'),np.ones(9)/9,'valid');R=np.convolve(np.pad(np.where(ys<n+.15,np.maximum(R,g),R),2,'edge'),np.ones(5)/5,'valid');R[0]-=.006
+        t=np.linspace(0,1,K);lib=np.clip((n+.13-ys)/.2,0,1);ph=r.random()*6.28;R=R+.001+.003*r.random()+lib*(.010*r.random()+.004*np.sin(ys*2*np.pi/.15+ph)+.004)
+        a=sg*th+(.03+.05*lib)*np.sin(ys*2*np.pi/.26+np.sin(th*4)*1.6+ph*.12);c=np.stack([R*np.sin(a),ys,zc+R*np.cos(a)],1);nr=np.stack([np.sin(a),np.full(K,.12),np.cos(a)],1);nr/=np.linalg.norm(nr,axis=1,keepdims=True)
+        tg=np.gradient(c,axis=0);la=np.cross(tg,nr);la/=np.linalg.norm(la,axis=1,keepdims=True);w=(.0062+.0055*r.random())*(1-.5*t**2);o=len(P);col=k%4
+        for i in range(K):
+            for e in(-1,1):
+                P.append(c[i]+la[i]*w[i]*e);q=nr[i]+la[i]*e*.04;N.append(q/np.linalg.norm(q));U.append([(col+.5+.47*e)/4,1-t[i]])
+            if i<K-1:b=o+2*i;I+=[[b,b+1,b+2],[b+1,b+3,b+2]]
+    return np.array(P),np.array(N),np.array(U),np.array(I)
 
 def hero(id):
     F=FORMES[id];P=corps(F['formes']);J={k:P[v].mean(0) for k,v in BM['joints'].items()}
@@ -192,6 +220,9 @@ def hero(id):
         if nomp in('cils','sourcils'):
             mp={k:M(f(proxy(dict(F['pieces'])[nomp],PP)[2],wb))-Vp for k,PP in morphs.items()}
         sortie(nomp,Vp,wr,vid,uv,tri,mp)
+        if nomp=='cheveux' and 'coiffe' in F:
+            Vm,Nm,um,tm=meches(Vp,piv,om[2]-.085,vid[tri]);wm=np.zeros((len(Vm),len(RIG)));h=sm(piv['cou'][1]-.02,piv['cou'][1]+.1,Vm[:,1]);wm[:,RIG.index('tete')]=h;wm[:,RIG.index('torse')]=1-h
+            sortie('meches',Vm,wm,np.arange(len(Vm)),um,tm,None,Nm)
         if nomp=='tenue':out['_tenue']=(Vp,wr)
     # --- appuis pour le sac : surface des vêtements
     Vt,wt=out.pop('_tenue');dt=wt[:,1]>.5;T_=Vt[dt]
