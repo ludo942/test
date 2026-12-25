@@ -42,6 +42,9 @@ export function installShots(ctx) {
     lane_shed: () => pose(-17.8, 0, 24.6, 2, 3),
     overlook: () => pose(15.2, 3.3, 17.3, 38, -5),
     north: () => pose(-20.6, 0, -36, -148, 3),
+    // paris
+    bastille: () => pose(3, 0, -5.4, 6, 12), column: () => pose(-13.6, 0, -11.4, -43, 24), rivoli: () => pose(-39, 0, 28.6, -84, 5), arcade: () => pose(-12.2, 0, 33.4, -84, 2), cafe: () => pose(8.6, 0, 6.2, -36, 1), balcony: () => pose(-12.8, 4.2, 14.5, 196, -8),
+    metro: () => pose(-20.6, 0, -36.6, -64, -2), metro_hall: () => pose(-9, -3.8, -39.6, -90, 0), courtyard: () => pose(-24, 0, 7.4, 8, 10), crossing: () => pose(-1.6, 0, 28.6, 2, 6), paris_alley: () => pose(-44.4, -.14, 12, 4, 3), arrival: () => pose(31, 0, -25.2, 90, 9), arrival_van: () => pose(26.4, 0, -23.6, -122, -2), arrival_rear: () => pose(38.4, 0, -25.8, 62, -2),
     // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
     ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, () => { pose(0, 0, -20, id === 'heron' ? 178 : 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(60); }]]; })),
     vm_hip: () => { pose(0, 0, -20, 160); k5(); steps(50); },
@@ -90,8 +93,15 @@ export function installShots(ctx) {
       if (!h) return; const n = h.normal, f = h.point.clone().addScaledVector(n, d); f.y = ctx.nav.closest(f)?.y ?? ctx.player.position.y; pose(f.x, f.y, f.z, Math.atan2(n.x, n.z) * 180 / Math.PI + 12); k5(); ctx.input.set('fire', true); for (let i = 0; i < 90 && ctx.weapons.current.def.mag - ctx.weapons.current.ammo < 10; i++) steps(1); ctx.fxPeak = ctx.fx.stats(); ctx.input.down.clear(); ctx.fx.freeze(); }]))),
     fx_fire: () => { const l = ctx.fx.emitters.list.filter((q) => q.type === 'fire'), up = new THREE.Vector3(); for (const e of l) for (let a = 0; a < 6.28; a += .4) { const p = ctx.nav.closest(up.set(e.x + Math.sin(a) * 3, e.y, e.z + Math.cos(a) * 3)); if (!p) continue; const o = p.clone(), t = new THREE.Vector3(e.x, e.y + .6, e.z); o.y += 1.6; const d = o.distanceTo(t); if (d < 2.4 || d > 4 || ctx.physics.raycast(o, t.clone().sub(o).normalize(), d - .7)) continue; pose(p.x, p.y, p.z, Math.atan2(p.x - e.x, p.z - e.z) * 180 / Math.PI, -4); for (let i = 0; i < 240; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); return; } },
   });
+  // The chase at a given point of the road, with a given set of pursuers: [kind, gap, lane]. after(cars) may then break something.
+  const chase = (beat, s, foes, yaw = 0, pitch = 0, n = 70, after, m = 0) => () => { ctx.match.mode = 'mission'; ctx.match.phase = 'chase'; ctx.enemies.clear(); const c = ctx.chase; c.start(beat); c.cars.clear(); ctx.enemies.clear(); c.marks.length = 0; c.hold = true; c.van.s = s; ctx.player.invulnerable = true; ctx.weapons.equip(0); steps(1); const l = foes.map((f) => c.arrive(f[0], f[1], f[2])); steps(n); after?.(l); if (after) steps(m); ctx.player.yaw = c.mount.yaw + yaw * Math.PI / 180; ctx.player.pitch = pitch * Math.PI / 180; };
+  Object.assign(S, {
+    chase_first: chase(0, 361, [['sedan', 12, 1.2]], 0, 0, 27), chase_open: chase(0, 420, [['sedan', 12, 1.2], ['hatch', 24, -3.4]], 0, 0, 100), chase_tunnel: chase(1, 2160, [['sedan', 15, 3.4], ['moto', 9, -1.5], ['moto', 13, .4]]), chase_moto: chase(1, 1780, [['moto', 9, 3], ['moto', 11, -1], ['hatch', 22, 1]]),
+    chase_suv: chase(2, 3200, [['suv', 13, 1.8], ['moto', 17, -3]]), chase_crash: chase(0, 900, [['sedan', 13, 1.5], ['hatch', 22, -2.5]], 0, -1, 100, (l) => { l[0].zones.find((z) => z.id === 'tyre0').damage(200, null); l[1].engine = -1; l[1].zones[0].damage(5, null); }, 105),
+    chase_exit: chase(2, 4450, [], 0, 1, 40), chase_side: chase(0, 1200, [['hatch', 11, 4]], 38, -2, 100),
+  });
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
-  ctx.shot = (name, o = {}) => { ctx.ui.hideMenu(); ctx.enemies.clear(); ctx.match.state = 'shot'; ctx.input.down.clear(); if (S[name]) S[name](); else pose(...name.split(',').map(Number)); if (o.hud === false) ctx.ui.setHudVisible(false); if (o.viewmodel === false) ctx.weapons.viewmodel.root.visible = false; steps(o.settle ?? 8); ctx.render(); };
+  ctx.shot = (name, o = {}) => { ctx.chase?.stop(); ctx.match.mode = 'holdout'; ctx.match.phase = 'live'; ctx.ui.hideMenu(); ctx.enemies.clear(); ctx.match.state = 'shot'; ctx.input.down.clear(); if (S[name]) S[name](); else pose(...name.split(',').map(Number)); if (o.hud === false) ctx.ui.setHudVisible(false); if (o.viewmodel === false) ctx.weapons.viewmodel.root.visible = false; steps(o.settle ?? 8); ctx.render(); };
   ctx.steps = steps;
 }

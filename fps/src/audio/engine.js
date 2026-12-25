@@ -46,7 +46,7 @@ export function createEngine(ac, buffers, settings) {
       src.onended = () => drop(v); src.start(t); voices.push(v); return v;
     },
     stop: kill,
-    setGain(v, x, tau = .1) { v.gain.gain.setTargetAtTime(v.base * x, ac.currentTime, tau); },
+    setGain(v, x, tau = .1) { if (Number.isFinite(x)) v.gain.gain.setTargetAtTime(v.base * x, ac.currentTime, tau); },
     move(v, pos, tau = .05) { const p = v.pan, t = ac.currentTime; if (p.positionX) { p.positionX.setTargetAtTime(pos.x, t, tau); p.positionY.setTargetAtTime(pos.y, t, tau); p.positionZ.setTargetAtTime(pos.z, t, tau); } else p.setPosition(pos.x, pos.y, pos.z); },
     listener(px, py, pz, fx, fy, fz, ux, uy, uz) { const l = ac.listener; if (l.positionX) { l.positionX.value = px; l.positionY.value = py; l.positionZ.value = pz; l.forwardX.value = fx; l.forwardY.value = fy; l.forwardZ.value = fz; l.upX.value = ux; l.upY.value = uy; l.upZ.value = uz; } else { l.setPosition(px, py, pz); l.setOrientation(fx, fy, fz, ux, uy, uz); } },
     duck(k, to, hold = .1, release = .25, attack = .008) { const p = duckers[k].gain, t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(to, t, attack); p.setTargetAtTime(1, t + hold, release); },

@@ -5,13 +5,16 @@ export const LANGUAGES = [['en', 'English'], ['fr', 'Français']];
 export const STRINGS = {
   en: {
     'load.render': 'Starting the renderer', 'load.physics': 'Preparing physics', 'load.materials': 'Building surfaces', 'load.lighting': 'Setting the light',
-    'load.world': 'Building Dry Dock 9', 'load.navigation': 'Mapping patrol routes', 'load.audio': 'Loading sound', 'load.effects': 'Preparing effects',
-    'load.player': 'Kitting up', 'load.weapons': 'Checking weapons', 'load.enemies': 'Placing hostiles', 'load.match': 'Charting the yard', 'load.place': 'Dry Dock 9',
+    'say.open': "Windows gone! Doors open, light them up!", 'say.aim': "Tyres or driver, take your pick!", 'say.sides': "Hang on, the wall is coming!", 'say.motos': "Bikes! They're quick!", 'say.tunnel': "Tunnel! Mind your ears!", 'say.exit': "Daylight would be nice. Rain will do.", 'say.suv': "Armoured one! Go for the engine!", 'say.limp': "We're losing power! Keep them off us!", 'say.back': "Engine's back! Go, go!", 'say.ramp': "Our exit! Into the city!", 'say.hold': "Bollards! Brace!", 'say.boss': "The big one's down!", 'say.nice0': "One less!", 'say.nice1': "Off the road!", 'say.nice2': "Good. Next!", 'say.cover': "Load up, I've got them!",
+    'load.chase': 'Starting the van', 'title.mission': 'Play', 'title.mission.d': 'The ring road, at night. They are right behind you.', 'mode.mission': 'Night ring road', 'pause.skip': 'Skip the chase', 'pause.skip.d': 'Go straight to the streets.', 'u.km': '{n} km', 's.wreck': 'Vehicle wrecked', 's.chase': 'Clear of the chase', 's.goal': 'Objective',
+    'goal.chase': 'Shoot from the van', 'goal.square': 'Clear the square', 'goal.arcades': 'Reach the arcades', 'goal.hold': 'Hold the café', 'goal.left': 'hostiles left', 'end.mission': 'Café held',
+    'load.world': 'Building Paris', 'load.world@port': 'Building Dry Dock 9', 'load.navigation': 'Mapping patrol routes', 'load.audio': 'Loading sound', 'load.effects': 'Preparing effects',
+    'load.player': 'Kitting up', 'load.weapons': 'Checking weapons', 'load.enemies': 'Placing hostiles', 'load.match': 'Charting the square', 'load.match@port': 'Charting the yard', 'load.place': 'Paris, Bastille', 'load.place@port': 'Dry Dock 9',
     'load.tip1': 'Aiming steadies your shot. Crouching steadies it further.', 'load.tip2': 'Hostiles show on the map for a moment each time they fire.',
     'load.tip3': 'Stay out of the fire for a few seconds and your health comes back.', 'load.tip4': 'Reload behind cover: an empty magazine takes longer to change.',
-    'title.play': 'Play', 'title.loadout': 'Loadout', 'title.settings': 'Settings', 'title.controls': 'Controls',
+    'title.play': 'Free modes', 'title.loadout': 'Loadout', 'title.settings': 'Settings', 'title.controls': 'Controls',
     'title.play.d': 'Pick a mode and a difficulty.', 'title.loadout.d': 'Choose the two weapons you carry.', 'title.settings.d': 'Picture, controls, sound and language.', 'title.controls.d': 'Every key, on one page.',
-    'title.place': 'Dry Dock 9, last light', 'level': 'Rank {n}', 'level.next': '{n} XP to rank {m}',
+    'title.place': 'Paris, Bastille, after dark', 'title.place@port': 'Dry Dock 9, last light', 'level': 'Rank {n}', 'level.next': '{n} XP to rank {m}',
     'play.title': 'Play', 'play.deploy': 'Deploy', 'play.difficulty': 'Difficulty', 'play.best': 'Best: {v}', 'play.nobest': 'Not played yet',
     'mode.holdout': 'Holdout', 'mode.holdout.d': 'Ten waves, each heavier than the last. Restock from the crate between waves. You have three redeployments.',
     'mode.skirmish': 'Skirmish', 'mode.skirmish.d': 'First to 30. Every hostile you drop is worth 1. Every time you go down, they take 3.',
@@ -63,13 +66,16 @@ export const STRINGS = {
   },
   fr: {
     'load.render': 'Démarrage du rendu', 'load.physics': 'Préparation de la physique', 'load.materials': 'Création des surfaces', 'load.lighting': 'Réglage de la lumière',
-    'load.world': 'Construction de la cale sèche 9', 'load.navigation': 'Tracé des rondes', 'load.audio': 'Chargement du son', 'load.effects': 'Préparation des effets',
-    'load.player': 'Équipement', 'load.weapons': 'Contrôle des armes', 'load.enemies': 'Placement des hostiles', 'load.match': 'Relevé du chantier', 'load.place': 'Cale sèche 9',
+    'say.open': "La vitre a sauté ! J'ouvre, arrosez-les !", 'say.aim': "Les pneus ou le chauffeur, au choix !", 'say.sides': "Accrochez-vous, on frotte le mur !", 'say.motos': "Des motos ! Elles vont vite !", 'say.tunnel': "Tunnel ! Gare aux oreilles !", 'say.exit': "J'espérais le jour. Ce sera la pluie.", 'say.suv': "Un blindé ! Visez le moteur !", 'say.limp': "On perd de la puissance ! Tenez-les à distance !", 'say.back': "Le moteur repart ! Fonce !", 'say.ramp': "Notre sortie ! On rentre en ville !", 'say.hold': "Des bornes ! Cramponnez-vous !", 'say.boss': "Le gros est couché !", 'say.nice0': "Un de moins !", 'say.nice1': "Dans le décor !", 'say.nice2': "Bien. Suivant !", 'say.cover': "Rechargez, je les tiens !",
+    'load.chase': 'Démarrage du fourgon', 'title.mission': 'Jouer', 'title.mission.d': 'Le périphérique, la nuit. Ils sont juste derrière vous.', 'mode.mission': 'Périphérique de nuit', 'pause.skip': 'Passer la poursuite', 'pause.skip.d': 'Aller directement dans les rues.', 'u.km': `{n}${N}km`, 's.wreck': 'Véhicule détruit', 's.chase': 'Poursuivants semés', 's.goal': 'Objectif',
+    'goal.chase': 'Tirez depuis le fourgon', 'goal.square': 'Nettoyez la place', 'goal.arcades': 'Rejoignez les arcades', 'goal.hold': 'Tenez le café', 'goal.left': 'hostiles restants', 'end.mission': 'Café tenu',
+    'load.world': 'Construction de Paris', 'load.world@port': 'Construction de la cale sèche 9', 'load.navigation': 'Tracé des rondes', 'load.audio': 'Chargement du son', 'load.effects': 'Préparation des effets',
+    'load.player': 'Équipement', 'load.weapons': 'Contrôle des armes', 'load.enemies': 'Placement des hostiles', 'load.match': 'Relevé de la place', 'load.match@port': 'Relevé du chantier', 'load.place': 'Paris, Bastille', 'load.place@port': 'Cale sèche 9',
     'load.tip1': 'Viser stabilise le tir. S’accroupir le stabilise encore.', 'load.tip2': 'Les hostiles apparaissent un instant sur la carte quand ils tirent.',
     'load.tip3': 'Restez quelques secondes à l’abri et votre santé remonte.', 'load.tip4': `Rechargez à couvert${N}: un chargeur vide est plus long à changer.`,
-    'title.play': 'Jouer', 'title.loadout': 'Équipement', 'title.settings': 'Réglages', 'title.controls': 'Commandes',
+    'title.play': 'Modes libres', 'title.loadout': 'Équipement', 'title.settings': 'Réglages', 'title.controls': 'Commandes',
     'title.play.d': 'Choisissez un mode et une difficulté.', 'title.loadout.d': 'Choisissez vos deux armes.', 'title.settings.d': 'Image, commandes, son et langue.', 'title.controls.d': 'Toutes les touches sur une page.',
-    'title.place': 'Cale sèche 9, dernières lueurs', 'level': 'Rang {n}', 'level.next': '{n} XP avant le rang {m}',
+    'title.place': 'Paris, Bastille, à la nuit tombée', 'title.place@port': 'Cale sèche 9, dernières lueurs', 'level': 'Rang {n}', 'level.next': '{n} XP avant le rang {m}',
     'play.title': 'Jouer', 'play.deploy': 'Déployer', 'play.difficulty': 'Difficulté', 'play.best': `Record${N}: {v}`, 'play.nobest': 'Jamais joué',
     'mode.holdout': 'Dernier quai', 'mode.holdout.d': 'Dix vagues, chacune plus dure que la précédente. Ravitaillez-vous à la caisse entre deux vagues. Vous avez trois redéploiements.',
     'mode.skirmish': 'Escarmouche', 'mode.skirmish.d': 'Le premier à 30. Chaque hostile abattu vaut 1 point. Chaque fois que vous tombez, ils en prennent 3.',
@@ -126,7 +132,9 @@ export const setLang = (l) => { lang = STRINGS[l] ? l : 'en'; nf = new Intl.Numb
 export const getLang = () => lang;
 export const onLang = (f) => { live.add(f); return () => live.delete(f); };
 export const num = (n) => nf.format(n);
-export function t(key, v) { let s = STRINGS[lang][key] ?? STRINGS.en[key] ?? key; if (v) for (const k in v) s = s.replace(`{${k}}`, typeof v[k] === 'number' ? num(v[k]) : v[k]); return s; }
+// Keys may have a variant per map, written key@map.
+const place = '@' + (new URLSearchParams(globalThis.location?.search || '').get('map') || 'paris');
+export function t(key, v) { let s = STRINGS[lang][key + place] ?? STRINGS[lang][key] ?? STRINGS.en[key] ?? key; if (v) for (const k in v) s = s.replace(`{${k}}`, typeof v[k] === 'number' ? num(v[k]) : v[k]); return s; }
 export const has = (key) => key in STRINGS.en;
 export const clock = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const slug = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-');

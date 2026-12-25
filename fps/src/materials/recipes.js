@@ -119,6 +119,24 @@ export const RECIPES = {
     float gr=fbm2(uv+vec2(wob+.02*exp(-kd*kd*9.)*sign(kc.x),0.),ivec2(66,2),4,.62,6), fg=fbm2(uv,ivec2(230,8),3,.6,7), saw=fbm2(uv+vec2(0.,.004*sin(uv.x*37.7)),ivec2(8,170),2,.5,8);
     s.a=mix(hx(0x78634a),hx(0xae9470),sat(.52+.42*gr+.3*fbm(uv,3,5,9))); s.a*=1.+.11*fg; s.a=mix(s.a,hx(0x7f7a70),rm(fbm(uv,3,6,10),-.05,.8)*.6); s.a=mix(s.a,hx(0x4a3020),knot*.8); s.r=.84+.05*fg; s.h=.0006*gr+.0004*fg+.00008*saw+.0008*knot; s.a*=1.+.015*saw;
     float ck=rm(fbm2(uv+vec2(wob,0),ivec2(50,2),2,.5,11),.6,.75); s.h-=.003*ck; s.a*=1.-.6*ck; float di=rm(fbm(uv,5,6,12),.1,.9); s.a=mix(s.a,s.a*vec3(.48,.44,.40),di*.6); float sm=scr(uv,ivec2(4,5),.4,1.5,1.5,.05,13); s.a*=1.-.3*sm;` },
+  // Paris facade stone: courses of 0.5 m, tight joints, soft weathering, chisel marks and rain runs under the ledges
+  limestone: { tile: 4, res: 2048, ao: 1.1, height: [-.012, .004], glsl: `
+    vec2 g=uv*vec2(4.,8.); float row=floor(g.y); g.x+=.5*mod(row,2.); vec4 h=hs(ivec2(floor(g)),ivec2(4,8),3); vec2 f=fract(g), q=(abs(f-.5)-.5)*vec2(1.,.5); q+=.0012*vec2(fbm(uv,40,4,1),fbm(uv,40,4,2)); float d=-max(q.x,q.y), br=rm(d,.002,.006);
+    float cl=fbm(uv,3,5,4), fi=fbm(uv,130,4,5), mo=fbm(uv,18,5,6); vec3 st=mix(mix(hx(0xa5967a),hx(0xc4b595),h.x),hx(0xb5aa92),h.y*.6)*(1.+.07*mo+.06*fi+.10*(h.z-.5));
+    s.a=mix(st*.68,st,br); s.r=mix(.95,.84,br)+.03*fi; s.h=mix(-.008,.0012*(h.w-.5)+.0006*mo+.0004*fi,br); float pk=pits(uv,70,.12,.35,7)*br*rm(cl,.05,.5); s.h-=.0012*pk; s.a*=1.-.14*pk;
+    float so=rm(cl+.35*mo,-.05,.9); s.a=mix(s.a,s.a*vec3(.62,.58,.52),so*.6); float dr=drip(uv,ivec2(15,2),.6,.35,15).x; s.a*=mix(vec3(1),vec3(.62,.58,.52),dr*.55); float ch=br*rm(fbm(uv,26,4,8)+.8*(1.-rm(d,.0,.016)),1.02,1.2); s.h-=.004*ch; s.a=mix(s.a,s.a*1.14,ch);` },
+  // granite setts laid in arcs that fit a 3 m tile; joints hold sand and water
+  setts: { tile: 3, res: 2048, ao: 1.5, height: [-.014, .006], glsl: `
+    vec2 p=uv*vec2(3.,30.); float col=floor(p.x), fx=fract(p.x)-.5; p.y+=2.6*(1.-4.*fx*fx)*1.; float row=floor(p.y), n=10.; float sx=(fx+.5)*n+.5*mod(row,2.); vec4 h=hs(ivec2(int(mod(floor(sx),n)+col*n),int(mod(row,30.))),ivec2(30,30),3); vec2 f=vec2(fract(sx),fract(p.y)), q=(abs(f-.5)-.5)*.1; q+=.0035*vec2(fbm(uv,40,4,1),fbm(uv,40,4,2)); float cr=.018, d=-(length(max(q+cr,0.))-cr+min(max(q.x+cr,q.y+cr),0.)), br=rm(d,.002,.011);
+    float fi=fbm(uv,130,4,5), mo=fbm(uv,20,5,6), cl=fbm(uv,3,5,4); vec3 st=mix(mix(hx(0x4c4b4a),hx(0x77726b),h.x),hx(0x5d5a62),h.y*.7)*(1.+.12*fi+.1*mo); s.a=mix(hx(0x2c2823)*(1.+.2*fi),st,br); s.r=mix(.95,.70+.08*h.z,br); s.h=mix(-.011+.001*mo,.0035*rm(d,.0,.03)+.004*(h.w-.5)+.0005*fi,br); s.a*=1.-.3*rm(cl,-.1,.8);` },
+  // pavement of long granite slabs
+  paving: { tile: 3, res: 2048, ao: 1.2, height: [-.008, .003], glsl: `
+    vec2 g=uv*vec2(3.,6.); float row=floor(g.y); g.x+=.37*row; vec4 h=hs(ivec2(floor(g)),ivec2(3,6),3); vec2 f=fract(g), q=(abs(f-.5)-.5)*vec2(1.,.5); q+=.002*vec2(fbm(uv,50,4,1),fbm(uv,50,4,2)); float d=-max(q.x,q.y), br=rm(d,.002,.007); float fi=fbm(uv,150,4,5), mo=fbm(uv,18,5,6), cl=fbm(uv,3,5,4);
+    vec3 st=mix(hx(0x605e5a),hx(0x83807a),h.x)*(1.+.13*fi+.08*mo); s.a=mix(hx(0x2a2825),st,br); s.r=mix(.95,.76+.07*h.y,br); s.h=mix(-.006,.0016*(h.w-.5)+.0005*mo+.0004*fi,br); float gm=rm(fbm(uv,40,3,9)-.1*rm(cl,.0,1.),.62,.68); s.a*=1.-.4*gm*br; s.a*=1.-.3*rm(cl+.3*mo,-.1,.9);` },
+  // bevelled white passage tiles, 15 x 7.5 cm
+  tile: { tile: 1.2, res: 1024, ao: .8, height: [-.004, .004], glsl: `
+    vec2 g=uv*vec2(8.,16.); float row=floor(g.y); g.x+=.5*mod(row,2.); vec4 h=hs(ivec2(floor(g)),ivec2(8,16),3); vec2 f=fract(g), q=(abs(f-.5)-.5)*vec2(.15,.075); float d=-max(q.x,q.y), br=rm(d,.0012,.0028), cl=fbm(uv,3,5,4), fi=fbm(uv,90,3,5);
+    s.a=mix(hx(0x4a463c),mix(hx(0xb9b6a6),hx(0xd2cfc0),h.x),br); s.r=mix(.9,.16+.1*h.y,br); s.h=mix(-.003,.0035*rm(d,.0,.012),br); float ck=step(.965,h.z)*br; s.a=mix(s.a,hx(0x8d8068),ck*.7); s.r=mix(s.r,.8,ck); s.a*=1.-.28*rm(cl+.2*fi,.0,.9);` },
   brick: { tile: 1.8, res: 2048, ao: 1.3, height: [-.014, .004], glsl: `
     vec2 g=uv*vec2(8,24); float row=floor(g.y); g.x+=.5*mod(row,2.); ivec2 id=ivec2(floor(g)); vec4 h=hs(id,ivec2(8,24),3); vec2 f=fract(g), m=vec2(.225,.075); vec2 q=(abs(f-.5)-.5)*m; q+=.0022*vec2(fbm(uv,34,5,1),fbm(uv,34,5,2)); float d=-max(q.x,q.y)-.0045; vec2 cr=max(q+vec2(.012),0.); d=min(d,.012-length(cr)-.0045+.0);
     float br=rm(d,-.0008,.0022); float cl=fbm(uv,3,5,4), fi=fbm(uv,120,4,5), mo=fbm(uv,22,5,6); vec3 bc=mix(mix(hx(0x623429),hx(0x86503c),h.x),mix(hx(0x43302b),hx(0x966a50),h.y),step(.72,h.z)); bc*=1.+.2*mo+.16*fi; bc=mix(bc,hx(0x33211d),rm(mo+h.w-.5,.45,1.)*.6);
