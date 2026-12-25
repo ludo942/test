@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 // Voices of the chase: the van around the listener, engines and tyres on the pursuers. Runs in place of the level's ambience.
 export function createChaseSound(ctx, chase) {
-  let eng = null, bed = {}, seen = new Map(), last = -9; const P = new THREE.Vector3(), { events } = ctx, clamp = THREE.MathUtils.clamp;
+  let eng = null, bed = {}, seen = new Map(), last = -9; const P = new THREE.Vector3(), { events } = ctx, clamp = (x, a = 0, b = 1) => THREE.MathUtils.clamp(x, a, b);
   const has = (n) => !!ctx.audio?.play && ctx.audio.sounds.includes(n);
   const once = (name, p, o = {}) => { if (chase.active && has(name)) ctx.audio.play(name, { position: p, ...o }); };
   events.on('chase:crash', (e) => { if (ctx.time - last < .07) return; last = ctx.time; once('chase.crash', e.point, { volume: clamp(e.speed / 9, .25, 1.4), rate: .85 + Math.random() * .3 }); });
