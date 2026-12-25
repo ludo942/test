@@ -39,6 +39,14 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Extra actions: `prone Z` `firemode B` `inspect I` `weapon1..4` `next/prev` wheel; double-tap sprint for tactical sprint; hold sprint while aiming to hold breath. Settings read: `sensitivity invertY adsToggle crouchToggle autoSprint aimAssist padSensitivity headBob cameraShake reducedMotion`.
 - Extra events: `player:stance{stance}` `player:slide{active,speed}` `player:mantle{vault,height,duration}` `player:footstep{surface,gait,foot,loudness,sprinting,point}` `player:land{speed,height,surface,damage}` `weapon:lower` `weapon:reloadStage{stage}` `weapon:reloadCancel{committed}` `weapon:reloadEnd` `weapon:firemode{mode}` `weapon:melee{duration}` `melee:hit` `melee:impact` `grenade:pin{fuse}` `grenade:bounce{point,speed,surface}`; `grenade:throw` also has `object body fuse`, `bullet:impact` also has `exit energy weapon`.
 
+## Opening chase
+`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original.
+- `road.js` path and pooled segments; `cars.js` driving, damage zones, crashes; `van.js`, `mate.js` the van and the companion (Sarcelle); `sound.js`; `index.js` director, gunmen, scripted jolts (`CUES`, by distance), handover.
+- `ctx.chase`: `active` `state` `beat` (= checkpoint 0..2) `progress` `left` (m) `tunnel` 0..1 `van` `mount` `marks` (living gunmen, with `aim`) `cars.list` `stats`; `start(checkpoint)` `skip()` `stop()` `raycast(o,d,max)`.
+- `ctx.player.mount` = `{ position, velocity, yaw, roll, pitch, limit }`, set with `player.mountOn(m)`, cleared by `teleport()`.
+- Events: `chase:start` `chase:beat{beat}` `chase:say{who,key}` (text `say.<key>`) `chase:hit` `chase:damage{car,zone}` `chase:tyre` `chase:fire` `chase:skid` `chase:crash{point,speed}` `chase:ram` `chase:wreck{car,why}` `chase:done`; `mission:goal{phase}`.
+- Mission: `match.start({ mode: 'mission', checkpoint })`, phases chase, square, arcades, hold; `match.goal` feeds the HUD. `node tools/chase.mjs` plays it.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.

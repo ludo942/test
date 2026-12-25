@@ -13,6 +13,7 @@ export function createHud(ctx, settings) {
     r('edge', h('canvas.edge')), r('hurt', h('div.hurt')),
     h('div.safe',
       h('div.top', r('comp', h('canvas.compass')), r('bear', h('div.bear'))),
+      r('say', h('div.say', r('sayW', h('b')), r('sayT', h('span')))),
       r('banner', h('div.banner', h('div.bn-clip', r('bnT', h('div.bn-t'))), r('bnL', h('i.bn-l')), r('bnS', h('div.bn-s')))),
       r('medal', h('div.medal', r('mdI', h('div.md-i')), h('div', r('mdT', h('b')), r('mdS', h('span'))))),
       h('div.match', r('mTitle', h('div.m-title')), h('div.m-row', r('mTime', h('div.m-time')), r('mSide', h('div.m-side'))),
@@ -71,6 +72,7 @@ export function createHud(ctx, settings) {
   events.on('enemy:fire', (e) => fired.set(e.enemy, ctx.time));
   events.on('player:damage', (e) => { hurtT.a = clamp(.35 + e.amount / 60, 0, .9); hurtT.play(); ghost.hold = .35; if (!e.from) return; let a = arcs.find((q) => q.life > 0 && Math.hypot(q.x - e.from.x, q.z - e.from.z) < 2.5) || arcs.reduce((p, q) => q.life < p.life ? q : p); a.x = e.from.x; a.z = e.from.z; a.life = 1.6; a.s = clamp(.8 + e.amount / 70, .8, 1.3); });
   events.on('grenade:throw', (e) => { if (e?.object) mineAt.set(e.object, ctx.time); });
+  const sayT = new Tween(2.8, (k) => { E.say.style.opacity = Math.min(1, k * 14, (1 - k) * 8); }, () => show(E.say, false)); events.on('chase:say', (e) => { text(E.sayW, e.who); text(E.sayT, t(`say.${e.key}`)); show(E.say, true); sayT.play(); }); events.on('chase:done', () => show(E.say, false)); show(E.say, false);
   events.on('match:banner', banner); events.on('match:medal', (e) => { mdQ.push(e.id); if (!mdOpen) nextMedal(); });
   events.on('match:score', (e) => points(e.points, t(`s.${e.reason}`))); events.on('match:feed', feedAdd);
 
@@ -107,8 +109,9 @@ export function createHud(ctx, settings) {
     const st = clamp(p.stamina ?? 1); if (st !== stamina) { stamina = st; move(E.stF, `scaleY(${st.toFixed(3)})`); move(E.stW, `translateY(${((1 - st) * 100).toFixed(1)}%)`); } alpha(E.gSt, p.stamina == null ? 0 : st < .995 ? 1 : .35);
   }
   function matchPanel(m) {
-    text(E.mTitle, t(`mode.${m.mode || 'holdout'}`)); const hold = (m.mode || 'holdout') === 'holdout'; show(E.mVs, !hold); show(E.mWave, hold);
-    if (hold) { const inter = m.phase === 'intermission'; text(E.mTime, inter ? clock(m.timeLeft) : t('hud.wave', { n: m.wave || 1 })); text(E.mSide, inter ? t('hud.next') : t('hud.left', { n: m.hostilesLeft ?? ctx.enemies.alive.length })); text(E.wvT, t('hud.redeploys')); const n = m.lives ?? 3, mx = m.maxLives ?? 3; if (E.wvP._n !== n) { E.wvP._n = n; E.wvP.replaceChildren(...Array.from({ length: mx }, (_, i) => h(i < n ? 'i.on' : 'i'))); } flag(E.mTime, 'warn', inter && m.timeLeft < 5); }
+    text(E.mTitle, t(`mode.${m.mode || 'holdout'}`)); const hold = (m.mode || 'holdout') === 'holdout', quest = m.mode === 'mission'; if (quest) { const g = m.goal; show(E.mVs, false); show(E.mWave, false); flag(E.mTime, 'warn', false); text(E.mTitle, t(`goal.${g.key}`)); text(E.mTime, g.km !== undefined ? t('u.km', { n: g.km.toFixed(1).replace('.', getLang() === 'fr' ? ',' : '.') }) : g.time !== undefined ? clock(g.time) : g.left !== undefined ? String(g.left) : t('u.m', { n: Math.round(g.m) })); text(E.mSide, g.left !== undefined ? t('goal.left') : ''); }
+    else show(E.mVs, !hold); if (!quest) show(E.mWave, hold);
+    if (quest) { /* drawn above */ } else if (hold) { const inter = m.phase === 'intermission'; text(E.mTime, inter ? clock(m.timeLeft) : t('hud.wave', { n: m.wave || 1 })); text(E.mSide, inter ? t('hud.next') : t('hud.left', { n: m.hostilesLeft ?? ctx.enemies.alive.length })); text(E.wvT, t('hud.redeploys')); const n = m.lives ?? 3, mx = m.maxLives ?? 3; if (E.wvP._n !== n) { E.wvP._n = n; E.wvP.replaceChildren(...Array.from({ length: mx }, (_, i) => h(i < n ? 'i.on' : 'i'))); } flag(E.mTime, 'warn', inter && m.timeLeft < 5); }
     else { text(E.mTime, clock(m.timeLeft)); flag(E.mTime, 'warn', m.timeLeft < 30); text(E.mSide, m.zone ? t('hud.moves', { n: clock(m.zone.left) }) : ''); for (const [k, v] of [['you', m.you], ['them', m.them]]) { text(E['bn' + k], t(`hud.${k}`)); text(E['bs' + k], String(Math.floor(v || 0))); move(E['bf' + k], `scaleX(${clamp((v || 0) / (m.limit || 1)).toFixed(3)})`); } }
     const list = m.streaks || []; let sig = m.streak || 0; for (const q of list) sig = sig * 4 + (q.ready ? 2 : 0) + (q.active ? 1 : 0); if (sig !== streakN) { streakN = sig; E.streaks.replaceChildren(...list.map((q) => h(`div.sk${q.ready ? '.ready' : ''}${q.active ? '.active' : ''}`, h('span', { html: icon(q.id) }), q.ready ? key(q.key) : h('b', `${Math.min(m.streak || 0, q.need)}/${q.need}`)))); }
   }

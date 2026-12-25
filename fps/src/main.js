@@ -14,6 +14,7 @@ import { createFx } from './fx/index.js';
 import { createAudio } from './audio/index.js';
 import { createUI } from './ui/index.js';
 import { createMatch } from './game/match.js';
+import { createChase } from './chase/index.js';
 
 const params = new URLSearchParams(location.search);
 const saved = (() => { try { return JSON.parse(localStorage.getItem('blacktide.settings') || '{}'); } catch { return {}; } })();
@@ -43,17 +44,19 @@ async function boot() {
   ctx.fx = await createFx(ctx);                       await step('player');
   ctx.player = await createPlayer(ctx);               await step('weapons');
   ctx.weapons = await createWeapons(ctx);             await step('enemies');
-  ctx.enemies = await createEnemies(ctx);             await step('match');
+  ctx.enemies = await createEnemies(ctx);             await step('chase');
+  ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
   ctx.match = await createMatch(ctx);
 
   ctx.update = (raw) => {
     const dt = Math.min(raw, 1 / 20) * ctx.timeScale; ctx.dt = dt; ctx.frame++;
     if (!ctx.paused) {
-      ctx.time += dt;
+      ctx.time += dt; ctx.chase.update(dt);
       ctx.player.update(dt); ctx.enemies.update(dt); ctx.physics.update(dt); ctx.weapons.update(dt);
       ctx.level.update?.(dt); ctx.fx.update(dt); ctx.match.update(dt);
     }
-    ctx.lighting.update(dt); ctx.audio.update(dt); ctx.ui.update(raw); ctx.input.endFrame();
+    ctx.lighting.update(dt); if (ctx.chase.active) ctx.pipeline.worldVelocity.set(0, 0, 0);   // the van really moves: only the speed streaks need its velocity
+    ctx.audio.update(dt); ctx.ui.update(raw); ctx.input.endFrame();
   };
   ctx.render = () => ctx.pipeline.render(ctx.dt || 1 / 60);
   const resize = () => { const a = innerWidth / innerHeight; ctx.camera.aspect = ctx.viewCamera.aspect = a; ctx.camera.updateProjectionMatrix(); ctx.viewCamera.updateProjectionMatrix(); ctx.pipeline.resize(innerWidth, innerHeight); };
