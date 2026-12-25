@@ -30,7 +30,7 @@ export async function createWeapons(ctx) {
     cancelReload,
     // One round, right now, if the weapon can fire.
     fire() { const g = gate(); if (g > ctx.time) return false; return shoot(ctx.time); },
-    melee() { if (!['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
+    melee() { if (player.mount || !['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
     resupplyOnSpawn: true,
     resupply() { for (const s of slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } w.grenades = FRAG.carry; },
     setLoadout(ids) { slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
@@ -97,7 +97,7 @@ export async function createWeapons(ctx) {
   }
   function release(speed, lift) {
     w.grenades--; const o = camera.position.clone(); player.aimDirection(fwd); right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); dir.copy(fwd).multiplyScalar(.45).addScaledVector(right, .12); const l = dir.length(), hit = physics.rayDistance(o, tmp.copy(dir).divideScalar(l), l + .06); o.addScaledVector(tmp, Math.max(0, Math.min(l, hit - .06)));
-    frags.throw(o, fwd.multiplyScalar(speed).addScaledVector(player.velocity, .6).add(tmp.set(0, lift, 0)), Math.max(.05, FRAG.fuse - w.cookTime));
+    frags.throw(o, fwd.multiplyScalar(speed).addScaledVector(player.velocity, player.mount ? 1 : .6).add(tmp.set(0, lift, 0)), Math.max(.05, FRAG.fuse - w.cookTime));
   }
   function endGrenade() { w.cooking = false; w.cookTime = 0; w.grenadePhase = null; enter('raise', w.current.def.raise * .6); }
 

@@ -1,0 +1,21 @@
+import { TAU, buf, svf, shape, drive, mix, normalize, burst, thump, ring, plate, grains, loopify } from './dsp.js';
+// Vehicles and the road. Loops are rendered at constant speed; the mixer bends their rate with the real one.
+const AR = 24000;
+// Firing pulses with a little cycle-to-cycle variation, through body resonances.
+function motor(r, f, secs, { n = 10, tilt = .8, uneven = .25, res = [[180, 2, 1]], grit = .3, rasp = 1.2 }) {
+  const X = .5, len = Math.ceil((secs + X) * AR), x = new Float32Array(len); let ph = 0, amp = 1, last = 0; const cyl = Array.from({ length: 4 }, () => 1 + (r() - .5) * uneven * 2);
+  for (let i = 0; i < len; i++) { ph += f / AR * (1 + .006 * Math.sin(TAU * i / AR * 1.7)); const c = Math.floor(ph); if (c !== last) { last = c; amp = cyl[c % 4] * (1 + (r() - .5) * .16); } const p = ph - c; let v = 0; for (let k = 1; k <= n; k++) v += Math.sin(TAU * k * p + k * .7) * Math.pow(k, -tilt); x[i] = v * amp * (.35 + .65 * Math.exp(-p * 3)); }
+  drive(x, rasp, .15); const y = new Float32Array(len); for (const [q, w, g] of res) { const z = x.slice(); svf(z, 'bp', q, w, AR); mix(y, z, g); } mix(y, x, .16); const m = r.noise(len); svf(m, 'bp', f * 7, .7, AR); shape(m, (s) => .6 + .4 * Math.sin(TAU * f * s), AR); mix(y, m, grit); return loopify(y, X, AR);
+}
+const hiss = (r, secs, f) => { const n = Math.ceil((secs + .6) * AR), x = r.noise(n); f(x, n); return loopify(x, .6, AR); };
+export { AR };
+export const ROAD = {
+  van: (r) => normalize([0, 1].map(() => { const e = motor(r, 82, 4, { n: 9, tilt: .7, uneven: .35, res: [[92, 1.6, 1.2], [235, 2.2, .7], [520, 1.6, .28]], grit: .22 }), b = hiss(r, 4, (x) => { svf(x, 'lp', 130, .8, AR); }), t = new Float32Array(e.length); mix(e, b, 2.2); for (let i = 0; i < 26; i++) burst(t, r() * 3.8, r, { dur: .05, tau: .008, type: 'bp', f: r.range(700, 2600), q: 3, amp: r.range(.03, .12), sr: AR }); mix(e, t, 1); return e; }), .8),
+  tyre: (r) => normalize([0, 1].map(() => { const a = hiss(r, 5, (x) => { svf(x, 'bp', 760, .45, AR); }), b = hiss(r, 5, (x) => { svf(x, 'hp', 3200, .6, AR); shape(x, (s) => .75 + .25 * Math.sin(s * 9.1) * Math.sin(s * 3.3), AR); }); mix(a, b, .5); return a; }), .7),
+  wind: (r) => normalize([0, 1].map(() => { const a = hiss(r, 6, (x) => { svf(x, 'bp', (s) => 330 + 120 * Math.sin(s * 2.1), .7, AR); shape(x, (s) => .6 + .25 * Math.sin(s * TAU * 9) * Math.sin(s * 1.9) + .2 * Math.sin(s * 1.3), AR); }), b = hiss(r, 6, (x) => { svf(x, 'lp', 90, .7, AR); }); mix(a, b, 1.8); return a; }), .7),
+  car: (r) => normalize([(() => { const e = motor(r, 118, 3, { n: 12, tilt: .55, uneven: .14, res: [[240, 2, 1], [610, 2.4, .7], [1350, 2, .3]], grit: .25, rasp: 1.8 }), b = hiss(r, 3, (x) => { svf(x, 'bp', 1500, .4, AR); }); mix(e, b, .5); return e; })()], .8),
+  moto: (r) => normalize([motor(r, 196, 3, { n: 14, tilt: .35, uneven: .08, res: [[420, 2.6, 1], [980, 2.4, .9], [2300, 2, .45]], grit: .2, rasp: 2.6 })], .8),
+  crash: (r) => { const x = buf(1.7); thump(x, 0, r, { f0: 150, f1: 42, tau: .13, amp: 1.2 }); burst(x, 0, r, { dur: .4, tau: .055, type: 'lp', f: 2600, amp: 1.1 }); ring(x, .002, plate(r, { f0: r.range(170, 260), n: 18, t60: .5, damp: .8 }), .5, r); ring(x, .05, plate(r, { f0: r.range(420, 640), n: 14, t60: .28 }), .3, r); grains(x, .02, r, { n: 70, dur: 1.1, f: [2400, 9000], tau: [.002, .012], amp: .35 }); grains(x, .05, r, { n: 24, dur: .8, f: [500, 2200], tau: [.004, .02], amp: .4 }); drive(x, 1.6); return normalize([x], .95); },
+  skid: (r) => { const D = 1.5, x = buf(D), n = r.noise(x.length), f0 = r.range(780, 1050); let p = 0; for (let i = 0; i < x.length; i++) { const s = i / 48000, f = f0 * (1 - .22 * s) * (1 + .02 * Math.sin(s * 61) + .012 * n[i]); p += TAU * f / 48000; x[i] = (Math.sin(p) + .5 * Math.sin(2 * p + 1) + .3 * Math.sin(3 * p)) * .4; } svf(n, 'bp', 1900, .8); mix(x, n, .5); shape(x, (s) => Math.min(1, s / .06) * Math.max(0, 1 - s / D) ** .7 * (.8 + .2 * Math.sin(s * 37))); return normalize([x], .85); },
+  pop: (r) => { const x = buf(.9); thump(x, 0, r, { f0: 260, f1: 70, tau: .05, amp: 1 }); burst(x, 0, r, { dur: .12, tau: .012, type: 'lp', f: 5200, amp: 1.2 }); burst(x, .02, r, { dur: .8, tau: .2, type: 'bp', f: 3400, q: .6, amp: .35 }); return normalize([x], .95); },
+};

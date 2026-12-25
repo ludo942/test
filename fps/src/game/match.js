@@ -7,6 +7,7 @@ import { WEAPONS } from '../weapons/defs.js';
 import { makeRng } from '../core/rng.js';
 import { t, className } from '../ui/strings.js';
 
+const MISSION = { id: 'mission' };
 const at = (s) => s.position || s;
 export async function createMatch(ctx) {
   const { events, player, enemies, nav, level } = ctx, V = new THREE.Vector3(), prompt = { id: '', key: 'F', k: 0 };
@@ -39,13 +40,13 @@ export async function createMatch(ctx) {
 
   Object.assign(m, {
     start(o = {}) {
-      const s = ctx.settings; rules = MODES.find((q) => q.id === (o.mode || s.mode)) || MODES[0]; m.mode = rules.id; m.difficulty = DIFFICULTY.find((q) => q.id === (o.difficulty || s.difficulty)) || DIFFICULTY[1]; clear(); scoring.reset(); streaks.reset(); Object.assign(m, { state: 'playing', phase: 'live', wave: 0, waves: rules.waves || 0, you: 0, them: 0, limit: rules.limit || 0, timeLeft: rules.time || 0, lives: rules.lives ?? 0, maxLives: rules.lives ?? 0 });
+      const s = ctx.settings; rules = o.mode === 'mission' ? MISSION : MODES.find((q) => q.id === (o.mode || s.mode)) || MODES[0]; m.mode = rules.id; zone.radius = MODES[2].radius; m.difficulty = DIFFICULTY.find((q) => q.id === (o.difficulty || s.difficulty)) || DIFFICULTY[1]; clear(); scoring.reset(); streaks.reset(); Object.assign(m, { state: 'playing', phase: 'live', wave: 0, waves: rules.waves || 0, you: 0, them: 0, limit: rules.limit || 0, timeLeft: rules.time || 0, lives: rules.lives ?? 0, maxLives: rules.lives ?? 0 });
       startAt = ctx.time; warned = 0; equip({ primary: o.primary || s.primary, secondary: o.secondary || s.secondary }); events.emit('match:start', { mode: m.mode, difficulty: m.difficulty.id }); respawn();
-      if (m.mode === 'holdout') m.next(); else { if (m.mode === 'anchorage') { zoneIx = 0; placeZone(); } banner(m.mode, { n: m.limit }); for (let i = 0; i < 3; i++) spawn(); }
+      if (m.mode === 'mission') { m.phase = 'chase'; m.checkpoint = o.checkpoint || 0; if (ctx.level.mood === 'night') { ctx.chase.start(m.checkpoint); if (!m.checkpoint) events.emit('match:banner', { title: t('goal.chase'), sub: '', now: true, dur: 2.4 }); } else street('square'); } else if (m.mode === 'holdout') m.next(); else { if (m.mode === 'anchorage') { zoneIx = 0; placeZone(); } banner(m.mode, { n: m.limit }); for (let i = 0; i < 3; i++) spawn(); }
     },
     next() { m.wave++; m.phase = 'live'; m.prompt = null; crate.hide(); took = 0; pending = waveSize(m.wave, m.difficulty); events.emit('match:banner', { title: t('b.wave', { n: m.wave }), sub: t('b.wave.s', { n: pending }), now: true, tone: 'hostile' }); for (let i = 0; i < 3 && pending; i++) { spawn(); pending--; } nextSpawn = ctx.time + 1.2; events.emit('match:wave', { wave: m.wave }); },
     end(result) {
-      if (m.state !== 'playing') return; outcome = result; m.state = 'ended'; m.prompt = null; m.respawnAt = 0; endAt = ctx.time + .75; ctx.timeScale = .3; events.emit('match:banner', { title: t(`b.${result}`), sub: '', now: true, dur: 3, tone: result === 'win' ? 'friend' : 'hostile' }); events.emit('match:end', { result, mode: m.mode });
+      if (m.state !== 'playing') return; outcome = result; m.state = 'ended'; m.prompt = null; m.respawnAt = 0; endAt = ctx.time + .75; ctx.timeScale = .3; events.emit('match:banner', { title: t(m.mode === 'mission' ? 'end.mission' : `b.${result}`), sub: '', now: true, dur: 3, tone: result === 'win' ? 'friend' : 'hostile' }); events.emit('match:end', { result, mode: m.mode });
     },
     quit() { if (m.state === 'playing') events.emit('match:quit', {}); clear(); ctx.timeScale = 1; m.state = 'menu'; if (!player.alive) player.respawn(); },
     summary(result = outcome || 'win') {
@@ -53,7 +54,7 @@ export async function createMatch(ctx) {
       return { result, mode: m.mode, difficulty: m.difficulty.id, score: m.score, kills: m.kills, deaths: m.deaths, shots: m.shots, hits: m.hits, accuracy: m.accuracy, headshots: m.headshots, bestStreak: m.bestStreak, time: ctx.time - startAt, wave: m.wave, waves: m.waves, you: Math.floor(m.you), them: Math.floor(m.them), medals: { ...scoring.medals }, weapon: scoring.weapon, xp: Math.max(0, sum + ex), parts, best: m.score };
     },
     props(on) { ring.group.visible = crate.group.visible = on; },
-    update(dt) { ring.update(dt, zone.state); crate.update(dt); if (m.state === 'ended') { if (ctx.time > endAt) { ctx.timeScale = 1; m.state = 'over'; const s = m.summary(); clear(); events.emit('match:summary', s); } return; } if (m.state !== 'playing') return; streaks.update(); reinforce(); if (m.respawnAt && ctx.time > m.respawnAt) { m.respawnAt = 0; respawn(); } modes[m.mode](dt); },
+    update(dt) { ring.update(dt, zone.state); crate.update(dt); if (m.state === 'ended') { if (ctx.time > endAt) { ctx.timeScale = 1; m.state = 'over'; const s = m.summary(); clear(); events.emit('match:summary', s); } return; } if (m.state !== 'playing') return; streaks.update(); reinforce(); if (m.respawnAt && ctx.time > m.respawnAt) { m.respawnAt = 0; if (m.mode === 'mission') retry(); else respawn(); } modes[m.mode](dt); },
   });
   function clear() { enemies.clear(); pending = 0; queue = []; crate.hide(); ring.hide(); m.zone = null; m.prompt = null; m.respawnAt = 0; }
   function reinforce() { while (queue.length && queue[0] <= ctx.time) { queue.shift(); spawn(); } }
@@ -64,7 +65,28 @@ export async function createMatch(ctx) {
   }
   function placeZone() { zone.position.copy(m.zones[zoneIx % m.zones.length]); zone.left = rules.move; zone.state = 'open'; zone.warned = false; m.zone = zone; ring.place(zone.position); events.emit('match:zone', { position: zone.position, radius: zone.radius }); }
   const inside = (p) => Math.hypot(p.x - zone.position.x, p.z - zone.position.z) < zone.radius && Math.abs(p.y - zone.position.y) < 2.4;
+  // ---- the mission: chase, then on foot through the square, the arcades and the cafe -------------------------------
+  let goalLeft = 0, retryAt = null;
+  const goal = (position, radius) => { zone.position.copy(position); zone.radius = radius; zone.state = 'open'; zone.left = 60; m.zone = zone; };
+  function street(phase) {
+    m.phase = phase; m.checkpoint = phase; ring.hide(); retryAt = { position: player.position.clone(), yaw: player.yaw }; goalLeft = 0; pending = phase === 'square' ? 6 : phase === 'arcades' ? 4 : 0; nextSpawn = ctx.time + (phase === 'square' ? 1.2 : 0);
+    if (phase === 'square') goal(m.zones[0], 9); else if (phase === 'arcades') goal(nav.closest(at(level.playerSpawns[0])) || at(level.playerSpawns[0]), 5); else { goal(m.zones[2 % m.zones.length], MODES[2].radius); goalLeft = 45; ring.place(zone.position); }
+    events.emit('match:banner', { title: t(`goal.${phase}`), sub: '', now: true, dur: 2.2 }); events.emit('mission:goal', { phase });
+  }
+  function retry() {
+    player.respawn(); resupply(); if (m.phase === 'chase') { ctx.chase.start(m.checkpoint); return; }
+    const r = retryAt, p = m.phase; enemies.clear(); street(p); player.teleport(r.position, r.yaw); retryAt = r;
+  }
+  events.on('chase:beat', (e) => { if (m.mode === 'mission') m.checkpoint = e.beat; }); events.on('chase:done', () => { if (m.mode === 'mission' && m.state === 'playing') { resupply(); player.health = player.maxHealth; scoring.add(500, 'chase'); street('square'); } }); events.on('chase:wreck', () => { if (m.mode === 'mission' && m.state === 'playing') scoring.add(150, 'wreck'); });
+  Object.defineProperty(m, 'goal', { get() { return m.phase === 'chase' ? { key: 'chase', km: ctx.chase.left / 1000 } : m.phase === 'hold' ? { key: 'hold', time: goalLeft } : m.phase === 'square' ? { key: 'square', left: pending + enemies.alive.length } : { key: 'arcades', m: player.position.distanceTo(zone.position) }; } });
   const modes = {
+    mission(dt) {
+      if (m.phase === 'chase') return; const here = player.alive && inside(player.position), cap = m.phase === 'hold' ? 5 : 4;
+      if (pending && ctx.time > nextSpawn && enemies.alive.length < cap) { spawn(); pending--; nextSpawn = ctx.time + (m.phase === 'hold' ? 2.4 : 1); }
+      if (m.phase === 'square') { if (!pending && !enemies.alive.length) { scoring.add(300, 'goal'); street('arcades'); } }
+      else if (m.phase === 'arcades') { if (here) { scoring.add(300, 'goal'); street('hold'); } }
+      else { let foes = 0; for (const e of enemies.list) if (e.alive && inside(e.position)) foes++; zone.state = here && foes ? 'contested' : here ? 'you' : 'open'; if (here && !foes) goalLeft = Math.max(0, goalLeft - dt); if (!pending) pending = 1; if (goalLeft <= 0) { scoring.add(500, 'goal'); m.end('win'); } }
+    },
     holdout(dt) {
       if (m.phase === 'live') {
         if (pending && ctx.time > nextSpawn && enemies.alive.length < waveCap(m.wave, m.difficulty)) { spawn(); pending--; nextSpawn = ctx.time + .9; }
@@ -87,7 +109,7 @@ export async function createMatch(ctx) {
   events.on('player:damage', (e) => { took += e.amount; });
   events.on('player:death', (e) => {
     if (m.state !== 'playing') return; scoring.down(); let out = false; if (m.mode === 'holdout') { m.lives--; out = m.lives < 0; m.lives = Math.max(0, m.lives); } if (m.mode === 'skirmish') m.them = Math.min(m.limit, m.them + rules.downCost);
-    const k = e?.enemy || (e?.from && killer?.position.distanceTo(e.from) < 4 ? killer : null), w = k?.weapon; const d = { name: k ? k.callsign || t('hud.them') : '', weapon: w?.name || className(w?.class || 'Assault rifle'), distance: k ? k.position.distanceTo(player.position) : 0, lives: m.lives, out, wait: 4.5 };
+    const k = e?.enemy || (e?.from && killer?.position.distanceTo(e.from) < 4 ? killer : null), w = k?.weapon; const d = { name: k ? k.callsign || t('hud.them') : '', weapon: w?.name || className(w?.class || 'Assault rifle'), distance: k ? k.position.distanceTo(player.position) : 0, lives: m.lives, out, wait: m.mode === 'mission' ? 2.2 : 4.5 };
     if (k) events.emit('match:feed', { a: d.name, b: t('feed.you'), weapon: w || { class: 'Assault rifle' }, mine: false }); events.emit('match:death', d);
     if (out) m.end('lose'); else { m.respawnAt = ctx.time + d.wait; if (m.mode === 'holdout' && m.lives === 0) banner('last'); }
   });
