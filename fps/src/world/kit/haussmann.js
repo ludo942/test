@@ -85,7 +85,7 @@ export function facade(b, K, a, c, o = {}) {
       const h = F[f], runs = []; let run = null;
       for (let i = 0; i < n; i++) {
         const X = -L / 2 + (i + .5) * w, op = open(i, f), wall = (hw, y0, y1, dep = .3, arch = 0) => b.add(holePrim(w, h, hw, y0, y1, dep, arch), S, b.xf([X, y, 0], {}), { uv: 'world' });
-        if (op && op !== 'blank') { wall(op.w, op.y0 || 0, op.y1, th, op.arch || 0); const s = (w - op.w) / 2, top = op.y1; for (const q of [-1, 1]) b.solid(s, h, th, X + q * (op.w + s) / 2, y, -th / 2, { cover: f === 0 }); b.solid(op.w, h - top, th, X, y + top, -th / 2); if (op.y0) b.solid(op.w, op.y0, th, X, y, -th / 2, { cover: true }); run = null; continue; }
+        if (op && op !== 'blank') { wall(op.w, op.y0 || 0, op.y1, th, op.arch || 0); const s = (w - op.w) / 2, top = op.y1; for (const q of [-1, 1]) { b.solid(s, h, th, X + q * (op.w + s) / 2, y, -th / 2, { nav: f > 0, cover: f === 0 }); if (!f) b.solid(s, h - .6, th, X + q * (op.w + s) / 2, y, -th / 2, { collide: false }); } b.solid(op.w, h - top, th, X, y + top, -th / 2, { nav: false }); if (op.y0) b.solid(op.w, op.y0, th, X, y, -th / 2, { cover: true }); run = null; continue; }
         if (!run) runs.push(run = [i, i + 1]); else run[1] = i + 1;
         if (op === 'blank') { b.add({ p: [-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: [0, 0, w, 0, w, h, 0, h], i: [0, 1, 2, 0, 2, 3] }, S, b.xf([X, y, 0], {}), { uv: 'world' }); continue; }
         if (f === 0 && o.ground !== 'none') {
@@ -102,7 +102,7 @@ export function facade(b, K, a, c, o = {}) {
           if (f > 1 && f !== 2 && !top && !far) b.noShadow(() => { b.add(stripPrim(ww + .1, [[.09, .1], [.09, .82]], 0, 0, .72), 'iron', b.xf([X, y, 0], {}), { uv: 'keep' }); });
         }
       }
-      for (const [i, j] of runs) b.solid((j - i) * w, h, th, -L / 2 + (i + j) / 2 * w, y, -th / 2, { nav: f === 0, cover: f === 0 });
+      for (const [i, j] of runs) { const lo = f ? h : h - .6, X = -L / 2 + (i + j) / 2 * w; b.solid((j - i) * w, lo, th, X, y, -th / 2, { nav: f === 0, cover: f === 0 }); if (!f) b.solid((j - i) * w, .6, th, X, y + lo, -th / 2, { nav: false }); } // nav gives walls a pointed top, which must stay under the floor above
       // ledges between floors, running balconies on the second and fifth
       if (f === 0) strip(S, [[0, h - .34], [.12, h - .3], [.2, h - .1], [.2, h], [0, h + .02]], { uv: 'world' }); else if (f < F.length - 1) strip(S, [[0, h + y - .16], [.09, h + y - .1], [.09, h + y], [0, h + y + .02]], { uv: 'world' });
       if ((f === 2 || f === 5 || (F.length < 6 && f === F.length - 1)) && !o.noBalc) { const d = f === 2 ? .82 : .62; strip(S, [[0, y - .2], [d - .1, y - .15], [d, y - .1], [d, y + .03], [0, y + .03]], { uv: 'world' }); rail(b, L, d - .06, y + .03, .92, m0, m1); if (!far && !low) for (let i = 0; i <= n; i++) b.box(S, [.2, .42, d * .7], [-L / 2 + i * w, y - .56, d * .3], { uv: 'world', c: .04 }); }
