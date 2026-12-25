@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Damage to moving vehicles, for weapons, charges and interface. Every answer is null or empty while no chase runs.
 const V3 = THREE.Vector3;
 export const DAMAGED = .8, CRITICAL = .36, CLOSE = 9;                   // engine share under which a car changes state; a wreck nearer than CLOSE is a close one
-export const BLAST = { vehicle: 2.6, chain: 1.2, direct: 1.25, boss: .55, splash: 1.1 };   // multipliers of blast damage: a grenade, a burning car, a direct hit; share of the boss engine one direct charge always takes; a neighbour of a rocket or charge
+export const BLAST = { vehicle: 2.6, chain: 1.2, direct: 1.25, boss: .55, splash: 1.1, limit: .72 };   // multipliers of blast damage: a grenade, a burning car, a direct hit; share of the boss engine one direct charge always takes; a neighbour of a rocket or charge, and the share of its engine such a splash may take
 
 export function createVehicles(ctx) {
   const { events } = ctx, anchors = [], A = new V3(), B = new V3(), Z = new V3(0, 0, 1), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new V3(1, 1, 1), weak = { position: new V3(), health: 1, kind: 'engine' };
@@ -24,7 +24,7 @@ export function createVehicles(ctx) {
       for (const c of cars()) {
         if (c.blown) continue; const d = c === direct ? 0 : Math.max(0, reach(c, point) - .3); if (d >= radius) continue;
         let n = Math.pow(1 - Math.max(0, d - inner) / (radius - inner), 1.35) * damage * (source === 'chase' ? BLAST.chain : heavy && c !== direct ? BLAST.splash : BLAST.vehicle); const struck = c === direct && heavy;
-        if (struck) n = Math.max(n * BLAST.direct, c.spec.engine * (c.spec.boss ? BLAST.boss : 1.05)); if (n >= 5) hit.push([c, n, struck]);
+        if (heavy && !struck && d > 1) n = Math.min(n, c.spec.engine * BLAST.limit); if (struck) n = Math.max(n * BLAST.direct, c.spec.engine * (c.spec.boss ? BLAST.boss : 1.05)); if (n >= 5) hit.push([c, n, struck]);
       }
       for (const [c, n, struck] of hit) { A.copy(c.pos); A.y += .7; B.subVectors(A, point).normalize(); ctx.chase.cars.damage(c, c.zones[0], n, { kind: 'explosion', by, source, struck, spot: struck ? point : null, point: A.clone(), direction: B.clone() }); }
       return hit.length;
