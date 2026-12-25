@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Le temple du jaguar d'or</title>
-<meta name="claude:search" content="Jeu d'aventure 3D à la troisième personne, dans l'esprit de Tomb Raider, qui se passe dans une jungle et une pyramide du Mexique. On choisit Jaguar ou Quetzal, puis on saute, grimpe, évite des pièges, résout une énigme à deux et fuit une boule de pierre. Ambiance coucher de soleil rose, clavier ou tactile.">
+<meta name="claude:search" content="Jeu d'aventure 3D à la troisième personne, dans l'esprit de Tomb Raider, qui se passe au Mexique, en sept chapitres : jungle, cénote, pyramide, tyrolienne, cité de nuit, combat contre un gardien de pierre. On choisit Jaguar ou Quetzal, on saute, grimpe, roule et résout des énigmes à deux. Ambiance coucher de soleil rose, clavier ou tactile.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Familjen+Grotesk:wght@500;700&display=swap">
 <style>
@@ -35,17 +35,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-off
 .outils{display:flex;gap:8px;pointer-events:auto}.outils button{padding:0 14px;background:#2a1030b3;border-radius:4px;font-size:14px}
 #dit{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));padding:10px 16px;background:var(--creme);color:var(--nuit);border-radius:4px;font-weight:700;text-align:center;transition:opacity .3s;opacity:0}#dit.vu{opacity:1}
 #alerte{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px #d3142a;opacity:0;transition:opacity .4s}
-#tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:196px;height:200px;pointer-events:none}
+#tact{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:250px;height:200px;pointer-events:none}
 #tact button{position:absolute;border-radius:50%;pointer-events:auto;background:#2a1030a6;border:2px solid #fff3dc99;font-size:14px;touch-action:none;padding:0}
 #bS{right:0;bottom:0;width:98px;height:98px;background:#e4007ccc!important;font-size:17px!important}#bA{right:104px;bottom:4px;width:78px;height:78px}#bP{right:8px;bottom:108px;width:74px;height:74px}#bC{right:92px;bottom:92px;width:66px;height:66px}
 #bA.actif{background:var(--or)!important;color:var(--nuit)}
 #manche{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #fff3dc88;background:#2a103055}#manche i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--creme)}
+#bR{right:178px;bottom:0;width:66px;height:66px}
+#sous{position:absolute;left:50%;bottom:max(7%,26px);transform:translateX(-50%);margin:0;width:max-content;max-width:min(640px,calc(100% - 40px));text-align:center;font-size:18px;text-shadow:0 1px 3px #000,0 0 12px #000;opacity:0;transition:opacity .25s}#sous.vu{opacity:1}#sous b{color:var(--or)}
+#chap{position:absolute;left:50%;top:32%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .8s;text-shadow:0 2px 24px #000a;width:92%}#chap.vu{opacity:1}#chap small{display:block;font-size:18px;font-weight:700}#chap span{font:400 clamp(32px,8vw,64px)/1.05 "Bowlby One",Impact,sans-serif}
+#hud::before,#hud::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s}#hud::before{top:0}#hud::after{bottom:0}#hud.film::before,#hud.film::after{height:11%}#hud.film::after{content:"Espace ou toucher l’écran pour passer";box-sizing:border-box;padding:10px 16px;text-align:right;font-size:14px;color:#fff3dccc}#hud.film>#haut,#hud.film>#tact,#hud.film>#aide,#hud.film>#dit,#hud.film>#manche{visibility:hidden}
+@media(pointer:coarse){#sous{bottom:236px;font-size:16px}#hud.film #sous{bottom:13%}}
 #aide{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:14px;font-size:14px;text-shadow:0 1px 5px #000c}
 #voile{position:fixed;inset:0;background:#160819;opacity:0;pointer-events:none;transition:opacity .28s}
 .boite{position:fixed;inset:0;display:grid;place-items:center;background:#1c0822b8;padding:16px;overflow:auto}
 .boite>div{width:min(520px,100%);background:var(--nuit);border-radius:4px;padding:24px;display:grid;gap:14px;border-top:10px solid var(--rose)}
 .boite h2{font-size:clamp(26px,6vw,38px)}.boite p{margin:0}.actions{display:flex;flex-wrap:wrap;gap:10px}
-#fin{place-items:end center;background:linear-gradient(#0000 30%,#1c0822b8)}#fin>div{background:#2a1030ee}#fin img{width:100%;max-height:34vh;object-fit:cover;object-position:50% 45%;border:8px solid var(--creme);transform:rotate(-1.2deg)}
+#suite{background:#2a1030d9;min-height:48px;font-size:17px;font-weight:700}@media(min-aspect-ratio:13/10){#fin{justify-items:start!important;padding-left:5vw!important}}#fin{place-items:end center;background:linear-gradient(#0000 30%,#1c0822b8)}#fin>div{background:#2a1030ee}#fin img{width:100%;max-height:34vh;object-fit:cover;object-position:50% 45%;border:8px solid var(--creme);transform:rotate(-1.2deg)}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}#stats div{display:flex;flex-direction:column-reverse}#stats dd{margin:0;font:400 24px/1.1 "Bowlby One",Impact,sans-serif;color:var(--or)}#stats dt{font-size:14px}
 dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:15px}.touches dt{font-weight:700;color:var(--or)}.touches dd{margin:0}
 #charge{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--nuit);gap:10px;padding:20px}
@@ -56,25 +61,25 @@ dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;fon
 <canvas id="c" aria-label="Scène de jeu"></canvas>
 <div id="voile"></div>
 <section id="menu" hidden>
-  <header><h1>Le temple du jaguar d’or</h1><p>Jungle, cénote et pyramide : qui mène l’expédition ?</p></header>
+  <header><h1>Le temple du jaguar d’or</h1><p>Jungle, pyramide et cité cachée : qui mène l’expédition ?</p></header>
   <div id="pied"><div id="choix"></div>
-    <div id="ligne"><input id="prenom" maxlength="14" autocomplete="off" aria-label="Prénom de l’aventurier choisi"><button class="plein" id="go">Partir à l’aventure</button></div></div>
+    <button class="nu" id="suite" hidden></button><div id="ligne"><input id="prenom" maxlength="14" autocomplete="off" aria-label="Prénom de l’aventurier choisi"><button class="plein" id="go">Partir à l’aventure</button></div></div>
 </section>
 <section id="hud" hidden>
   <div id="alerte"></div>
   <div id="haut"><div><div id="vie" role="img"></div><div id="butin"><span><i></i><b id="nP">0</b></span><span><i class="j"></i><b id="nM">0/5</b></span></div></div>
     <div class="outils"><button id="son" aria-pressed="true">Son : oui</button><button id="pause">Pause</button></div></div>
-  <div id="dit" role="status"></div><div id="manche" hidden><i></i></div>
-  <div id="aide">Flèches ou ZQSD : bouger · Espace : sauter · E : agir · F : attends ou viens · C : changer · souris : caméra</div>
-  <div id="tact" hidden><button id="bC">Changer</button><button id="bP">Attends</button><button id="bA">Agir</button><button id="bS">Sauter</button></div>
+  <div id="dit" role="status"></div><div id="chap" role="status"></div><p id="sous" role="status"></p><div id="manche" hidden><i></i></div>
+  <div id="aide">Flèches ou ZQSD : bouger · Espace : sauter · Maj : rouler · E : agir · F : attends ou viens · C : changer · souris : caméra</div>
+  <div id="tact" hidden><button id="bR">Rouler</button><button id="bC">Changer</button><button id="bP">Attends</button><button id="bA">Agir</button><button id="bS">Sauter</button></div>
 </section>
 <section id="pauseB" class="boite" hidden><div><h2>Pause</h2>
-  <dl class="touches"><dt>Bouger</dt><dd>flèches ou ZQSD, manche à gauche sur téléphone</dd><dt>Sauter</dt><dd>espace ; près d’un rebord, on s’y accroche et on grimpe tout seul</dd><dt>Agir</dt><dd>E : tourner une stèle, prendre l’idole</dd><dt>Attends, viens</dt><dd>F : votre partenaire reste sur place ou vous rejoint</dd><dt>Changer</dt><dd>C : prendre le contrôle de l’autre</dd><dt>Caméra</dt><dd>glisser à la souris ou au doigt, à droite</dd></dl>
-  <div class="actions"><button class="plein" id="reprendre">Reprendre</button><button class="nu" id="recom">Dernier point de passage</button><button class="nu" id="quitter">Choix du personnage</button></div></div></section>
+  <dl class="touches"><dt>Bouger</dt><dd>flèches ou ZQSD, manche à gauche sur téléphone</dd><dt>Sauter</dt><dd>espace ; près d’un rebord, on s’y accroche et on grimpe tout seul</dd><dt>Rouler</dt><dd>Maj ou X : esquive, on ne peut pas être blessé pendant la roulade</dd><dt>Agir</dt><dd>E : tourner une stèle ou un miroir, saisir la tyrolienne</dd><dt>Attends, viens</dt><dd>F : votre partenaire reste sur place ou vous rejoint</dd><dt>Changer</dt><dd>C : prendre le contrôle de l’autre</dd><dt>Manette</dt><dd>reconnue si votre navigateur l’autorise</dd><dt>Caméra</dt><dd>glisser à la souris ou au doigt, à droite</dd></dl>
+  <div class="actions"><button class="nu" id="qual">Image</button></div><div class="actions"><button class="plein" id="reprendre">Reprendre</button><button class="nu" id="recom">Dernier point de passage</button><button class="nu" id="quitter">Choix du personnage</button></div></div></section>
 <section id="fin" class="boite" hidden><div><h2 id="finT">Sortis vivants !</h2><img id="photo" src="souvenir.jpg" alt="Illustration souvenir : le couple au bord de l’eau, au coucher du soleil"><dl id="stats"></dl><p id="finP"></p>
   <div class="actions"><button class="plein" id="encore">Rejouer</button></div></div></section>
 <div id="charge"><h2>Le temple du jaguar d’or</h2><p id="chargeT">On taille les pierres du temple…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/visages.js"></script><script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
+<script src="js/visages.js"></script><script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/rendu.js"></script><script src="js/cite.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
 </body>
 </html>
