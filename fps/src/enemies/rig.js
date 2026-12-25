@@ -31,9 +31,9 @@ export function prepare(model) {
 }
 // How each kind carries itself when it is not firing: width and stagger of the feet, knee sink, lean, hip sway, and how the rifle hangs. port > 0 holds it across the chest.
 const STANCE = {
-  rifle: { width: 1.05, stag: .02, sink: .045, lean: .06, sway: .055, blade: -.1, low: [.42, -.7, .16], drop: .05, port: 0, head: [.22, -.03, .05] },
-  breach: { width: 1.5, stag: .1, sink: .105, lean: .17, sway: .02, blade: -.2, low: [.1, -.42, 0], drop: .035, port: 0, head: [0, -.08, -.04] },
-  marks: { width: .92, stag: -.03, sink: .02, lean: -.01, sway: .085, blade: .12, low: [.5, -.5, .1], drop: .06, port: 1, head: [-.3, .02, -.07] },
+  rifle: { width: 1.36, stag: .07, sink: .06, lean: .1, sway: .075, blade: -.2, low: [.42, -.7, .16], drop: .05, port: 0, head: [.22, -.03, .05] },
+  breach: { width: 1.62, stag: .1, sink: .105, lean: .17, sway: .02, blade: -.2, low: [.1, -.42, 0], drop: .035, port: 0, head: [0, -.08, -.04] },
+  marks: { width: 1.16, stag: -.06, sink: .03, lean: .01, sway: .1, blade: .12, low: [.5, -.5, .1], drop: .06, port: 1, head: [-.3, .02, -.07] },
 };
 const Spring = () => ({ x: V(), v: V(), step(dt, k = 130, z = 15) { this.v.addScaledVector(this.x, -k * dt).multiplyScalar(Math.exp(-z * dt)); this.x.addScaledVector(this.v, dt); } });
 
@@ -87,11 +87,11 @@ export class Rig {
     // ---- hips --------------------------------------------------------------------------------------------------------------------------
     a.lerpVectors(w0.hp, w1.hp, wu); b.lerpVectors(r0.hp, r1.hp, ru); a.lerp(b, run);  const breathe = Math.sin(this.t * 1.7), H0 = S.H[0].y, hy = H0 + lerp(-.034 - sty.sink * (1 - kneel) - .045 * this.aim * (1 - kneel) - kneel * (.555 + .075 * this.tuck) + breathe * .003, a.y - .02 - cr * .24, mv) - this.knee; this.hipY = this.hipY ? damp(this.hipY, hy, mv > .5 ? 30 : 9, dt) : hy;
     const py = damp(this.py ?? this.pos.y, this.pos.y, 12, dt); this.py = Math.abs(py - this.pos.y) > .6 ? this.pos.y : py; let cy = Math.cos(hipYaw), sy = Math.sin(hipYaw); const hx = a.x * mv + this.lean * .16 + sty.sway * wt * loose, hz = a.z * mv - .02 * this.aim * (1 - mv) - kneel * .02; P[0].set(this.pos.x + hx * cy + hz * sy, this.py + this.hipY, this.pos.z - hx * sy + hz * cy);
-    q.copy(w0.hq).slerp(w1.hq, wu); q2.copy(r0.hq).slerp(r1.hq, ru); q.slerp(q2, run); euler(Q[0], hipYaw).multiply(q); euler(q2, this.yaw - .3 - .1 * kneel, -.05 - kneel * .06 - .06 * cr, this.lean * -.08 + .075 * wt * idle); Q[0].slerp(q2, 1 - mv);
+    q.copy(w0.hq).slerp(w1.hq, wu); q2.copy(r0.hq).slerp(r1.hq, ru); q.slerp(q2, run); euler(Q[0], hipYaw).multiply(q); euler(q2, this.yaw - .3 - .1 * kneel, -.05 - kneel * .06 - .06 * cr, this.lean * -.08 + .105 * wt * idle); Q[0].slerp(q2, 1 - mv);
     let ex = 0; for (let s = 0; s < 2; s++) { const L = S.legs[s], f = this.feet[s]; t1.copy(S.off[L.up]).applyQuaternion(Q[0]).add(P[0]); t2.copy(L.ball).applyQuaternion(f.q); (f.an ||= V()).copy(f.cur).sub(t2); const h = Math.hypot(t1.x - f.an.x, t1.z - f.an.z), mx = (L.l1 + L.l2) * .992, v = Math.sqrt(Math.max(.01, mx * mx - h * h)); ex = Math.max(ex, t1.y - f.an.y - v); } this.slack = damp(this.slack, Math.max(0, Math.min(.35, ex)), 28, dt); P[0].y -= Math.max(this.slack, Math.min(.35, ex));
     // ---- torso and head ----------------------------------------------------------------------------------------------------------------
     const aw = this.aim, cw = this.carry, ch = this.chest.x, blade = lerp(lerp(-.30 + sty.blade - .05 * wt, -.44, aw), .06, cw); q.copy(w0.sp).slerp(w1.sp, wu); q2.copy(r0.sp).slerp(r1.sp, ru); q.slerp(q2, run); q2.identity(); q.slerp(q2, 1 - mv * lerp(.35, .8, cw));
-    const lean = lerp(lerp(.06 + sty.lean, .22, aw) + cr * .1 + .38 * this.tuck * kneel, .22, cw) + .012 * breathe - .05 * this.hurt; euler(qc, wrap(this.aimYaw - this.yaw) * lerp(1, .25, cw) + this.yaw + blade + ch.y * .06, -lean + this.aimPitch * .45 * (1 - cw) + ch.x * .075, -this.lean * .3 + ch.z * .07 - .085 * wt * idle); qc.multiply(q);
+    const lean = lerp(lerp(.06 + sty.lean, .22, aw) + cr * .1 + .38 * this.tuck * kneel, .13, cw) + .012 * breathe - .05 * this.hurt; euler(qc, wrap(this.aimYaw - this.yaw) * lerp(1, .25, cw) + this.yaw + blade + ch.y * .06, -lean + this.aimPitch * .45 * (1 - cw) + ch.x * .075, -this.lean * .3 + ch.z * .07 - .115 * wt * idle); qc.multiply(q);
     const O = S.order; for (let k = 0; k < 3; k++) { const i = O[k]; Q[i].copy(Q[0]).slerp(qc, [.3, .66, 1][k]); this.fk(i); }
     const hs = this.head.x; euler(q2, this.aimYaw + hs.y * .07 + (sty.head[0] + this.look) * idle, this.aimPitch * .85 * (1 - cw * .5) - .07 * aw + (sty.head[1] - .05) * idle - .12 * this.tuck + hs.x * .08 + ch.x * .03, -.17 * aw * (1 - cw) + hs.z * .07 - this.lean * .1 + sty.head[2] * idle); Q[O[3]].copy(Q[O[2]]).slerp(q2, .5).multiply(q3.setFromAxisAngle(X, -.3 * aw - .12)); this.fk(O[3]); Q[O[4]].copy(q2); this.fk(O[4]);
     // ---- weapon: shouldered, low ready and port arms, each solved from the chest --------------------------------------------------------

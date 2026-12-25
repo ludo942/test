@@ -10,7 +10,7 @@ export function boneOwners(sh) {
 }
 // front and back extents of the kit worn on pelvis and chest, so a body lies on its pack instead of sinking through it
 export function bulk(md) {
-  const g = md.lods[md.lods.length - 1].attributes, sh = md.shared, z = [[], []]; for (let i = 0; i < g.position.count; i++) { const k = sh.owners[g.skinIndex.getX(i)]; if (k < 2) z[k].push(g.position.getZ(i) - sh.H[sh.ix[k ? 'Spine1' : 'Hips']].z); } return z.map((a) => { a.sort((x, y) => x - y); return [a[Math.floor(a.length * .12)], a[Math.floor(a.length * .88)]]; });
+  const g = md.geometry.attributes, far = md.lods[md.lods.length - 2], sh = md.shared, z = [[], []]; for (let i = far.v0; i < far.v1; i++) { const k = sh.owners[g.skinIndex.getX(i)]; if (k < 2) z[k].push(g.position.getZ(i) - sh.H[sh.ix[k ? 'Spine1' : 'Hips']].z); } return z.map((a) => { a.sort((x, y) => x - y); return [a[Math.floor(a.length * .12)], a[Math.floor(a.length * .88)]]; });
 }
 export class Ragdoll {
   constructor(ctx, rig, vel, hit) {

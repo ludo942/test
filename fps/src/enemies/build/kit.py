@@ -11,7 +11,7 @@ def smooth(o, it, fac=.5, keep_boundary=True):
     bm = bmesh.new(); bm.from_mesh(o.data); vs = [v for v in bm.verts if not (keep_boundary and v.is_boundary)]
     for _ in range(it): bmesh.ops.smooth_vert(bm, verts=vs, factor=fac, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(o.data); bm.free(); return o
-def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, folds.slim(n, v), f)
+def loadcloth(n): v, f = pickle.load(open(f'{WORK}/cloth_{n}.pkl', 'rb')); return obj(n, folds.slim(n, v, f), f)
 def cutz(o, lo=-9, hi=9):
     bm = bmesh.new(); bm.from_mesh(o.data)
     for z, n in ((lo, -1), (hi, 1)):
@@ -39,9 +39,11 @@ def two(o, main, other, mask):
     """Two materials on one form, split by mask(face centres, normals)."""
     o.data.materials.clear(); o.data.materials.append(mat(main)); o.data.materials.append(mat(other)); n = len(o.data.polygons); c = np.empty(n * 3); o.data.polygons.foreach_get('center', c); nn = np.empty(n * 3); o.data.polygons.foreach_get('normal', nn); o.data.polygons.foreach_set('material_index', np.asarray(mask(c.reshape(-1, 3), nn.reshape(-1, 3)), np.int32)); return (None, o)
 ss = smoothstep
-def molle(P, z0, z1, pitch=.038, h=.025, up=.0017, tack=.038):
+def assign(o, name, mask):                              # paints an extra material onto the masked faces
+    me = o.data; q = np.empty(len(me.polygons) * 3); me.polygons.foreach_get('center', q); q = q.reshape(-1, 3); mi = np.empty(len(q), np.int32); me.polygons.foreach_get('material_index', mi); me.materials.append(mat(name)); mi[mask(q)] = len(me.materials) - 1; me.polygons.foreach_set('material_index', mi); return o
+def molle(P, z0, z1, pitch=.038, h=.025, up=.0030, tack=.038):
     z = P[:, 2]; f = ((z - z0) / pitch) % 1 * pitch; on = ss(0, .0012, f) * (1 - ss(h - .0012, h, f)) * (z > z0) * (z < z1); t = np.abs(((P[:, 0] / tack) % 1) - .5) * 2; return on * up * (1 + .9 * (1 - t ** 6) * .8), on > .5
-def seam(P, H, inset=.007, depth=.0012, w=.0016, axes=(0, 2)):
+def seam(P, H, inset=.007, depth=.0022, w=.0021, axes=(0, 2)):
     d = np.minimum(H[axes[0]] - np.abs(P[:, axes[0]]), H[axes[1]] - np.abs(P[:, axes[1]])); return -depth * np.exp(-((d - inset) / w) ** 2) + depth * .5 * np.exp(-((d - inset * .45) / (inset * .4)) ** 2)
 def pouch(size, puff=.006, mats=('cordura', 'webbing'), flap=.0, webs=0, wr=.0016, seed=0, r=.007, taper=0, n=2):
     """Sewn pouch: front is -Y, back flat at y=+d/2."""
@@ -52,7 +54,7 @@ def pouch(size, puff=.006, mats=('cordura', 'webbing'), flap=.0, webs=0, wr=.001
         def h(P, N):
             o = fbm(P, 38, 3, seed) * wr + fbm(P * [1, 1, 2.2], 14, 2, seed + 5) * wr * 1.4; fr = (N[:, 1] < -.5); o += seam(P, H) * fr + seam(P, H, axes=(1, 2)) * (np.abs(N[:, 0]) > .5)
             if flap: z = H[2] - flap; o += fr * (.0022 * ss(z, z + .0015, P[:, 2]) - .0008 * np.exp(-((P[:, 2] - z) / .0018) ** 2))
-            if webs: a, _ = molle(P, -H[2] * .78, -H[2] * .78 + webs * .038, up=.0014); o += fr * a
+            if webs: a, _ = molle(P, -H[2] * .78, -H[2] * .78 + webs * .038, up=.0026); o += fr * a
             return o
         o = softbox(size, r, tuple(max(4, int(x / .0032)) for x in size) if hi else (n, 1, n), 4 if hi else 1, d, h if hi else None)
         return o, H
@@ -130,9 +132,9 @@ def boots(k, m='leather'):
             if hi:
                 for i, (l, q) in enumerate(laces):
                     if l is None or q is None: continue
-                    mid = (l + q) / 2; hh, nn = SS.near(mid); r.append(('lace', tube([l, hh + nn * .003, q], .0021, 8, 8)))
-                    if i + 1 < len(laces) and laces[i + 1][1] is not None: r.append(('lace', tube([l, SS.near((l + laces[i + 1][1]) / 2)[0] + SS.near((l + laces[i + 1][1]) / 2)[1] * .003, laces[i + 1][1]], .0019, 8, 8)))
-                    for p in (l, q): e, en = SS.near(p); r.append(('steel', lathe([(-.001, .0036), (.0012, .004), (.0018, .0028)], 10, e, 'z')))
+                    mid = (l + q) / 2; hh, nn = SS.near(mid); r.append(('elastic', tube([l, hh + nn * .0045, q], .0034, 8, 8)))
+                    if i + 1 < len(laces) and laces[i + 1][1] is not None: r.append(('elastic', tube([l, SS.near((l + laces[i + 1][1]) / 2)[0] + SS.near((l + laces[i + 1][1]) / 2)[1] * .0045, laces[i + 1][1]], .0032, 8, 8)))
+                    for p in (l, q): e, en = SS.near(p); r.append(('steel', lathe([(-.001, .005), (.0022, .0055), (.003, .004)], 10, e, 'z')))
             return r
         from scipy.spatial import ConvexHull
         low = co(up); low = low[low[:, 2] < .05][:, :2]; hv = low[ConvexHull(low).vertices]; c = hv.mean(0); ang = np.linspace(0, 2 * np.pi, 41)[:-1]; rr = []
@@ -150,7 +152,9 @@ def boots(k, m='leather'):
                 return [('rubber', x) for x in r]
             return [('rubber', o)]
         bpy.data.objects.remove(up); fw = {s + 'Foot': 1}
-        k.add(s + 'Boot', 'boot' + s, [(m, o)] + mk(True), 1500); k.add(s + 'Sole', 'boot' + s, sole)
+        # suede vamp and heel, dark nylon quarters and tongue, rubber toe bumper
+        o.data.materials.clear(); o.data.materials.append(mat(m)); assign(o, 'bungee', lambda c: (c[:, 2] > .088 + .03 * ss(.17, .11, c[:, 1] - toe)) & (c[:, 1] - toe > .1) & (c[:, 1] - toe < .262) & (np.abs(c[:, 1] - toe - .2) > .011) | (np.abs(c[:, 0] - cx(c[:, 1])) < .015) & (c[:, 1] - toe > .088) & (c[:, 1] - toe < .2) & (c[:, 2] > .06)); assign(o, 'rubber', lambda c: (c[:, 1] - toe < .05) & (c[:, 2] < .052) | (c[:, 1] - toe > .262) & (c[:, 2] < .06))
+        k.add(s + 'Boot', 'boot' + s, [(None, o)] + mk(True), 1500); k.add(s + 'Sole', 'boot' + s, sole)
 
 # ---- limbs and belt ----------------------------------------------------------------------------------------------------
 def strap(k, name, w, S, c, axis, R, width=.03, thick=.0028, off=.003, n=48, m='webbing', step=4, ref=None, bk=None):
@@ -198,7 +202,7 @@ YF, YB, ZC, CF, CB = -.176, .1, 1.283, 1.5, 1.25
 def onfront(x, z, d): t = math.atan(2 * CF * x); return np.array([x, YF - .0175 + CF * x * x, z]) + np.array([math.sin(t), -math.cos(t), 0]) * (d / 2 + .001), (0, 0, math.degrees(t))
 def onback(x, z, d): t = math.atan(2 * CB * x); return np.array([x, YB + .0165 - CB * x * x, z]) + np.array([math.sin(t), math.cos(t), 0]) * (d / 2 + .001), (0, 0, 180 - math.degrees(t))
 def carrier(k, S, side='webbing', thick=.034, cord='cordura'):
-    sz = np.array((.292, thick, .355)); H = sz / 2; tp = lambda z: 1 - .36 * ss(.075, .178, z) - .05 * ss(-.12, -.178, z)
+    sz = np.array((.316, thick, .36)); H = sz / 2; tp = lambda z: 1 - .36 * ss(.075, .178, z) - .05 * ss(-.12, -.178, z)
     def bag(front):
         def make(hi):
             def h(P, N):
@@ -222,8 +226,8 @@ def carrier(k, S, side='webbing', thick=.034, cord='cordura'):
         pts = [np.array([sx * .088, YF + .012, 1.435])]; nr = [np.array([0, -1, .1])]
         for y in np.linspace(-.105, .075, 9): h, n = S['shirt'].ray((sx * .095, y, 1.8), (0, 0, -1)); pts.append(h + [0, 0, .005]); nr.append(n)
         pts.append(np.array([sx * .088, YB - .004, 1.435])); nr.append(np.array([0, 1, .1])); p = spline(pts, 40); nn = spline(nr, 40); p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
-        k.add(f'shoulder{sx}', {'Spine2': .92, s_(sx) + 'Shoulder': .08}, lambda hi, p=p, nn=nn: [(cord, ribbon(p[::1 if hi else 4], nn[::1 if hi else 4], .062, .016, k=2 if hi else 1)), ('webbing', ribbon(p[::1 if hi else 4] + nn[::1 if hi else 4] * .0155, nn[::1 if hi else 4], .038, .003, k=2 if hi else 1, ridges=7))])
-        q, qn = p[6] + nn[6] * .019, nn[6]; pit = math.degrees(math.atan2(-qn[1], qn[2])); k.add(f'sbuckle{sx}', {'Spine2': 1}, at(lambda hi: buckle(hi, .036), q, (pit - 90, 0, 0)))
+        k.add(f'shoulder{sx}', {'Spine2': .92, s_(sx) + 'Shoulder': .08}, lambda hi, p=p, nn=nn: [(cord, ribbon(p[::1 if hi else 4], nn[::1 if hi else 4], .078, .021, k=2 if hi else 1)), ('webbing', ribbon(p[::1 if hi else 4] + nn[::1 if hi else 4] * .0205, nn[::1 if hi else 4], .044, .004, k=2 if hi else 1, ridges=7))])
+        q, qn = p[6] + nn[6] * .024, nn[6]; pit = math.degrees(math.atan2(-qn[1], qn[2])); k.add(f'sbuckle{sx}', {'Spine2': 1}, at(lambda hi: buckle(hi, .036), q, (pit - 90, 0, 0)))
     k.add('drag', VEST, lambda hi: [('webbing', tube([(-.05, YB + .022, 1.44), (-.04, YB + .04, 1.462), (.04, YB + .04, 1.462), (.05, YB + .022, 1.44)], .006, 16 if hi else 6, 10 if hi else 5))])
 def s_(sx): return 'Left' if sx > 0 else 'Right'
 def magtops(hi, n=1, w=.066):
@@ -233,10 +237,10 @@ def magtops(hi, n=1, w=.066):
         if hi: r += [('polymag', box((w * .8, .0245, .0025), (0, y, z), .0008, 2)) for z in (.028, .036, .044)] + [('webbing', box((.012, .003, .05), (.01, y - .013, .035), .001, 2))]
     return r
 def frontmags(k, z=1.182, doubled=False):
-    for i, x in enumerate((-.088, 0, .088)):
-        d = .056 if doubled else .034; p, r = onfront(x, z, d); k.add(f'magp{i}', VEST, at(many(pouch((.079, d, .125), .003, seed=20 + i, wr=.0014, webs=2), at(lambda hi: magtops(hi, 2 if doubled else 1), (0, 0, .05)), lambda hi: [('bungee', tube([(-.03, -d / 2 - .001, .05), (-.028, -.008 - d / 4, .1), (0, -.0, .121), (.028, -.008 - d / 4, .1), (.03, -d / 2 - .001, .05)], .0026, 20 if hi else 8, 8 if hi else 4)), ('plastic', box((.016, .006, .022), (0, -.004, .125), .002, 3 if hi else 1))]), p, r))
+    for i, x in enumerate((-.096, 0, .096)):
+        d = .056 if doubled else .046; p, r = onfront(x, z, d); k.add(f'magp{i}', VEST, at(many(pouch((.086, d, .128), .003, seed=20 + i, wr=.0014, webs=2), at(lambda hi: magtops(hi, 2 if doubled else 1), (0, 0, .05)), lambda hi: [('bungee', tube([(-.03, -d / 2 - .001, .05), (-.028, -.008 - d / 4, .1), (0, -.0, .121), (.028, -.008 - d / 4, .1), (.03, -d / 2 - .001, .05)], .0026, 20 if hi else 8, 8 if hi else 4)), ('plastic', box((.016, .006, .022), (0, -.004, .125), .002, 3 if hi else 1))]), p, r))
 def admin(k, extra=True):
-    p, r = onfront(0, 1.352, .024); k.add('admin', VEST, at(many(pouch((.17, .024, .095), .004, flap=.028, seed=31, webs=0, n=3), lambda hi: [('patch', place(softbox((.072, .004, .04), .0015, (12, 1, 6) if hi else (1, 1, 1), 2 if hi else 1), (.0, -.0165, -.012)))]), p, r))
+    p, r = onfront(0, 1.352, .036); k.add('admin', VEST, at(many(pouch((.18, .036, .1), .006, flap=.028, seed=31, webs=0, n=3), lambda hi: [('patch', place(softbox((.072, .004, .04), .0015, (12, 1, 6) if hi else (1, 1, 1), 2 if hi else 1), (.0, -.0235, -.012)))]), p, r))
     if not extra: return
     p, r = onfront(-.112, 1.33, .02); k.add('chem', VEST, at(lambda hi: [('chem', lathe([(-.045, .003), (-.042, .006), (.04, .006), (.044, .0045)], 14 if hi else 6, (dx, -.002, 0), 'z')) for dx in (-.007, .008)] + [('webbing', box((.034, .012, .012), (0, 0, z), .002, 2 if hi else 1)) for z in (-.02, .018)], p, (0, 8, r[2])))
     p, r = onfront(.108, 1.375, .02); k.add('ptt', VEST, at(lambda hi: [('plastic', box((.036, .017, .05), (0, 0, 0), .004, 3 if hi else 1)), ('rubber', lathe([(0, .011), (.004, .011), (.0055, .009)], 20 if hi else 8, (0, -.0145, .004), 'y'))], p, r))
@@ -245,7 +249,7 @@ def radio(k, sx=1, ang=118):
     k.add('radio', VEST, at(many(pouch((.072, .042, .14), .003, seed=40, webs=2), lambda hi: [('plastic', place(softbox((.06, .034, .06), .005, (6, 3, 6) if hi else (1, 1, 1), 3 if hi else 1), (0, 0, .075))), ('plastic', lathe([(.1, .009), (.118, .009), (.12, .007)], 16 if hi else 7, (.017, 0, 0), 'z')), ('rubber', tube([(-.016, 0, .1), (-.016, 0, .14), (-.018, .004, .24), (-.03, .02, .36)], .0045, 14 if hi else 6, 10 if hi else 5, radii=[.0065, .0065, .004, .0032, .0028]))]), c, rot)); return c
 def cable(k, name, pts, r=.0032, w=VEST): k.add(name, w, lambda hi: [('rubber', tube(pts, r, 48 if hi else 14, 8 if hi else 4))])
 def sidepouches(k, sx, frag=True, seed=50):
-    a = math.radians(-14); c = np.array([sx * .186 * math.cos(a), -.036 + .152 * math.sin(a), 1.185]); k.add(f'side{sx}', VEST, at(pouch((.085, .04, .125), .007, flap=.045, seed=seed, webs=0), c, (0, 0, sx * 78)))
+    a = math.radians(-14); c = np.array([sx * .196 * math.cos(a), -.036 + .16 * math.sin(a), 1.185]); k.add(f'side{sx}', VEST, at(pouch((.105, .058, .15), .009, flap=.045, seed=seed, webs=0), c, (0, 0, sx * 78)))
     if frag:
         a = math.radians(-46); c = np.array([sx * .178 * math.cos(a), -.036 + .15 * math.sin(a), 1.2])
         def fr(hi):
@@ -269,8 +273,9 @@ def gaiter(k, seed=1, big=1., m='knit'):
         def fn(U, Vv):
             a, b = U * 2 * np.pi, Vv * 2 * np.pi; rx, ry = .083, .093; r = .031 * big; fold = np.zeros(len(a))
             for i, (f, g, ph, am) in enumerate(((1, 3, .4, .006), (2, 4, 1.7, .005), (3, 5, 2.9, .003))): fold += am * np.sin(f * a + g * b + ph + seed + 1.2 * np.sin(a * 2 + i))
-            P0 = np.column_stack([np.cos(a), np.sin(a), 0 * a]); rr = r + fold; h = 1.45 + .35 * (np.sin(a) < 0) * -np.sin(a); P = c + P0 * np.column_stack([rx + rr * np.cos(b), ry + rr * np.cos(b), 0 * a]); P[:, 2] += rr * np.sin(b) * h - .022 * -np.sin(a) * (np.sin(a) < 0) - .0 ; return P
-        P, Fq = grid(fn, 200 if hi else 22, 72 if hi else 9, True, True); o = recalc(obj('ga', P, Fq))
+            fold = fold * .7 + .015 * big * (np.abs(np.sin(1.5 * b + a + .7 * np.sin(2 * a + seed))) - .62) + .005 * (np.abs(np.sin(2.5 * b - 2 * a + 1.3 * np.sin(a + seed))) - .6)   # wrapped layers: round crests, sharp valleys
+            P0 = np.column_stack([np.cos(a), np.sin(a), 0 * a]); rr = r + fold; h = 1.45 + .35 * (np.sin(a) < 0) * -np.sin(a); P = c + P0 * np.column_stack([rx + rr * np.cos(b), ry + rr * np.cos(b), 0 * a]); P[:, 2] += rr * np.sin(b) * h - .022 * -np.sin(a) * (np.sin(a) < 0); fr = np.clip(-np.sin(a), 0, 1) ** 5 * np.clip(-np.sin(b) + .25, 0, 1); P[:, 2] -= .055 * big * fr; P[:, 1] -= .012 * fr; return P
+        P, Fq = grid(fn, 260 if hi else 30, 110 if hi else 12, True, True); o = recalc(obj('ga', P, Fq))
         if hi: a = co(o); n = normals(o); setco(o, a + n * (fbm(a, 34, 4, seed) * .003)[:, None])
         return [(m, o)]
     k.add('gaiter', {'Neck': .45, 'Spine2': .55}, mk)
@@ -443,10 +448,10 @@ def build(kind):
     if kind != 'marks': kneepads(k, S)
     balaclava(k, S, skin=kind != 'breach')
     if kind == 'rifle':
-        carrier(k, S); frontmags(k); admin(k); r = radio(k, 1); sidepouches(k, 1); sidepouches(k, -1, False, 52); helmet(k, shroud=False); chinstrap(k, S); headset(k); goggles(k, S, .47); gaiter(k); pack(k, (.24, .075, .36), 1.275)
+        carrier(k, S); frontmags(k); admin(k); r = radio(k, 1); sidepouches(k, 1); sidepouches(k, -1, False, 52); helmet(k, shroud=False); chinstrap(k, S); headset(k); goggles(k, S, .47); gaiter(k); pack(k, (.29, .10, .38), 1.28)
         cable(k, 'cableA', [r + [-.03, -.0, .12], (.165, .0, 1.4), (.125, -.13, 1.43), (.112, -.178, 1.4)]); cable(k, 'cableB', [(.1, -.178, 1.395), (.075, -.17, 1.46), (.1, -.08, 1.545), (.106, .012, 1.6), (.106, .0, 1.665)], .0026, {'Spine2': .5, 'Neck': .2, 'Head': .3})
     if kind == 'breach':
-        carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S); nvg(k); gaiter(k, 3, .8); pack(k, (.23, .06, .3), 1.29)
+        carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S); nvg(k); gaiter(k, 3, .8); pack(k, (.28, .085, .33), 1.29)
     if kind == 'marks':
         carrier(k, S, thick=.028); frontmags(k, 1.175); admin(k, False); r = radio(k, 1); sidepouches(k, -1, False, 56); cap(k); headset(k, x=.086, band=True); glasses(k); gaiter(k, 5, 1.25, 'knit'); pack(k, (.3, .14, .44), 1.31, True)
         cable(k, 'cableB', [r + [-.03, -.0, .12], (.165, .02, 1.42), (.12, .03, 1.52), (.1, .014, 1.6), (.1, .0, 1.665)], .0026, {'Spine2': .5, 'Neck': .2, 'Head': .3})
