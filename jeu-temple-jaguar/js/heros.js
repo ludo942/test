@@ -7,10 +7,10 @@ const HEROS = [
 function creerHeros(id) {
   const J = id === 'jaguar', T = THREE;
   const m = (c, r = .8, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o });
-  const peau = m(J ? 0x7a4a30 : 0xd9a07c, .62), poil = m(J ? 0x17100d : 0x4a2c1c, J ? .95 : .55);
+  const peau = m(J ? 0x80523a : 0xdba887, .6), poil = m(J ? 0x17100d : 0x4a2c1c, J ? .95 : .55);
   const veste = m(J ? 0x1d1c22 : 0x8fb0c6, .85, { side: T.DoubleSide }), haut = m(J ? 0x8d9096 : 0xf3eee4, .9);
   const pant = m(J ? 0x4b4636 : 0x262a35, .9), cuir = m(0x6b3f22, .7), botte = m(0x3d2516, .75), or = m(0xe0a63a, .35, { metalness: .7 });
-  const blanc = m(0xfaf6ee, .35), iris = m(J ? 0x2c1a10 : 0x6d8a6a, .3), noir = m(0x0b0808, .2), levre = m(J ? 0x6a3a30 : 0xb9605c, .5);
+  const noir = m(0x0b0808, .2);
   const G = () => new T.Group();
   const add = (p, g, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
     const o = new T.Mesh(g, mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; p.add(o); return o;
@@ -41,52 +41,8 @@ function creerHeros(id) {
   // tête
   const cou = G(); cou.position.y = J ? .52 : .49; torse.add(cou);
   add(cou, new T.CylinderGeometry(J ? .058 : .043, J ? .068 : .05, .13, 14), peau, 0, .035, 0);
-  const tete = G(); tete.position.y = .2; tete.scale.setScalar(1.12); cou.add(tete);
-  // visage d'un seul volume, affiné vers le menton
-  const fin = J ? .2 : .34, visage = (x, y, z) => { const b = Math.max(0, -y), k = 1 - fin * b * b * (3 - 2 * b); return [x * .108 * k, .012 + y * .137, z * .118 * (1 - .06 * b) + .008 * b]; };
-  const gv = new T.SphereGeometry(1, 36, 28), pv0 = gv.attributes.position; for (let i = 0; i < pv0.count; i++) pv0.setXYZ(i, ...visage(pv0.getX(i), pv0.getY(i), pv0.getZ(i))); gv.computeVertexNormals(); add(tete, gv, peau);
-  add(tete, S, peau, .108, 0, -.005, .018, .032, .022); add(tete, S, peau, -.108, 0, -.005, .018, .032, .022);
-  add(tete, S, peau, 0, -.012, .122, J ? .02 : .014, .021, .019);
-  const paup = [];
-  for (const s of [-1, 1]) {
-    add(tete, S, blanc, s * .041, .018, .1, .021, .0145, .015);
-    add(tete, S, iris, s * .041, .018, .1115, .0105, .0115, .006); add(tete, S, noir, s * .041, .018, .116, .0052, .0058, .003);
-    paup.push(add(tete, S, peau, s * .041, .034, .1, .0235, .009, .0165));
-    const b = add(tete, cap(.0052, .032), poil, s * .043, .05, .112); b.rotation.z = Math.PI / 2 - s * .03; b.scale.x = J ? 1.35 : .9;
-    if (!J) add(tete, S, noir, s * .043, .0265, .1125, .021, .0028, .006);
-  }
-  { // sourire posé sur la courbe de la mâchoire
-    const pts = []; for (let i = -4; i <= 4; i++) { const u = i / 4, y = (J ? -.5 : -.56) + u * u * .1, x = u * (J ? .3 : .31), q = visage(x, y, Math.sqrt(1 - x * x - y * y)); q[2] += .001; pts.push(new T.Vector3(...q)); }
-    const o = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 16, .0048, 7), levre); tete.add(o);
-  }
-  const natte = G();
-  if (J) {
-    // barbe pleine, dégradé et boucles
-    add(tete, new T.SphereGeometry(1, 24, 14, 0, Math.PI * 2, Math.PI * .56, Math.PI * .44), poil, 0, -.045, .014, .099, .1, .103);
-    const mo = add(tete, new T.TorusGeometry(.03, .0075, 6, 16, Math.PI), poil, 0, -.049, .104, 1.15, .5, .7);
-    for (const s of [-1, 1]) add(tete, cap(.011, .06), poil, s * .099, -.02, .025);
-    add(tete, new T.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI * .5), poil, 0, .045, -.012, .112, .1, .117);
-    const bg = new T.IcosahedronGeometry(.0165, 0), n = 230, im = new T.InstancedMesh(bg, poil, n), M = new T.Matrix4();
-    for (let i = 0; i < n; i++) {
-      const y = 1 - (i / n) * .72, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-      M.makeRotationFromEuler(new T.Euler(i, i * 2, 0)); M.setPosition(Math.cos(a) * r * .106, .058 + y * .102, -.012 + Math.sin(a) * r * .112); im.setMatrixAt(i, M);
-    }
-    im.castShadow = true; tete.add(im);
-  } else {
-    // longs cheveux châtains, ramenés sur une épaule
-    add(tete, new T.SphereGeometry(1, 26, 16, 0, Math.PI * 2, 0, Math.PI * .5), poil, 0, .03, -.014, .119, .132, .124);
-    add(tete, S, poil, 0, -.01, -.045, .118, .135, .092);
-    const mc = [poil, m(0x5d3a25, .5), m(0x3e2417, .55)];
-    natte.position.set(0, .02, -.06); tete.add(natte);
-    const meche = (pts, r, mat) => { const o = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), 14, r, 7), mat); o.castShadow = true; return o; };
-    for (let i = 0; i < 9; i++) { const u = i / 8 - .5; natte.add(meche([[u * .17, .03, -.02], [u * .23, -.12, -.045 + u * u * .1], [u * .24 + .01, -.27, -.05], [u * .17 + Math.sin(i) * .02, -.4 - (i % 3) * .03, -.035]], .021, mc[i % 3])); }
-    for (const s of [-1, 1]) {
-      tete.add(meche([[0, .152, .03], [s * .07, .125, .078], [s * .112, .03, .055], [s * .113, -.08, .03]], .0165, mc[1]));
-      tete.add(meche([[0, .158, .0], [s * .09, .11, .05], [s * .12, 0, .02], [s * .118, -.13, .01]], .02, poil));
-      add(tete, S, or, s * .11, -.045, .006, .006, .013, .006);
-    }
-    for (let i = 0; i < 3; i++) tete.add(meche([[.1, .02, .01], [.122, -.1, .0], [.125 + i * .014, -.21, .055], [.1 + i * .016, -.33 - i * .02, .085]], .017, mc[i]));
-  }
+  const tete = G(); tete.position.y = J ? .2 : .184; tete.scale.setScalar(1.12); cou.add(tete);
+  const visage = Visage.creer(J, { peau: J ? 0x80523a : 0xdba887, poil: J ? 0x17100d : 0x43301f, or }); visage.G.position.y = .012; tete.add(visage.G);
 
   // membres
   const bras = [], av = [], cuisse = [], tibia = [];
@@ -108,7 +64,7 @@ function creerHeros(id) {
     add(t, cap(.052, .12), botte, 0, -.445, .045, 1.05, 1, .9).rotation.x = Math.PI / 2;
     add(t, new T.BoxGeometry(.105, .025, .235), m(0x1c120b), 0, -.487, .045);
   }
-  return { id, racine, corps, bassin, torse, tete, natte, paup, bras, av, cuisse, tibia, phase: 0, p: {}, clin: 2 };
+  return { id, racine, corps, bassin, torse, tete, visage, bras, av, cuisse, tibia, phase: 0, p: {}, clin: 2 };
 }
 
 // etat : 'repos' | 'course' | 'saut' | 'chute' | 'suspendu' | 'monte' | 'salut' | 'victoire'
@@ -132,7 +88,8 @@ function animerHeros(h, etat, v, dt, t) {
   h.bras[0].rotation.set(P[3], 0, P[5]); h.bras[1].rotation.set(P[4], 0, P[6]);
   h.av[0].rotation.x = P[7]; h.av[1].rotation.x = P[8];
   h.cuisse[0].rotation.x = P[9]; h.cuisse[1].rotation.x = P[10]; h.tibia[0].rotation.x = P[11]; h.tibia[1].rotation.x = P[12];
-  h.tete.rotation.x = P[13]; h.natte.rotation.x = -.05 - a * .35 * (etat === 'course' ? 1 : .3) + s * .06 * a; h.natte.rotation.z = c * .07 * a;
-  h.clin -= dt; if (h.clin < -.12) h.clin = 2 + Math.random() * 3;
-  for (const p of h.paup) { p.position.y = h.clin < 0 ? .019 : .034; p.scale.y = h.clin < 0 ? .0155 : .009; }
+  h.tete.rotation.x = P[13]; 
+  h.visage.souffle.set(c * .9 * a, a * 2, (etat === 'chute' ? -5 : 0) - a * 3.2 + s * .8 * a);
+  h.clin -= dt; if (h.clin < -.16) h.clin = 2 + Math.random() * 3; h.visage.cligne(h.clin < 0 ? Math.sin(Math.min(1, -h.clin / .16) * Math.PI) : 0);
+  const g = Math.floor(t * .55); h.visage.regarde(etat === 'repos' ? Math.sin(g * 7.3) * .06 : 0, etat === 'repos' ? Math.sin(g * 3.1) * .025 : 0);
 }

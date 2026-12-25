@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-off
 .boite{position:fixed;inset:0;display:grid;place-items:center;background:#1c0822b8;padding:16px;overflow:auto}
 .boite>div{width:min(520px,100%);background:var(--nuit);border-radius:4px;padding:24px;display:grid;gap:14px;border-top:10px solid var(--rose)}
 .boite h2{font-size:clamp(26px,6vw,38px)}.boite p{margin:0}.actions{display:flex;flex-wrap:wrap;gap:10px}
-#fin{place-items:end center}#fin>div{background:#2a1030ee}#fin img{width:100%;max-height:34vh;object-fit:cover;object-position:50% 45%;border:8px solid var(--creme);transform:rotate(-1.2deg)}
+#fin{place-items:end center;background:linear-gradient(#0000 30%,#1c0822b8)}#fin>div{background:#2a1030ee}#fin img{width:100%;max-height:34vh;object-fit:cover;object-position:50% 45%;border:8px solid var(--creme);transform:rotate(-1.2deg)}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}#stats div{display:flex;flex-direction:column-reverse}#stats dd{margin:0;font:400 24px/1.1 "Bowlby One",Impact,sans-serif;color:var(--or)}#stats dt{font-size:14px}
 dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:15px}.touches dt{font-weight:700;color:var(--or)}.touches dd{margin:0}
 #charge{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--nuit);gap:10px;padding:20px}
@@ -75,6 +75,6 @@ dl.touches{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;fon
   <div class="actions"><button class="plein" id="encore">Rejouer</button></div></div></section>
 <div id="charge"><h2>Le temple du jaguar d’or</h2><p id="chargeT">On taille les pierres du temple…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
+<script src="js/visages.js"></script><script src="js/heros.js"></script><script src="js/son.js"></script><script src="js/monde.js"></script><script src="js/jeu.js"></script>
 </body>
 </html>

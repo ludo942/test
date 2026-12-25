@@ -185,7 +185,7 @@
   const v1 = new T.Vector3(), v2 = new T.Vector3();
   function camera(dt) {
     const port = cam.aspect < 1;
-    if (G.mode === 'menu') { const l = port ? 6.1 : 4.6, o = calme ? 0 : Math.sin(G.t * .25) * .35; cam.fov = port ? 52 : 46; cam.position.set(o, port ? 5.95 : 5.75, -117 + l); cam.lookAt(o * .3, port ? 5.72 : 5.55, -117); cam.updateProjectionMatrix(); return; }
+    if (G.mode === 'menu') { const l = port ? 4.5 : 3.3, o = calme ? 0 : Math.sin(G.t * .25) * .35; cam.fov = port ? 52 : 46; cam.position.set(o, port ? 6.05 : 6, -117 + l); cam.lookAt(o * .3, port ? 5.55 : 5.62, -117); cam.updateProjectionMatrix(); return; }
     if (G.mode === 'fin') { const a = calme ? 2.6 : 2.6 + Math.sin(G.t * .15) * .25; cam.fov = port ? 60 : 50; cam.position.set(Math.sin(a) * 3.8, 6, -291 - Math.cos(a) * 4.4); cam.lookAt(0, port ? 4.6 : 5.1, -291); cam.updateProjectionMatrix(); return; }
     C.main += dt; const vh = Math.hypot(P.v.x, P.v.z);
     if (C.main > 1.3 && vh > 1.5) { const e = ang(P.cap - Math.PI - C.yaw); C.yaw += Math.sin(e) * dt * (G.poursuite ? 2.4 : 1.25) * Math.min(1, vh / 6); C.pit += ((G.dedans > .5 ? .2 : .27) - C.pit) * dt * .7; }
@@ -202,13 +202,13 @@
     if (menu) { H.forEach((h, i) => { const ch = i === G.chef; h.avance = (h.avance || 0) + ((ch ? 1 : 0) - (h.avance || 0)) * (1 - Math.exp(-dt * 7)); h.racine.position.set(i ? .56 : -.56, 4.5, -117 + h.avance * .42); h.racine.rotation.y = i ? -.12 : .12; animerHeros(h, ch ? 'salut' : 'repos', 0, dt, G.t + i * 1.7); }); }
     else if (fin) H.forEach((h, i) => { h.racine.position.set(i ? .5 : -.5, 4.5, -291); h.racine.rotation.y = i ? .35 : .6; animerHeros(h, i === G.chef ? 'victoire' : 'salut', 0, dt, G.t); });
     else { const h = H[G.chef], a = H[1 - G.chef]; h.racine.position.copy(P.p); h.racine.rotation.y = P.cap; h.racine.visible = !(P.invul > 0 && Math.sin(G.t * 40) > .45) && C.dist > .95; animerHeros(h, P.etat, Math.hypot(P.v.x, P.v.z), dt, G.t); a.racine.visible = true; a.racine.position.copy(A.p); a.racine.rotation.y = A.cap; animerHeros(a, A.etat === 'repos' && G.attend ? 'repos' : A.etat, Math.min(8, A.v), dt, G.t + 2); }
-    if (menu || fin) H.forEach(h => h.racine.visible = true);
+    if (menu || fin) H.forEach(h => h.racine.visible = true); H[0].visage.detail(menu || fin);
     const foc = menu ? v1.set(0, 4.5, -117) : fin ? v1.set(0, 4.5, -291) : v1.copy(P.p), d = -foc.z;
     let y = -99; if (!menu && !fin) for (const s of pres) if (!s.casse && s.x1 > foc.x && s.x0 < foc.x && s.z1 > foc.z && s.z0 < foc.z && s.y1 <= foc.y + .1 && s.y1 > y) y = s.y1; ombre.visible = y > -50 && G.mode === 'jeu'; ombre.position.set(foc.x, y + .07, foc.z); ombre.scale.setScalar(Math.max(.5, 1 - (foc.y - y) * .1));
     // lumière : dehors le couchant, dedans les torches
     const din = d > 130 && d < 272 ? 1 : 0; G.dedans += (din - G.dedans) * (1 - Math.exp(-dt * (C.init ? 60 : 2.6))); const g = G.dedans; Son.dedans = din;
     hemi.intensity = 1.75 - g * 1.2; soleil.intensity = 3.2 * (1 - g); soleil.castShadow = g < .97; lampe.intensity = g * 7; lampe.position.set(foc.x, foc.y + 2.4, foc.z + 1); scene.fog.color.lerpColors(cE, cI, g); scene.fog.near = 42 - g * 30; scene.fog.far = 200 - g * 140; W.ciel.position.copy(cam.position); R.setClearColor(scene.fog.color);
-    soleil.position.set(foc.x - 20, foc.y + 40, foc.z - (menu ? -26 : 26)); soleil.target.position.copy(foc); face.intensity = menu ? 1.1 : fin ? 1.5 : 0; if (menu || fin) { face.position.copy(cam.position); face.target.position.copy(foc); }
+    soleil.position.set(foc.x - 20, foc.y + 40, foc.z - (menu ? -26 : 26)); soleil.target.position.copy(foc); face.intensity = menu ? 1.1 : fin ? 1.5 : 0; if (menu || fin) { face.position.copy(cam.position); face.position.x -= 2.6; face.position.y += 1.3; face.target.position.copy(foc); }
     const pr = W.torches.map(t => [t, t.p.distanceToSquared(foc)]).sort((a, b) => a[1] - b[1]); feux.forEach((l, i) => { const [t, q] = pr[i]; l.position.copy(t.p); l.intensity = Math.max(0, 1 - q / 500) * 15 * (.86 + .14 * Math.sin(G.t * 11 + t.k * 5) * Math.sin(G.t * 7.3 + i)); });
     for (const t of W.torches) if (Math.abs(t.p.z - foc.z) < 45) t.f.scale.set(1, .9 + .22 * Math.sin(G.t * 13 + t.k), 1);
     W.pieces.forEach((c, i) => { const ok = !G.pris.has(i); eu.set(0, G.t * 2.4 + i * .4, 0); M.compose(v2.set(c.x, c.y + Math.sin(G.t * 2 + i * .5) * .08, c.z), Q.setFromEuler(eu), ok ? un : nul); W.imPieces.setMatrixAt(i, M); }); W.imPieces.instanceMatrix.needsUpdate = true;
