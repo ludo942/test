@@ -118,8 +118,8 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   vec3 btPos = ( btWorld * vec4( ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, 1.0 ) ).xyz;
   vec3 btN = mat3( btWorld ) * btRot; vec4 btSky; vec3 btBounce; btAmbient( btPos, btN, btSky, btBounce );
   // light that bounced more than once fills deep shade: the enclosed part of the view returns a share of what the open part lets in
-  float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.10 + 0.30 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
-  iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.35;`);
+  float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
+  iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5;`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
   #if defined( STANDARD )
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );

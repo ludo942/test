@@ -117,8 +117,8 @@ export const GRADE = /* glsl */`
     float ex = textureLod( tExp, vec2( 0.5 ), 0.0 ).r; c *= ex * ( 1.0 - vignette * smoothstep( 0.12, 0.62, r2 * 1.15 ) );
     float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 );
     c = agx( c );
-    // look: deeper toe, cool shadows against warm highlights, full saturation returned to the midtones
-    float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( 1.5 ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, 1.34 );
+    // look: contrast through the midtones with a readable toe, cool shadows against warm highlights, full saturation returned to the midtones
+    float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( mix( 1.26, 1.5, smoothstep( 0.0, 0.36, y ) ) ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, 1.34 );
     c *= mix( vec3( 0.93, 1.0, 1.075 ), vec3( 1.035, 1.0, 0.945 ), smoothstep( 0.05, 0.62, y ) );
     c = clamp( agxOut( c ), 0.0, 1.0 );
     if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), clamp( h * 0.86 + pulse * 0.25 + dead * 0.3, 0.0, 0.96 ) ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), h * 0.45 ); // drained, harder contrast, vision closing in: no colour cast
