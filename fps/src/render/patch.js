@@ -137,8 +137,8 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
-    #ifdef BT_MOVING
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * 24.0; totalEmissiveRadiance += vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+    #ifdef BT_MOVING // far bodies in unlit places are lifted above their background; in front of lamp-lit walls they stay dark. Half way would hide them.
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); float dk = 1.0 - smoothstep( 0.10, 0.20, max( btBounce.r, btBounce.g ) ), fr = smoothstep( 5.0, 17.0, length( vViewPosition ) ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * ( 24.0 + 150.0 * dk * fr ); totalEmissiveRadiance += ( 1.0 + 0.8 * dk * fr ) * vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`

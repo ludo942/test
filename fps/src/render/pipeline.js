@@ -6,7 +6,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import * as G from './shaders.js';
 
 export const TIERS = {
-  low:    { scale: .75, minScale: .35, restScale: .5, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4 },
+  low:    { scale: .75, minScale: .35, restScale: .5, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .8 },
   medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, plan: [1, 2, 1, 2, 1, 2, 1, 4], ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, taps: 24, smaa: true, bloom: 5 },
   high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, plan: [1, 2, 1, 2, 1, 4], ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
   ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
@@ -127,7 +127,7 @@ export async function createPipeline(ctx) {
       for (let i = 0; i < heat.length; i++) { const x = heat[i], o = heatU[i]; o.w = 0; if (x.s <= 0) continue; if (!x.hold) { x.life -= dt; if (x.life <= 0) { x.s = 0; continue; } } tmp.set(x.p.x, x.p.y, x.p.z, 1).applyMatrix4(vp); if (tmp.w > .3) o.set(tmp.x / tmp.w * .5 + .5, tmp.y / tmp.w * .5 + .5, x.r / (tmp.w * 2 * cam.w), x.s * (x.hold ? 1 : x.life / x.max) * Math.min(1, 14 / tmp.w)); }
       const g = m.grade.uniforms; g.t.value = src.texture; g.bloom.value = rt.up[0].texture; g.tExp.value = exposureRt[flip].texture; g.res.value.set(w, h); g.time.value = time; g.night.value = api.grade.night; g.bloomAmt.value = api.grade.bloom; g.vignette.value = api.grade.vignette; g.hurt.value = fx.hurt * (.88 + .12 * Math.sin(time * 6.5)); g.pulse.value = fx.pulse; g.dead.value = fx.dead; g.flash.value = Math.min(.42, fx.flash); g.toe.value = api.grade.toe; blit(renderer, m.grade, rt.ldr);
       let last = rt.ldr; if (q === 'low' && ctx.settings.taa !== false) last = rt.ldr; else if (tier.smaa) { smaa.renderToScreen = false; smaa.render(renderer, rt.aa, rt.ldr); last = rt.aa; } else { m.fxaa.uniforms.tDiffuse.value = last.texture; m.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); blit(renderer, m.fxaa, rt.aa); last = rt.aa; }
-      const o = m.out.uniforms; o.t.value = last.texture; o.src.value.set(w, h); o.dst.value.set(W, H); o.sharpen.value = ctx.settings.sharpening ?? .55; o.grain.value = ctx.settings.filmGrain ?? .02; o.seed.value = seed; blit(renderer, m.out, null);
+      const o = m.out.uniforms; o.t.value = last.texture; o.src.value.set(w, h); o.dst.value.set(W, H); o.sharpen.value = ctx.settings.sharpening ?? tier.sharpen ?? .55; o.grain.value = ctx.settings.filmGrain ?? .02; o.seed.value = seed; blit(renderer, m.out, null);
       prevVP.copy(vp); prevPos.copy(pos); prevDir.copy(dir); if (snap > 0) snap--; timer.end();
     },
     // Compiles every program the match can need while the loading screen is still up. `begin` lets the driver work in parallel; `finish` draws once with nothing culled so depth variants and textures are resident too.
