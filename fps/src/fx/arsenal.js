@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { BOOK } from './atlas.js';
-import { DROP, EMBER } from './streaks.js';
+import { DROP } from './streaks.js';
 
 // What the launcher, the charges and shot-up cars leave in the air. Everything goes through the shared pools; this file owns no mesh.
 const ROCKETS = 4, STEP = .9, TRAIL = { life: 1.7, lifeLow: 1.1, alpha: .58 };          // metres of flight per smoke puff
-const GLASS = { shards: 9, dust: 26, broken: 2.2 }, HIT = { sparks: 11, critical: 1.8, smoke: .5 }, LED = { width: .032, glow: .17, life: .18 };
+const GLASS = { shards: 9, dust: 26, broken: 2.2 }, HIT = { sparks: 11, critical: 1.8, smoke: .5 }, LED = { width: .05, glow: .26, life: .18 };
 
 export function createArsenalFx(ctx, sys, fxs) {
   const { W, K, D, rng, lights, scale, shake } = sys, { events } = ctx, R = rng.range, A = new THREE.Vector3(), N = new THREE.Vector3(), V = new THREE.Vector3(), d = fxs.tmp.d;
@@ -34,8 +34,9 @@ export function createArsenalFx(ctx, sys, fxs) {
   }
 
   // The charge's lamp: a hot red point and its spill, travelling with whatever it is stuck to.
-  const led = (at, v, k = 1) => { speed(v); if (!near(at, 70)) return; const p = A.subVectors(ctx.camera.position, at).setLength(.14).add(at); // stands off the paint, or the curved bonnet cuts it
-    K.spark(p.x, p.y + .03, p.z, V.x, V.y, V.z, { life: LED.life, width: LED.width, gain: 1, r: 2.2 * k, g: .05, b: .03, grav: 0, drag: 0, shutter: 1e-4, mode: EMBER }, 0); K.spark(p.x, p.y + .03, p.z, V.x, V.y, V.z, { life: LED.life * 1.3, width: LED.glow, r: .30 * k, g: .004, b: .003, grav: 0, drag: 0, shutter: 1e-4, mode: EMBER }, 0); };
+  const led = (at, v, k = 1) => { speed(v); if (!near(at, 70)) return; const p = A.subVectors(ctx.camera.position, at).setLength(.14).add(at);      // stands off the paint, or the curved bonnet cuts it
+    for (const [size, em] of [[LED.width, 1.5], [LED.glow, .62]]) W.emit({ x: p.x, y: p.y + .03, z: p.z, vx: V.x, vy: V.y, vz: V.z, drag: 0, size0: size, size1: size, life: LED.life, tin: 0, fall: .7, alpha: 0, layer: BOOK.glow, frames: 1, em: em * Math.sqrt(k), heat: -.9, soft: .02 });
+  };
   events.on('c4:beep', (e) => { const p = e?.position ?? e?.charge?.position; if (ok(p)) led(p, e.charge?.anchor?.velocity); });
   events.on('c4:stick', (e) => { const p = e?.point ?? e?.charge?.position; if (!ok(p)) return; led(p, e.vehicle?.vel ?? e.charge?.anchor?.velocity, 1.5); speed(e.vehicle?.vel); for (let i = 0; i < 5; i++) K.spark(p.x, p.y, p.z, V.x + R(-2, 2), V.y + R(0, 2.5), V.z + R(-2, 2), { life: R(.1, .3), width: .002, gain: .5 }, rng()); });
 
