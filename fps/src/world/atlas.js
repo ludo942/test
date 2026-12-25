@@ -5,8 +5,8 @@ import { planePrim } from './builder.js';
 // One alpha atlas for every painted mark, sign face, stain and streak in the map: a single material and draw call per map cell.
 const S = 2048, SH = 3072, FONT = '"Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif';
 
-export function createAtlas(aniso = 8) {
-  const cv = document.createElement('canvas'); cv.width = S; cv.height = SH; const c = cv.getContext('2d', { willReadFrequently: true }), R = makeRng(77), E = {}; let px = 4, py = 4, row = 0;
+export function createAtlas(aniso = 8, size = 1) {
+  const cv = document.createElement('canvas'); cv.width = S * size; cv.height = SH * size; const c = cv.getContext('2d', { willReadFrequently: true }), R = makeRng(77), E = {}; let px = 4, py = 4, row = 0; c.scale(size, size);
   const jobs = [], reg = (...j) => jobs.push(j), place = (name, w, h, pw, ph, draw) => { if (px + pw + 6 > S) { px = 4; py += row + 6; row = 0; } if (py + ph > SH) throw new Error('atlas full at ' + name); c.save(); c.translate(px, py); c.beginPath(); c.rect(0, 0, pw, ph); c.clip(); draw(pw, ph); c.restore(); E[name] = { w, h, u0: px / S, v0: 1 - (py + ph) / SH, u1: (px + pw) / S, v1: 1 - py / SH }; px += pw + 6; row = Math.max(row, ph); };
   const wear = (w, h, n, big = 1) => { c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { c.globalAlpha = R.range(.15, .9); const r = R() ** 4 * 14 * big + .5; c.beginPath(); c.ellipse(R() * w, R() * h, r, r * R.range(.2, 1), R() * 3, 0, 7); c.fill(); } for (let i = 0; i < n / 14; i++) { c.globalAlpha = R.range(.2, .7); c.lineWidth = R.range(.4, 1.8); c.beginPath(); const x = R() * w, y = R() * h; c.moveTo(x, y); c.lineTo(x + R.range(-60, 60), y + R.range(-12, 12)); c.stroke(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; };
   const txt = (s, x, y, size, col, o = {}) => { c.fillStyle = col; c.font = `${o.weight ?? 'bold'} ${size}px ${FONT}`; c.textAlign = o.align || 'center'; c.textBaseline = 'middle'; if (o.sp) c.letterSpacing = `${o.sp}px`; o.max ? c.fillText(s, x, y, o.max) : c.fillText(s, x, y); c.letterSpacing = '0px'; };

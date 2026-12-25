@@ -4,9 +4,9 @@ import { drumPrim, crate } from './kit/props.js';
 const _m = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0), _d = new THREE.Vector3();
 
 // Loose props: physics drives plain transforms, which are copied into instanced meshes only while the body is awake.
-export function createDynamics(ctx, A, resolve) {
+export function createDynamics(ctx, A, resolve, alias) {
   const { physics, events } = ctx, { RAPIER } = physics, root = new THREE.Group(), types = [], props = [], byBody = new Map(), queue = [];
-  const proto = (fn) => { const b = new Builder(3); fn(b); return b.bake((n) => resolve(n, { local: true })).children.map((m) => ({ g: m.geometry, m: m.material, shadow: m.castShadow })); };
+  const proto = (fn) => { const b = new Builder(3, { alias }); fn(b); return b.bake((n) => resolve(n, { local: true })).children.map((m) => ({ g: m.geometry, m: m.material, shadow: m.castShadow })); };
   const lid = (b) => { b.cyl('metal_dark', .03, .014, [.17, .425, 0], { seg: 8 }); b.cyl('metal_dark', .018, .012, [-.16, .425, .05], { seg: 8 }); };
   const def = (name, list, build, desc, o) => {
     const parts = proto(build), meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.g, p.m, list.length); im.castShadow = p.shadow; im.receiveShadow = true; im.frustumCulled = false; im.name = 'dyn_' + name; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(im); return im; }), t = { name, meshes }; types.push(t);

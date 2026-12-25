@@ -36,3 +36,5 @@ export const MATERIALS = {
 };
 // Baked before the level is built; the rest bake on first use.
 export const COMMON = ['noise', 'd_grain', 'd_metal', 'd_fine', 'concrete', 'concrete_wall', 'concrete_barrier', 'asphalt', 'container', 'painted', 'metal', 'metal_dark', 'corrugated_metal', 'metal_floor', 'rust', 'wood', 'pallet_wood', 'brick', 'plaster', 'rubber', 'plastic', 'tarp', 'dirt', 'gravel', 'sandbag', 'rope', 'glass', 'glass_broken'];
+// The low tier has no close-up detail layer and folds these sets into others.
+export const LOW_SKIP = new Set(['d_grain', 'd_metal', 'd_fine', 'container', 'rope', 'dirt', 'gravel', 'plaster']);
