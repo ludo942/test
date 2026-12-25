@@ -24,7 +24,7 @@ class Buf {
     if (this.ni + ni > this.i.length) { const a = new Uint32Array(Math.max(this.i.length * 2, this.ni + ni)); a.set(this.i); this.i = a; }
   }
 }
-const shadowCell = (x, z) => [x, z].map((v) => Math.min(2, Math.max(0, Math.floor((v + 50) / 33.4)))).join();
+const shadowCell = (x, z) => [x, z].map((v) => Math.min(1, Math.max(0, Math.floor((v + 50) / 50)))).join();
 const prim = () => ({ p: [], n: [], u: [], i: [] });
 const vert = (g, x, y, z, nx, ny, nz, u, v) => { g.p.push(x, y, z); g.n.push(nx, ny, nz); g.u.push(u, v); return g.p.length / 3 - 1; };
 const quadI = (g, a, b, c, d) => g.i.push(a, b, c, a, c, d);
@@ -55,7 +55,7 @@ export function boxPrim(w, h, d, c = 0) {
     }
     for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) g.i.push(...outward([id[`0:${[x, y, z]}`], id[`1:${[x, y, z]}`], id[`2:${[x, y, z]}`]]));
   }
-  return g;
+  if (c > 0) g.plain = [w, h, d]; return g;
 }
 
 // profile: [[r, y], ...] from bottom to top, outward facing. Creases sharper than ~35 degrees stay hard.
@@ -129,7 +129,7 @@ export class Builder {
     const ext = extents(g), det = this.detail || o.detail || sliver(ext), tiny = this.proxy && ext.hi < .6 && ext.mid < .12 && this.alias.tiny[name], cell = tiny ? `${Math.floor((e[12] + 50) / 12.5)},${Math.floor((e[14] + 50) / 12.5)}` : o.chunk ?? `${cx},${cz}`, al = tiny || this.alias?.[name] || VERTEX[name], mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7;
     this.hash = (Math.imul(this.hash ^ Math.round(e[12] * 97 + e[13] * 61 + e[14] * 31 + name.length * 7), 16777619) >>> 0) % 1e7; if (low && ext.hi < .075) return this;
     // low tier: every caster of a cell shares one depth-only mesh, whatever its material
-    if (this.proxy && !det && ext.mid > .07 && !/^(decal|glass|lamp|puddle|water)/.test(name)) { const P = this.buf(`shadow|${shadowCell(e[12], e[14])}|0`); P.need(nv, g.i.length); const flip = M.determinant() < 0; for (let i = 0, k = P.nv * 8; i < nv; i++, k += 8) { const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2]; P.v[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; P.v[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P.v[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } for (let i = 0; i < g.i.length; i += 3) { P.i[P.ni++] = g.i[i] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 2 : 1)] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 1 : 2)] + P.nv; } P.nv += nv; }
+    if (this.proxy && !det && ext.mid > .07 && !/^(decal|glass|lamp|puddle|water)/.test(name)) this.caster(g.plain ? boxPrim(...g.plain, 0) : g, M);
     const b = this.buf(`${al ? al[0] : name}|${cell}|${tiny ? 2 : (this.alias ? this.proxy : det) ? 1 : 0}`, !!al?.[1]); b.need(nv, g.i.length); if (al?.[1]) for (let i = 0, k = b.nv * 4; i < nv; i++, k += 4) { const t = STONE[name] ? this.tone : null, f = g.s ? g.s[i] : 1; b.c[k] = al[1][0] * f * (t ? t[0] : 1); b.c[k + 1] = al[1][1] * f * (t ? t[1] : 1); b.c[k + 2] = al[1][2] * f * (t ? t[2] : 1); b.c[k + 3] = g.d ? 255 - g.d[i] * 255 : 255; }
     const v = b.v, flip = M.determinant() < 0; let k = b.nv * 8;
     for (let i = 0; i < nv; i++, k += 8) {
@@ -143,7 +143,11 @@ export class Builder {
     b.nv += nv; b.ni = q; return this;
   }
   // Low tier stand-in for a pile of small parts that no longer cast one by one.
-  shadowBox(w, h, d, p, o = {}) { if (!this.proxy) return this; const c = o.c, g = boxPrim(w, h, d, 0), M = _m2.multiplyMatrices(this.mat, this.xf([p[0], p[1] + h / 2, p[2]], o)), P = this.buf(`shadow|${shadowCell(M.elements[12], M.elements[14])}|0`), v = new THREE.Vector3(); P.need(24, 36); for (let i = 0; i < 24; i++) { v.fromArray(g.p, i * 3).applyMatrix4(M).toArray(P.v, (P.nv + i) * 8); } for (const i of g.i) P.i[P.ni++] = i + P.nv; P.nv += 24; return this; }
+  shadowBox(w, h, d, p, o = {}) { return this.proxy ? this.caster(boxPrim(w, h, d, 0), _m2.multiplyMatrices(this.mat, this.xf([p[0], p[1] + h / 2, p[2]], o))) : this; }
+  shadowBar(a, b, w) { if (!this.proxy) return this; const A = _x.set(...a), z = _z.set(...b).sub(A), l = z.length(), M = new THREE.Matrix4().compose(A.addScaledVector(z, .5), new THREE.Quaternion().setFromUnitVectors(UP, z.normalize()), new THREE.Vector3(1, 1, 1)), g = boxPrim(w, l, w, 0); g.i = g.i.filter((_, k) => k < 12 || k >= 24); return this.caster(g, M.premultiply(this.mat)); }
+  // Draws fn without shadows on the low tier and lets stand(b) add plain stand-ins; elsewhere fn casts by itself.
+  cast(fn, stand) { if (!this.proxy) { fn(this); return this; } this.noShadow(fn); stand?.(this); return this; }
+  caster(g, M) { const e = M.elements, nv = g.p.length / 3, P = this.buf(`shadow|${shadowCell(e[12], e[14])}|0`), flip = M.determinant() < 0; P.need(nv, g.i.length); for (let i = 0, k = P.nv * 8; i < nv; i++, k += 8) { const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2]; P.v[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; P.v[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P.v[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } for (let i = 0; i < g.i.length; i += 3) { P.i[P.ni++] = g.i[i] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 2 : 1)] + P.nv; P.i[P.ni++] = g.i[i + (flip ? 1 : 2)] + P.nv; } P.nv += nv; return this; }
   buf(key, tint) { let b = this.bufs.get(key); if (!b) this.bufs.set(key, b = new Buf(tint)); return b; }
   xf(p, o) { return _m.compose(_v.set(...p), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), _s); }
   // p is the centre of the base, or of the volume with o.mid

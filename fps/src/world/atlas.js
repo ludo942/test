@@ -68,6 +68,8 @@ export function createAtlas(aniso = 8, size = 1, art = null, skip = null) {
 
   art?.({ c, R, reg, txt, wear, plate, blob });
   for (const j of jobs.sort((p, q) => q[4] - p[4])) place(...j);
+  // only the rows in use reach the GPU
+  const full = cv.height, used = Math.min(full, Math.ceil((py + row + 6) * size / 4) * 4); if (used < full) { const img = c.getImageData(0, 0, cv.width, used); cv.height = used; c.putImageData(img, 0, 0); for (const e of Object.values(E)) for (const k of ['v0', 'v1']) e[k] = 1 - (1 - e[k]) * full / used; }
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = aniso; map.name = 'world-atlas';
   const material = new THREE.MeshStandardMaterial({ name: 'world_decals', map, transparent: true, depthWrite: false, roughness: .78, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // o: { ry, rx, rz, s (scale), w, h (override size), tile: ignored }

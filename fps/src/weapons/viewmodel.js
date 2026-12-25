@@ -11,13 +11,15 @@ import GRIPS from './viewmodel-grips.js';
 import { Spring, sampleTrack, wrist, solveGrip, smooth, smoother, clamp01, damp } from './viewmodel-anim.js';
 
 const { Vector3, Quaternion, Matrix4, Euler, MathUtils } = THREE;
+import { coarsen } from './lod.js';
+
 const MODELS = { kestrel };
 const MOD = import.meta.glob('./models/{marten,swift,heron,pelican}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
 
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'viewmodel'; ctx.viewScene.add(root); root.add(rig);
-  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4();
+  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4(), low = ctx.settings.quality === 'low'; if (low) { hands.geo = coarsen(hands.geo, .003); hands.sleeveGeo = coarsen(hands.sleeveGeo, .003); }
   const empty = buildVolume([new THREE.BoxGeometry(.004, .004, .004).translate(0, 50, 0)]);
   const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
@@ -30,7 +32,7 @@ export async function createViewmodel(ctx) {
   function build(id) {
     const d = MODELS[id](), K = RIGS[id], geos = {}, group = new THREE.Group(), parts = {}; for (const k in d.parts) geos[k] = d.parts[k].build();
     const vol = buildVolume(Object.values(geos)), o = { camo: d.camo, seed: d.seed || 0, wear: d.wear }, main = mats.make(vol, o), loose = mats.make(vol, o), dec = buildDecals(d.decals), tri = Object.values(d.parts).reduce((a, b) => a + b.tris, 0);
-    for (const k in geos) { const p = parts[k] = new THREE.Group(), m = new THREE.Mesh(geos[k], k === 'mag' ? loose : main); m.castShadow = m.receiveShadow = true; const pv = d.pivots?.[k]; if (pv) { p.position.set(...pv).multiplyScalar(.001); m.position.copy(p.position).negate(); } p.userData.home = p.position.clone(); p.add(m); if (dec[k]) { dec[k].position.copy(m.position); p.add(dec[k]); } group.add(p); }
+    for (const k in geos) { const p = parts[k] = new THREE.Group(), m = new THREE.Mesh(low ? coarsen(geos[k], .001) : geos[k], k === 'mag' ? loose : main); m.castShadow = m.receiveShadow = true; const pv = d.pivots?.[k]; if (pv) { p.position.set(...pv).multiplyScalar(.001); m.position.copy(p.position).negate(); } p.userData.home = p.position.clone(); p.add(m); if (dec[k]) { dec[k].position.copy(m.position); p.add(dec[k]); } group.add(p); }
     const spare = parts.mag.clone(); spare.visible = false; group.add(spare); const glass = d.glass.map((s) => { const q = (s.kind === 'scope' ? scopeGlass : reflexGlass)(s, s.style); (s.part ? parts[s.part] : group).add(q.group); if (s.kind === 'scope') group.add(objectiveGlass({ r: s.rf, y: s.y, uFront: s.uFront })); return q; });
     // grips are baked by build/grips.mjs; unbaked ones are solved here
     const G = {}; for (const n in K.grips) { const q = K.grips[n], left = n !== 'right', H = left ? L.h : R.h, B = GRIPS[id]?.[n], M = B ? new Matrix4().fromArray(B.m) : wrist(q.p, q.f, q.d, left); G[n] = { m: M, pose: B ? Float32Array.from(B.pose) : q.pose ? Float32Array.from(q.pose) : solveGrip(H, M, vol.dist, q.solve) }; } Object.assign(G, HG);
