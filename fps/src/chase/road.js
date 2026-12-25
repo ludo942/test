@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
 import { G, groups } from '../core/physics.js';
+import { createOutskirts } from '../world/kit/outskirts.js';
 
 // The ring road. Everything is placed by distance `s` along one path and lateral offset `x` (metres, right positive, 0 = middle of our carriageway).
 export const SEG = 24, HALF = 8.3, START = 360, TUNNEL = [79, 110], RAMP = 179, STREET = 184, STOP = 4588, BEATS = [START, 1740, 2960, 4296];
@@ -94,10 +95,10 @@ const PROTO = {
 
 export function createRoad(ctx, K) {
   const { physics } = ctx, { RAPIER, world } = physics, path = createPath(), root = new THREE.Group(), mats = [], kinds = {}, M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), O = new THREE.Vector3(1, 1, 1), HIDE = new THREE.Matrix4().makeScale(0, 0, 0); root.name = 'chase-road';
-  const low = K.low, facade = facadeMaterial(low), signs = signMaterial(low); mats.push(facade, signs);
+  const low = K.low, signs = signMaterial(low); mats.push(signs);
   const inst = (geo, mat, cap, name) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false; root.add(m); return m; };
   let n = 1; for (const k in PROTO) { const b = new Builder(n++, { chunk: 1e5, alias: K.alias }); PROTO[k](b); const g = b.bake((m) => K.resolve(m), { split: 1e9, cell: 0 }); kinds[k] = { list: g.children.map((c) => inst(c.geometry, c.material, k === 'gantry' || k === 'board' ? 6 : SLOTS, `chase_${k}_${c.name}`)), n: 0 }; }
-  const blocks = [block(34, 14, 27, false), block(20, 20, 45, false), block(46, 12, 21, false), block(23.6, 12, 17.5, true)].map((g, i) => ({ list: [inst(g, facade, 40, `chase_block${i}`)], n: 0 }));
+  const town = createOutskirts(low); root.add(town.mesh);
   // sign faces share one buffer that is rewritten when the road moves on
   const SG = 24, sp = new Float32Array(SG * 12), sn = new Float32Array(SG * 12), su = new Float32Array(SG * 8), si = []; for (let i = 0; i < SG; i++) si.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(sn, 3)); sg.setAttribute('uv', new THREE.BufferAttribute(su, 2)); sg.setIndex(si); const signMesh = new THREE.Mesh(sg, signs); signMesh.frustumCulled = false; signMesh.name = 'chase_signs'; root.add(signMesh); let signN = 0;
@@ -113,7 +114,7 @@ export function createRoad(ctx, K) {
     root, path, dress: [],            // parked vehicles in view: { s, x, ry, kind, seed }
     // Builds the window of road around distance s. Cheap when nothing changed.
     update(s) {
-      const i0 = Math.floor(s / SEG) - BACK; if (i0 === first) return false; first = i0; for (const k in kinds) kinds[k].n = 0; for (const b of blocks) b.n = 0; signN = 0; api.dress.length = 0;
+      const i0 = Math.floor(s / SEG) - BACK; if (i0 === first) return false; first = i0; for (const k in kinds) kinds[k].n = 0; signN = 0; api.dress.length = 0;
       for (let i = i0; i < i0 + SLOTS; i++) {
         const c = (i + .5) * SEG, kind = kindAt(i); put(kinds[kind], place(c, 0, 0, 0)); const slot = slots[((i % SLOTS) + SLOTS) % SLOTS];
         if (slot.i !== i) { slot.i = i; for (const [col, x, y, t] of slot.parts) { if (t && kind !== 'tunnel') { col.setTranslation(off); continue; } path.point(c, x, y, P); col.setTranslation(P); col.setRotation(Q); } }
@@ -122,14 +123,12 @@ export function createRoad(ctx, K) {
           if (i % 7 === 2) { const r = i % 2 ? 1 : -1; put(kinds.board, place(c, r > 0 ? 16.5 : -31, 0, r * .3)); panel(4 + Math.floor(i / 7) % 4, 9, 4.5, place(c, r > 0 ? 16.5 : -31, 8.85, r * .3, M2)); }
           if (i % 5 === 1) api.dress.push({ s: c + 5, x: -12 - Math.floor(hash(i) * 4) * 3.6, ry: Math.PI + (hash(i + 5) - .5) * .5, kind: ['sedan', 'hatch', 'suv'][Math.floor(hash(i + 2) * 3)], seed: i });
         }
-        if (kind !== 'tunnel' && kind !== 'street') for (const q of [-1, 1]) { const h = hash(i * 2.3 + q); if (h < .62) { const v = Math.floor(h / .62 * 3), b = blocks[v]; put(b, place(c, q > 0 ? 34 + hash(i + 9) * 16 : -50 - hash(i + 4) * 18, 0, q * .2 * (h - .3) + (v === 1 ? 0 : Math.PI / 2))); } }
-        if (kind === 'street') for (const q of [-1, 1]) put(blocks[3], place(c, q * 17.8, 0, Math.PI / 2 * q));
       }
-      for (const k in kinds) for (const m of kinds[k].list) { m.count = kinds[k].n; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } for (const b of blocks) { b.list[0].count = Math.min(40, b.n); b.list[0].visible = b.n > 0; b.list[0].instanceMatrix.needsUpdate = true; }
+      for (const k in kinds) for (const m of kinds[k].list) { m.count = kinds[k].n; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } town.along(i0, SLOTS, SEG, kindAt, place);
       sg.setDrawRange(0, signN * 6); signMesh.visible = signN > 0; for (const k of ['position', 'normal', 'uv']) sg.attributes[k].needsUpdate = true; return true;
     },
     park() { first = -1e9; for (const s of slots) { s.i = -1; for (const p of s.parts) p[0].setTranslation(off); } },
-    dispose() { for (const s of slots) for (const p of s.parts) { physics.info.delete(p[0].handle); world.removeCollider(p[0], false); } root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); for (const m of mats) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } root.removeFromParent(); },
+    dispose() { town.dispose(); for (const s of slots) for (const p of s.parts) { physics.info.delete(p[0].handle); world.removeCollider(p[0], false); } root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); for (const m of mats) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } root.removeFromParent(); },
   };
   return api;
 }
