@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { ROCKET as R } from './defs.js';
 import { Builder, worldGeometry, worldMaterial, glowMap } from './models/world.js';
 import { M } from './models/materials.js';
-import { BOOK } from '../fx/atlas.js';
 // Rounds in flight. A fixed pool; each round is swept as a segment every frame against the level, soldiers and pursuing vehicles. The player's own van is not a target.
 const BACK = .7;   // metres the sweep starts behind the round, so a car closing at speed cannot slip through between two frames
 export function createRockets(ctx, explode) {
@@ -25,7 +24,7 @@ export function createRockets(ctx, explode) {
   // What still curls out of the empty tube after a shot. mouth(v) gives the muzzle in the world. Sprites move once more this frame, hence the step back.
   let ventT = 0, ventN = 0; const VENT = 1.7, rnd = (a, b) => a + Math.random() * (b - a);
   function vent(dt, mouth) {
-    if (ventT <= 0) return; ventT -= dt; const W = ctx.fx?.sys?.W; if (!W) return; for (ventN += dt * 24; ventN > 1; ventN--) { const k = Math.max(0, ventT / VENT), v = ctx.player.mount?.velocity || ctx.player.velocity, c = rnd(.50, .62); mouth(o); W.emit({ x: o.x - v.x * dt, y: o.y, z: o.z - v.z * dt, vx: v.x + rnd(-.05, .05), vy: v.y + rnd(.30, .55), vz: v.z + rnd(-.05, .05), drag: ctx.player.mount ? .05 : .8, buoy: .2, turb: .8, wind: ctx.player.mount ? 0 : .3, size0: .020, size1: rnd(.06, .10), grow: 1.4, life: rnd(.40, .75), alpha: .42 * Math.min(1, k * 3), tin: .05, fall: 1.4, layer: BOOK.smoke + Math.floor(Math.random() * BOOK.smokeV) * BOOK.smokeN, roll: rnd(0, 6.28), spin: rnd(-.8, .8), near: .9, r: c, g: c * .985, b: c * .96, soft: .05 }); }
+    if (ventT <= 0) return; ventT -= dt; const W = ctx.fx?.sys?.W; if (!W) return; for (ventN += dt * 24; ventN > 1; ventN--) { const k = Math.max(0, ventT / VENT), v = ctx.player.mount?.velocity || ctx.player.velocity, c = rnd(.50, .62); mouth(o); W.emit({ x: o.x - v.x * dt, y: o.y, z: o.z - v.z * dt, vx: v.x + rnd(-.05, .05), vy: v.y + rnd(.30, .55), vz: v.z + rnd(-.05, .05), drag: ctx.player.mount ? .05 : .8, buoy: .2, turb: .8, wind: ctx.player.mount ? 0 : .3, size0: .020, size1: rnd(.06, .10), grow: 1.4, life: rnd(.40, .75), alpha: .42 * Math.min(1, k * 3), tin: .05, fall: 1.4, roll: rnd(0, 6.28), spin: rnd(-.8, .8), near: .9, r: c, g: c * .985, b: c * .96, soft: .05 }); }
   }
   const api = {
     vent,
