@@ -27,6 +27,11 @@ const VMAIN = `
 const FPARS = `
 varying vec3 vBtP, vBtW, vBtNl, vBtNw; varying vec2 vBtUv;
 uniform sampler2D btA, btN, btNoise, btDetail; uniform vec3 btTint, btLift; uniform vec4 btS, btD, btG, btX; uniform float btWetness, btTime;
+#ifdef BT_VTINT
+#define BT_TINT ( btTint * vColor.rgb * vColor.rgb )
+#else
+#define BT_TINT btTint
+#endif
 struct BtS { vec4 a; vec3 n; float r; float ao; };
 vec3 btUnpack(vec2 e, float k){ vec2 q = (e * 2. - 1.) * k; return vec3(q, sqrt(max(.05, 1. - dot(q, q)))); }
 vec3 btFrame(vec3 N, vec3 px, vec3 py, vec2 dx, vec2 dy, vec3 n){
@@ -88,10 +93,10 @@ float btRough = bt.r, btMetal = 0., btAo = bt.ao; vec3 btCol = bt.a.rgb;
   btMetal = bt.a.a;
 #endif
 #ifdef BT_KIND_PAINT
-  btCol += btTint * bt.a.a;
+  btCol += BT_TINT * bt.a.a;
 #endif
-#if defined(BT_KIND_TINT) || defined(BT_DECAL)
-  btCol *= btTint;
+#if defined(BT_KIND_TINT) || defined(BT_DECAL) || (defined(BT_KIND_MINERAL) && defined(BT_VTINT))
+  btCol *= BT_TINT;
 #endif
 #ifdef BT_WEATHER
 { vec3 nw = normalize(vBtNw), w = vBtW; float up = nw.y, vert = 1. - smoothstep(.25, .6, abs(up)), hc = abs(nw.x) > abs(nw.z) ? w.z : w.x; vec2 pl = vert > .5 ? vec2(hc, w.y) : w.xz;
@@ -158,7 +163,7 @@ export function injectSurface(m, u) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${VMAIN}`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\nuniform sampler2D btDetailN, btNoiseN;\n${FPARS}`)
-      .replace('#include <map_fragment>', `float btSpec = 1.;\n${FMAP}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(btRough, .03, 1.);')
+      .replace('#include <color_fragment>', '#ifndef BT_VTINT\n#include <color_fragment>\n#endif').replace('#include <map_fragment>', `float btSpec = 1.;\n${FMAP}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * clamp(btRough, .03, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(btMetal, 0., 1.);').replace('#include <normal_fragment_maps>', FNORMAL).replace('#include <aomap_fragment>', FAO);
   };
   m.customProgramCacheKey = () => 'bt-surface';

@@ -2,7 +2,7 @@ import { container as cont, L20, L40 } from './kit/containers.js';
 import * as P from './kit/props.js';
 import { boxTruck, forklift } from './kit/vehicles.js';
 import { propeller } from './kit/dock.js';
-import { tubePrim, surfPrim } from './builder.js';
+import { tubePrim, surfPrim, lowDetail } from './builder.js';
 const PI = Math.PI, HP = PI / 2;
 
 export const BOUNDS = { x0: -50, x1: 50, z0: -40, z1: 40 };
@@ -49,12 +49,46 @@ export function ground(b, A) {
   for (let i = 0; i < 10; i++) { const x = R.range(12, 46), z = R.pick([-18, -34, -22, -30]) + R.range(-1, 1); g(R.pick(['damp0', 'damp1', 'oil0', 'dirt0', 'crack1', 'scorch']), x, z, R() * 6, { y: -5.5, s: R.range(.9, 1.6) }); }
 }
 
+// Repairs, wear and yard furniture on the open asphalt. Decals carry the tone changes, geometry carries the edges.
+export function groundworks(b, A) {
+  const R = b.rng, g = (n, x, z, r = 0, o) => A.ground(b, n, x, z, r, o), free = (x, z) => !((x > 5.5 && z < -14) || (x < -19.4 && x > -45.4 && z > -26 && z < 25) || (x > 13 && x < 24 && z > 17 && z < 28.5) || Math.abs(x) > 48.4 || Math.abs(z) > 38.6);
+  // art-directed: middle lane, office forecourt, north yard
+  for (const [n, x, z, r, s] of [['old0', .4, 17.8, .02, .8], ['new0', 2.6, 19.6, 1.55, 1.2], ['seal0', -.6, 22.4, .3, 1.2], ['skid', 1.2, 12.6, .5, 1.1], ['tyre0', -4.6, 16.4, .16, 1], ['tyre1', .8, 6.2, -.2, 1.1], ['silt0', -7.6, 20.2, .2, .9], ['silt1', 3.9, 12.4, 1.4, .8], ['trench', -3.9, 3.6, .02, 1.2], ['old1', 1.8, 2.8, .05, 1.2], ['oil1', 2.2, 16.2, 0, 1.3], ['track', -2.6, -9.6, .12, 1.1], ['new1', -5.4, -1.2, .04, 1.1],
+    ['old1', 13.6, 14.8, .04, 1.4], ['new0', 10.6, 12.6, .02, 1.1], ['trench', 16.6, 11.8, HP, 1.3], ['seal1', 11.8, 9.4, .8, 1.1], ['skid', 21.4, 15.2, 2.2, 1], ['oil0', 12.3, 10.4, 0, 1.4], ['oil2', 18.5, 9.2, 0, 1.4], ['old0', 21.6, 5.4, 1.55, 1.3], ['tyre0', 14.4, 6.4, 1.3, 1.1], ['silt0', 24.4, 12.6, .3, .9], ['track', 9.6, 26.8, 1.2, 1.1], ['old0', 4, 33.8, .1, 1.4],
+    ['old1', -9.6, -27.4, .1, 1.5], ['skid', -18.4, -31.8, 1.2, 1.3], ['trench', -20, -35.4, HP, 1.3], ['new1', -25.4, -33.6, .1, 1.2], ['seal0', -12.6, -35, 1, 1.2], ['track', -1.6, -34.8, 1.5, 1.2], ['silt1', -9.8, -23.6, .4, 1], ['old0', -29.6, -27.6, .05, 1.2], ['old0', -16.2, 7.6, .03, 1.3], ['seal1', -17, -7, .2, 1.1], ['trench', -14, -17.6, .1, 1.1], ['new0', -16.4, 27.4, .2, 1.3], ['old1', -28.4, 33.4, .1, 1.4], ['skid', -36.4, 29.4, .2, 1.2], ['track', -41, 33, 1.3, 1.1]]) g(n, x, z, r, { s });
+  for (const [x, z, r, a] of [[-6, 17.6, 1.1, .4], [1.7, 9, 1.25, 1.2], [-4.4, 28.6, 1.5, .1], [3.4, 21.2, .7, 2], [-17.2, 20.4, 1.15, .3], [-15.8, 3.2, .8, 1.4], [12, 10, .95, .2], [1.5, 15, 1.3, .25], [2.4, 12.9, .8, 1.3], [.5, 4.6, 1.2, .9], [6.2, 12.6, .9, .4], [5.2, 15, .7, 1], [22.8, 9.8, 1.2, 1.5], [18.4, 13, .9, .1], [-19.8, -31.4, 1.5, .5], [-13.2, -33.4, 1.1, 2.6], [-8.6, -25, 1.2, .2], [-1.8, -17.6, 1, 1.2], [-47.4, 9.6, .75, 1.5], [-47.8, -4.8, .9, 1.3], [-31.6, 28.6, 1.4, .3], [-42, 36, 1.2, 0], [10.6, 33.6, 1.3, .2]]) P.puddle(b, A, x, z, r, a); for (const [x, z, r, a] of [[14, -21.4, 1.4, .3], [19, -25.6, 1.8, .1], [28.6, -20.4, 1.1, 1]]) P.puddle(b, A, x, z, r, a, -5.5);
+  // quay slabs: rust weeping from the rail slots, rubber from the straddle route, silt against the kerb
+  for (const [n, x, z, r, s] of [['track', 33.6, 30, .02, 1.2], ['tyre0', 38.6, 24, .3, 1.1], ['tyre1', 41.4, -3, -.2, 1.1], ['skid', 36, 5.6, 1.1, 1], ['silt0', 47.9, 18, HP, .9], ['silt1', 47.8, 30, 1.5, .9], ['silt0', 47.8, -4, 1.6, .9], ['oil1', 42.2, 18.8, 0, 1.4], ['damp1', 47, 24, 0, .9], ['seal0', 34.8, 18.4, .3, 1], ['silt1', 31.8, -9.6, 1.4, 1]]) g(n, x, z, r, { s });
+  // even cover elsewhere: one jittered mark per cell, so nothing larger than a few metres stays plain
+  const kinds = ['old0', 'tyre0', 'silt0', 'new0', 'crack0', 'seal0', 'old1', 'track', 'oil2', 'new1', 'crack2', 'tyre1', 'silt1', 'skid', 'seal1', 'damp1']; let k = 0; for (let x = -46; x < 48; x += 7.5) for (let z = -36; z < 38; z += 7) { const X = x + R.range(-2.4, 2.4), Z = z + R.range(-2.2, 2.2); k += R.int(1, 3); if (!free(X, Z) || (X > 26 && Z > -13 && ['seal0', 'seal1', 'old0', 'old1'].includes(kinds[k % 16]))) continue; g(kinds[k % 16], X, Z, R.pick([0, HP, PI]) + R.range(-.18, .18), { s: R.range(.85, 1.25) }); }
+  // raised islands, wheel stops, granite strip where asphalt meets the quay slab
+  P.kerbIsland(b, -2.9, 15.4, .04, 4.6, 1.3); for (const [z, lean] of [[13.6, .05], [17.2, -.16]]) b.at(-2.9, .1, z, .2, () => { b.cyl('metal_painted_yellow', .07, .95, [0, 0, 0], { seg: 12, c: .02 }); b.box('container_white', [.146, .1, .146], [0, .62, 0], { c: .03 }); b.solid(.16, .95, .16, 0, 0, 0, { surf: 'metal' }); }, 0, lean); b.at(-2.9, .1, 15.4, .04, () => { b.beam('metal', [0, 0, 0], [0, 2.3, 0], .05, .05, { profile: 'tube' }); b.solid(.1, 2.3, .1, 0, 0, 0, { surf: 'metal' }); }); A.sign(b, 's_dir', [-2.9, 2.05, 15.44], { ry: .04, s: .72 });
+  P.kerbIsland(b, 25.6, 14.6, 0, 3.4, 1.7); for (let i = 0; i < 5; i++) P.wheelStop(b, 9.3 + i * 3.1, 14.5, R.range(-.05, .05));
+  b.noShadow(() => { for (let z = -12.3; z < 40; z += .62) b.box('concrete', [.3, .012, .6], [26.02, 0, z], { c: .004, ry: R.range(-.01, .01) }); });
+  // supply lines from the generators, carried over the lanes on ramps
+  P.groundCable(b, [[25, 20], [24.6, 16.6], [21.8, 16.2], [17, 16.5], [12.2, 16.3], [10.4, 13.2], [10.2, 9.4]], .02); P.groundCable(b, [[25.1, 19.8], [24.2, 16.9], [18, 16.9], [12, 16.8], [9.6, 14.2], [6.4, 13.2]], .016, 'container_orange'); P.cableRamp(b, 14.6, 16.6, HP, 5);
+  P.groundCable(b, [[-9.7, 13], [-7.6, 13.3], [-4, 12.2], [0, 12.4], [2.4, 12.2], [5.2, 14.4]], .02); P.groundCable(b, [[-9.7, 12.7], [-6.4, 12.6], [-1, 12.7], [2.8, 12.6], [5, 14.8]], .014, 'container_orange'); P.cableRamp(b, -.6, 12.5, HP, 5);
+  P.groundCable(b, [[-11.4, 35.4], [-13, 32.4], [-17.4, 31.4], [-22, 31.2], [-28, 30]], .02); P.groundCable(b, [[30.6, -3], [30.4, 2], [31.2, 9], [30.7, 16], [31, 27]], .024);
+  for (const [x, z, n, r] of [[-7.7, 9, 2, .3], [3.1, 6.6, 0, 1.4], [-9, 19.6, 1, .2], [4.6, 8.2, 1, 1.2], [-3.6, 5.6, 3, 0], [3.6, 25.4, 2, .8], [-8.2, 26.4, 0, .1], [10.9, 10.6, 0, .2], [15.3, 8.2, 2, .4], [20.4, 14, 3, 0], [22.6, 1.2, 1, .1], [11.6, 4.2, 0, 1.6], [24.9, 2.6, 2, .3], [-13.2, 5.6, 0, 1.5], [-18.6, -1, 1, .2], [-13.4, -23.8, 3, 0], [-9.8, -20, 2, .4], [-18, -29.2, 0, 1.3], [-1.6, -28, 1, .1], [-28.6, -31.6, 2, .2], [-36, -28.2, 0, .2], [-41.4, 27.6, 1, .6], [-26.6, 34.4, 0, .3], [-20.4, 26, 3, 0], [35, 9, 0, .2], [38.4, 14.6, 1, 0], [30.2, 21.4, 2, .3], [45.4, 21, 0, 1.4], [38.6, 26.6, 3, 0], [32.4, -7.4, 1, .7], [43.2, 9.4, 2, .2], [22.8, 34.6, 0, .4]]) P.debris(b, A, x, z, n, r);
+  // open fires in cut drums, and a supply board torn off the shed wall with a live tail
+  const fires = [P.brazier(b, -9.36, 0, 8.4), P.brazier(b, -49.2, 0, -11.4), P.brazier(b, 21.4, -5.5, -31.6)]; for (const [x, y, z] of fires) A.ground(b, 'scorch', x, z, x, { y: y - .55, s: .6 });
+  const W = [-44.83, 3.1, 3.7]; b.box('metal', [.12, .34, .26], [W[0] + .06, W[1] - .17, W[2]], { c: .012 }); b.box('metal_dark', [.012, .3, .24], [W[0] + .15, W[1] - .15, W[2] + .22], { ry: 1.1, c: 0 }); b.tube('rubber', [[W[0] + .05, 4.5, W[2] - .05], [W[0] + .05, W[1] + .1, W[2]]], .014); b.tube('rubber', [[W[0] + .06, W[1] - .15, W[2] + .02], [W[0] + .16, W[1] - .42, W[2] + .06], [W[0] + .2, W[1] - .72, W[2] + .1], [W[0] + .3, W[1] - .95, W[2] + .16]], .013, { bend: .12 }); A.put(b, 'scorch', [W[0] + .012, W[1] - .3, W[2]], { ry: HP, s: .35 });
+  return { fires, cable: [W[0] + .3, W[1] - .95, W[2] + .16] };
+}
+// Which reverb a listener stands in. Outdoors returns null and the audio engine probes the surroundings itself.
+const STEEL = ROWS.filter((c) => c.doors === 'through' || c.doors === 'open').map((c) => ({ x: c.x, z: c.z, y: c.y || 0, c: Math.cos(c.ry || 0), s: Math.sin(c.ry || 0), l: (c.len === 40 ? L40 : L20) / 2 }));
+export function audioZoneAt({ x, y, z }) {
+  if (x > -45 && x < -23 && z > -20 && z < 18 && y > .6 && y < 11) return 'hall'; if (x > 14 && x < 23 && z > 18.5 && z < 27.5 && y < 6.6) return 'steel';
+  for (const k of STEEL) { const dx = x - k.x, dz = z - k.z; if (y > k.y && y < k.y + 2.6 && Math.abs(dx * k.c - dz * k.s) < 1.2 && Math.abs(dx * k.s + dz * k.c) < k.l) return 'steel'; }
+  return x < -45 || y < -1.6 ? 'alley' : null;
+}
+
 function wall(b, A, a, c, h = 4.6, { panel = 3.2, seed = 0, wire = true } = {}) {
   const L = Math.hypot(c[0] - a[0], c[1] - a[1]), ry = -Math.atan2(c[1] - a[1], c[0] - a[0]), n = Math.round(L / panel), p = L / n;
   b.at((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2, ry, () => {   // yard side is local +Z
     for (let i = 0; i < n; i++) { const X = -L / 2 + (i + .5) * p, m = i * 7 % 3; for (let k = 0; k < 4; k++) b.box('concrete_wall', [p - .2, h / 4 - .012, .16], [X, k * h / 4, 0], { uv: 'world', c: .02 }); b.box('concrete', [.26, h + .12, .34], [X - p / 2, 0, 0], { c: .03 }); if (m === 0) A.put(b, 'leak' + i % 2, [X + .3, h - 1.6, .085], { w: 1.6, h: 3 }); if (m === 1) A.put(b, 'rust' + i % 4, [X - .5, h - .9, .086], { w: .8, h: 1.7 }); A.put(b, 'grime', [X, .42, .087], { w: p - .2, h: .84 }); if (i % 2) A.put(b, 'moss', [X, .2, .088], { w: p - .2, h: .4 }); }
     b.box('concrete', [.26, h + .12, .34], [L / 2, 0, 0], { c: .03 }); b.box('concrete', [L, .12, .3], [0, h - .01, 0], { c: .02, uv: 'world' });
-    if (wire) b.noShadow(() => { for (let i = 0; i <= n; i++) b.beam('metal', [-L / 2 + i * p, h, 0], [-L / 2 + i * p, h + .7, .34], .04, .04, { profile: 'L' }); for (const t of [.3, .65, .95]) b.beam('metal', [-L / 2, h + t * .7, t * .34], [L / 2, h + t * .7, t * .34], .006, .006, { c: 0 }); const pts = []; for (let k = 0, m = Math.round(L * 2.6 * 7); k <= m; k++) { const q = k / 7 * 6.283; pts.push([-L / 2 + k / m * L, h + .5 + Math.sin(q) * .27, .2 + Math.cos(q) * .27]); } b.add(tubePrim(pts, .009, 3), 'metal'); });
+    if (wire) b.noShadow(() => { for (let i = 0; i <= n; i++) b.beam('metal', [-L / 2 + i * p, h, 0], [-L / 2 + i * p, h + .7, .34], .04, .04, { profile: 'L' }); for (const t of [.3, .65, .95]) b.beam('metal', [-L / 2, h + t * .7, t * .34], [L / 2, h + t * .7, t * .34], .006, .006, { c: 0 }); const pts = [], N = lowDetail() ? 4 : 7; for (let k = 0, m = Math.round(L * (N < 7 ? 1.7 : 2.6) * N); k <= m; k++) { const q = k / N * 6.283; pts.push([-L / 2 + k / m * L, h + .5 + Math.sin(q) * .27, .2 + Math.cos(q) * .27]); } b.add(tubePrim(pts, .009, 3), 'metal'); });
   });
 }
 export function perimeter(b, A) {
