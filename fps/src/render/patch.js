@@ -148,7 +148,7 @@ swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
     if ( btNight.z > 0.0 && btN.y > 0.6 ) { // lamps smeared toward the eye by wet ground
       vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness, sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
       for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; sum += btStreak[ i * 2 + 1 ].rgb * ( exp( -x * x - y * y ) / ( ( d2 + 6.0 ) * w * sy ) ); }
-      iblRadiance += sum * 0.32 * btNight.z * smoothstep( 0.6, 0.9, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.75 * smoothstep( 0.55, 0.95, rg ) ); }
+      iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.6, 0.9, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
     #ifdef BT_SSR
       if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {
         vec4 btHit = btReflect( btPos, btR, material.roughness );

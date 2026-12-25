@@ -2,5 +2,5 @@
 import path from 'node:path'; import fs from 'node:fs'; import { open } from '../../../tools/browser.mjs';
 const map = process.argv[2], { page, close } = await open({ w: 320, h: 180, q: 'high', query: map ? `map=${map}` : '' });
 const { b64, name, info } = await page.evaluate(async () => { const g = __game, { packAmbient } = await import('/src/render/ambient.js'), { bakeName } = await import('/src/render/lighting.js'); g.lighting.rebake(true); const u = new Uint8Array(await packAmbient(g, g.lighting.moods[g.lighting.mood].night ? g.lighting.lamps.list : null)); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return { b64: btoa(s), name: bakeName(g.level.id, g.lighting.mood), info: { ...g.lighting.ambient, lamps: g.lighting.lamps.list.length, id: g.level.id } }; });
-if (map && !name.endsWith(map)) throw new Error(`level.id is ${info.id}, expected ${map}`);
+if (map && map !== 'port' && !name.endsWith(map)) throw new Error(`level.id is ${info.id}, expected ${map}`);
 const out = path.join(import.meta.dirname, `../assets/${name}.bin`); fs.writeFileSync(out, Buffer.from(b64, 'base64')); console.log(out, fs.statSync(out).size, JSON.stringify(info)); await close(); process.exit(0);

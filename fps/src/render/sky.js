@@ -30,7 +30,7 @@ export const SKY_GLSL = /* glsl */`
     vec3 g = floor( d * 260.0 ), f = fract( d * 260.0 ) - 0.5; float st = nh( g ); c += T * T * smoothstep( 0.12, 0.5, h ) * step( 0.9968, st ) * smoothstep( 0.30, 0.05, length( f ) ) * vec3( 0.75, 0.85, 1.0 ) * ( 0.25 + 260.0 * ( st - 0.9968 ) );
     c += sunTint * ( 0.10 * pow( m, 60.0 ) + 0.022 * pow( m, 7.0 ) ); float under = 1.0 - T, thick = clamp( k.b * 1.6 + 0.25, 0.0, 1.0 );
     vec3 cl = vec3( 0.150, 0.098, 0.064 ) * ( 0.35 + 0.9 * town * exp( -h * 1.9 ) ) * thick + vec3( 0.018, 0.026, 0.050 ) + sunTint * k.g * ( 0.05 + 0.55 * pow( m, 14.0 ) );
-    return c * T + cl * under + glow; }
+    return ( c * T + cl * under ) * vec3( 0.20, 0.215, 0.25 ) + glow * 0.34; }
   vec3 skyColor( vec3 d ) {
     if ( night > 0.5 ) return nightSky( d );
     vec3 c = skyBase( d ); float el = asin( clamp( d.y, 0.0, 1.0 ) ) / 1.5707963;
