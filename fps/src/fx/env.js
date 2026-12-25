@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 
+// Flame does not dim with the moon: how much brighter burning things are drawn at night, against the eye's own adaptation.
+const NIGHT_FIRE = 2.6;
 // Everything particles need to know about the frame: sun, ambient cube, local lights and a copy of the opaque depth.
 export function createFrame(ctx) {
   const { renderer } = ctx, gl = renderer.getContext();
   const u = {
     uTime: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: Array.from({ length: 6 }, () => new THREE.Vector3(.3, .3, .3)) },
     uV2W: { value: new THREE.Matrix3() }, uPL: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uPC: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) },
-    uLum: { value: 1.4 }, uDepth: { value: null }, uHasDepth: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uPI: { value: new THREE.Matrix4() },
+    uLum: { value: 1.4 }, uFire: { value: 1 }, uDepth: { value: null }, uHasDepth: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uPI: { value: new THREE.Matrix4() },
   };
   const v = new THREE.Vector3(), size = new THREE.Vector2(); let copy = null, broken = false, envTex = null, envI = -1, serial = -1;
 
@@ -43,14 +45,14 @@ export function createFrame(ctx) {
   return { u, grab, probe,
     update(time, lights) {
       const c = ctx.camera, L = ctx.lighting; c.updateMatrixWorld(); u.uTime.value = time; u.uV2W.value.setFromMatrix4(c.matrixWorld); u.uPI.value.copy(c.projectionMatrixInverse);
-      u.uSunV.value.copy(L.sunDirection).transformDirection(c.matrixWorldInverse); if (L.sun) { u.uSunC.value.copy(L.sun.color).multiplyScalar(L.sun.intensity / Math.PI); const k = u.uSunC.value; u.uLum.value = Math.max(.25, k.r * .2126 + k.g * .7152 + k.b * .0722); }
+      u.uSunV.value.copy(L.sunDirection).transformDirection(c.matrixWorldInverse); if (L.sun) { u.uSunC.value.copy(L.sun.color).multiplyScalar(L.sun.intensity / Math.PI); const k = u.uSunC.value; u.uLum.value = Math.max(.25, k.r * .2126 + k.g * .7152 + k.b * .0722); u.uFire.value = L.mood === 'night' ? NIGHT_FIRE : 1; }
       if (!u.uHasDepth.value) { renderer.getDrawingBufferSize(size); u.uRes.value.copy(size); }
       for (let i = 0; i < 3; i++) { const l = lights[i]; v.copy(l.position).applyMatrix4(c.matrixWorldInverse); u.uPL.value[i].set(v.x, v.y, v.z, l.distance || 30); u.uPC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity / Math.PI); }
     } };
 }
 
 export const SHADE = /* glsl */`
-uniform vec3 uSunV, uSunC, uAmb[6], uPC[3]; uniform vec4 uPL[3]; uniform mat3 uV2W; uniform float uLum, uTime;
+uniform vec3 uSunV, uSunC, uAmb[6], uPC[3]; uniform vec4 uPL[3]; uniform mat3 uV2W; uniform float uLum, uTime, uFire;
 vec3 ambient(vec3 n){ vec3 s = n*n; return (n.x > 0. ? uAmb[0] : uAmb[1])*s.x + (n.y > 0. ? uAmb[2] : uAmb[3])*s.y + (n.z > 0. ? uAmb[4] : uAmb[5])*s.z; }`;
 export const DEPTH = /* glsl */`
 uniform sampler2D uDepth; uniform float uHasDepth; uniform vec2 uRes; uniform mat4 uPI;

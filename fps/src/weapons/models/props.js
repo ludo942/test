@@ -13,3 +13,24 @@ export function buildGrenade() {
   const b = new Builder(); b.at(0, 0, 0, () => { b.set({ ...M.olive, type: 6 }); b.lathe([[-31, .1], [-31, 14], [-27, 23], [-12, 27.5], [8, 27.5], [22, 22], [28, 12], [28, .1]], { seg: 44, b: 2.4 }); for (const u of [-14, -3, 8]) { b.set(M.black); b.lathe([[u - 1, 27], [u - .6, 28.1], [u + .6, 28.1], [u + 1, 27]], { seg: 44, b: .2 }); } b.set(M.steel); b.lathe([[27, 11.5], [36, 11.5], [36, 8], [44, 8], [44, .1]], { seg: 28, b: .8 }); b.prism([[44, 4], [44, 13, 3], [30, 22, 5], [-14, 32.5, 6], [-15, 30.5], [28, 19.5, 4], [38, 11, 3], [38, 4]], { d: 11, b: .6 }); b.tube([[9, -2, -40], [19, -8, -40], [22, 4, -41], [13, 11, -40], [8, 2, -40]], 1.1, { closed: true, n: 40, seg: 8 }); }, 90, 0, 0);
   void rect; void sring; return b.build();
 }
+// Charge: two wrapped blocks taped side by side, receiver with aerial and lamp on the front (+Z). It sticks by its back.
+export function c4Body() {
+  const b = new Builder(), W = { ...M.olive, col: [.118, .108, .062], rough: .62, type: 1 };
+  for (const s of [-1, 1]) { b.set(W).box(73, 60, 30, s * 37.4, 0, 0, 3.2, 4); b.box(66, 9, 1.6, s * 37.4, 21, 15.2, .6, 2); b.set(M.white).box(26, 5, .4, s * 48, -20, 15.3, .1); b.set(M.dark).box(20, 1, .4, s * 48, -13.5, 15.3, .1); }
+  b.set(M.rubber); for (const x of [-56, 56]) b.box(9, 61.6, 31.6, x, 0, 0, 3.4, 4); b.box(16, 61.4, 31.4, 0, 0, 0, 3.4, 4);
+  b.set(M.polyGrey).box(62, 38, 13, 4, 3, 20.5, 2.4, 4); b.set(M.black).box(54, 30, 1.6, 4, 3, 27.2, .6, 2.4); b.set(M.dark).box(24, 11, 1, -7, 9, 28, .3, 1); for (const [x, y] of [[-23, -12], [31, -12], [-23, 18], [31, 18]]) b.at(x, y, 27, () => { b.set(M.pin).prism(circle(1.9, 12), { plane: 'front', d: 1.4, w: .3, b: .3 }); });
+  b.set(M.steel).at(18, 12, 28, () => b.prism(circle(4.6, 24), { plane: 'front', d: 3, b: .7, bs: 2 })); b.set(M.red).at(18, 12, 30, () => b.prism(circle(3, 18), { plane: 'front', d: 2.6, b: 1.1, bs: 3 }));
+  b.set(M.orange); for (let i = 0; i < 3; i++) b.box(6.5, 5, 1.6, -13 + i * 10, -5, 28.4, .5, 1.2);
+  b.set(M.rubber).tube([[33, 12, 20], [40, 22, 20], [38, 40, 14], [30, 58, 10], [27, 74, 9]], 1.3, { n: 30, seg: 8 }); b.set(M.black).at(27, 76, 9, () => b.prism(circle(2.2, 12), { plane: 'front', d: 4, b: .8 }), 90);
+  b.set(M.red).tube([[-26, 0, 20], [-34, -4, 24], [-44, 2, 23], [-48, 10, 15]], 1.2, { n: 30, seg: 8 }); b.set(M.white).tube([[-26, -5, 20], [-37, -12, 25], [-47, -4, 23], [-51, 4, 15]], 1.2, { n: 30, seg: 8 }); b.set(M.steel).at(-49, 7, 16, () => b.prism(circle(3.4, 18), { plane: 'front', d: 5, b: .8 }));
+  b.set(M.steel); for (const s of [-1, 1]) for (const y of [-16, 16]) b.at(s * 38, y, -15.6, () => b.prism(circle(8, 24), { plane: 'front', d: 1.8, b: .5 })); return b;
+}
+export const buildC4 = () => c4Body().build();
+// Detonator: a fist grip along Y, thumb button on top under a raised guard. `button` is separate so it can travel.
+export function buildDetonator() {
+  const b = new Builder(), k = new Builder(), ring = (y, a, c, z = 0) => sring(36, a, c, 3, (p, q) => [p, y, q + z]);
+  b.set(M.poly).loft([ring(-56, 15, 18), ring(-52, 16, 19.5), ring(-38, 14.6, 18), ring(-10, 15, 18.6), ring(14, 14.4, 18), ring(36, 16, 20), ring(44, 17.4, 22)], { cap: 2.4 }); b.set(M.grip); for (let i = 0; i < 9; i++) b.loft([ring(-40 + i * 8, 15.4, 19), ring(-37.6 + i * 8, 15.4, 19)], { cap: .5 });
+  b.set(M.black).at(0, 52, 2, () => b.prism([[-19, -23, 5], [19, -23, 5], [19, 25, 5], [-19, 25, 5]], { plane: 'top', d: 16, b: 2, bs: 3 })); b.set(M.steel).at(0, 60.6, -4, () => b.prism(circle(10.5, 36), { plane: 'top', d: 3, b: .8, bs: 2, holes: [circle(8, 28)] }));
+  b.set(M.orange); b.mirror(() => b.box(2, 15, 17, 13.6, 66, 3, .8, 2.4)); b.at(0, 74, -21, () => b.box(29, 26, 2.4, 0, 6, 0, 1, 4), -22); b.set(M.dark).box(20, 7, .8, 0, 53.4, 27.2, .2, 1); b.set(M.rubber).tube([[13, 54, -20], [13, 78, -21], [13, 118, -22]], 1.9, { n: 16, seg: 10 }); b.set(M.black).tube([[13, 116, -22], [13, 121, -22]], 2.7, { n: 4, seg: 10 });
+  b.set(M.steel).tube([[-9, -56, 0], [-9, -64, 0], [0, -69, 0], [9, -64, 0], [9, -56, 0]], 1.5, { n: 24, seg: 8 }); k.set(M.red).at(0, 65, -4, () => k.prism(circle(7.6, 32), { plane: 'top', d: 8, b: 2, bs: 3 })); return { body: b.build(), button: k.build() };
+}

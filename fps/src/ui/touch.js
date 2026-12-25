@@ -1,4 +1,4 @@
-import { h, show, flag } from './anim.js';
+import { h, show, flag, text } from './anim.js';
 import { t, onLang } from './strings.js';
 // Touch controls: a floating stick on the left, drag-to-look on the right, buttons for the rest. They drive the same actions as keys.
 const svg = (d, o = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}${o}</svg>`;
@@ -9,6 +9,8 @@ const ICON = {
   crouch: svg('<path d="M5 4l7 7 7-7M5 11l7 7 7-7M5 21h14"/>'),
   reload: svg('<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v5h-5"/>'),
   grenade: svg('<circle cx="11" cy="14.500" r="6.500"/><path d="M9 8V5h4v3M13 5.500h4l2 4"/>'),
+  tactical: svg('<path d="M3 8h18v11H3zM8 8v11M16 8v11M15 8V3"/><path d="M11 12h2v3h-2z" fill="currentColor"/>'),
+  detonate: svg('<path d="M8 11h8v11H8zM9.500 11V7.500h5V11M16 7V2"/><path d="M10.500 4.500h3M11 15h2M11 18h2"/>'),
   melee: svg('<path d="M4 20l4-4M7 13l4 4M9.500 14.500L19 5c.500 4-1 7-6.500 12.500"/>'),
   swap: svg('<path d="M4 8h14l-4-4M20 16H6l4 4"/>'),
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
@@ -23,7 +25,7 @@ export function createTouch(ctx, { pause, playing }) {
   const base = h('div.t-stick', h('i')), knob = base.firstChild, tip = h('p.t-tip'), btn = {}; let riding = false, on = false, visible = false, aiming = false, stick = null; const looks = new Map();
   const pulse = (a) => { input.set(a, true); setTimeout(() => input.set(a, false), 90); };
   const setAim = (v) => { if (aiming === v) return; aiming = v; if (ctx.settings.adsToggle) pulse('ads'); else input.set('ads', v); flag(btn.ads, 'on', v); };
-  const letGo = () => { stick = null; looks.clear(); input.touch.x = input.touch.y = 0; for (const a of ['fire', 'sprint', 'jump', 'crouch', 'grenade', 'interact']) input.set(a, false); if (aiming) setAim(false); base.classList.remove('live', 'run'); base.style.left = base.style.top = knob.style.transform = ''; for (const b of Object.values(btn)) b.classList.remove('down'); };
+  const letGo = () => { stick = null; looks.clear(); input.touch.x = input.touch.y = 0; for (const a of ['fire', 'sprint', 'jump', 'crouch', 'grenade', 'interact', 'tactical', 'detonate']) input.set(a, false); if (aiming) setAim(false); base.classList.remove('live', 'run'); base.style.left = base.style.top = knob.style.transform = ''; for (const b of Object.values(btn)) b.classList.remove('down'); };
 
   // hold: the action lasts as long as the finger. look: sliding on the button also turns the view, so you can track while firing.
   const add = (id, { hold = false, look = false, press, release } = {}) => {
@@ -52,11 +54,13 @@ export function createTouch(ctx, { pause, playing }) {
   for (const n of ['touchstart', 'touchmove']) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no emulated mouse, scroll or zoom
 
   el.append(base, tip);
-  add('fire', { hold: true, look: true }); add('ads', { look: true, press: () => setAim(!aiming) }); add('jump', { hold: true }); add('reload'); add('grenade', { hold: true, look: true }); add('melee'); add('swap'); add('interact', { hold: true });
+  add('fire', { hold: true, look: true }); add('ads', { look: true, press: () => setAim(!aiming) }); add('jump', { hold: true }); add('reload'); add('grenade', { hold: true, look: true }); add('tactical', { hold: true, look: true }); add('detonate', { hold: true }); add('melee'); add('swap'); add('interact', { hold: true });
   // Tap to crouch or slide, hold to go prone.
   add('crouch', { press: () => {}, release: (ms) => pulse(ms > 380 ? 'prone' : 'crouch') });
   add('pause', { press: () => {}, release: () => pause() }); add('streak1'); add('streak2');
   btn.interact.innerHTML = ICON.use;
+  // Counts on the explosive buttons, and how far the nearest charge is on the detonator.
+  const badge = {}; for (const k of ['grenade', 'tactical', 'detonate']) btn[k].append(badge[k] = h('b'));
   const words = () => { tip.textContent = t('touch.rotate'); for (const k in btn) btn[k].setAttribute('aria-label', t(`touch.${k}`)); }; words(); onLang(words);
   addEventListener('blur', letGo);
 
@@ -68,6 +72,7 @@ export function createTouch(ctx, { pause, playing }) {
       if (aiming && !ctx.player.alive) setAim(false);
       show(btn.interact, !!rootEl.querySelector('.prompt:not(.off)'));
       const q = ctx.match.streaks || []; show(btn.streak1, !!q[0]?.ready); show(btn.streak2, !!q[1]?.ready); show(tip, innerHeight > innerWidth * 1.3 && ctx.time < 12);
+      const w = ctx.weapons, c = ctx.c4, live = c?.charges.length || 0; text(badge.grenade, String(w.grenades ?? 0)); flag(btn.grenade, 'none', !w.grenades); show(btn.tactical, !!c?.max); if (c) { text(badge.tactical, String(c.count)); flag(btn.tactical, 'none', !c.count); show(btn.detonate, live > 0); if (live) { let d = 1e9; for (const q of c.charges) d = Math.min(d, q.distance); text(badge.detonate, t('u.m', { n: Math.round(d) })); flag(btn.detonate, 'lit', c.charges.some((q) => q.lit > 0)); } }
       flag(btn.reload, 'want', (ctx.weapons.current?.ammo ?? 9) <= (ctx.weapons.current?.def.mag ?? 30) * .25);
     },
   };

@@ -26,6 +26,7 @@ export function installShots(ctx) {
     ui_pause: () => { pose(0, 0, 32, 0); ctx.ui.demo('pause', { foe, steps }); },
     ui_hud: () => { pose(0, 0, 32, 0); ctx.ui.demo('hud', { foe, steps }); },
     ui_hud_busy: () => { pose(0, 0, 32, 0); ctx.ui.demo('busy', { foe, steps }); },
+    ui_arsenal: () => { pose(0, 0, 32, 0); ctx.ui.demo('arsenal', { foe, steps }); },
     ui_damage: () => { pose(0, 0, 32, 0); ctx.ui.demo('damage', { foe, steps }); },
     ui_dead: () => { pose(0, 0, 32, 0); ctx.ui.demo('dead', { foe, steps }); },
     ui_summary: () => { pose(0, 0, 32, 0); ctx.ui.demo('summary', { foe, steps }); },
@@ -53,6 +54,8 @@ export function installShots(ctx) {
     vm_sprint: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('forward', true); ctx.input.set('sprint', true); steps(50); },
     vm_fire: () => { pose(0, 0, -20, 160); k5(); ctx.input.set('fire', true); steps(12); },
     vm_grenade: () => { pose(0, 0, -20, 160); k5(); steps(20); ctx.input.set('grenade', true); steps(60); },
+    ...Object.fromEntries([['hip'], ['ads'], ['fire'], ['reload1', .40], ['reload2', .52], ['reload3', .66], ['reload4', .78]].map(([n, k]) => [`rl_${n}`, () => { pose(0, 0, -20, 160); const w = ctx.weapons; w.equip(w.slots.findIndex((q) => q.def.launcher)); steps(90); if (k) { w.current.ammo = 0; w.current.reserve = 5; w.reload(); steps(Math.round(w.current.def.reload * k * 60)); return; } if (n === 'hip') return; ctx.input.set('ads', true); steps(60); if (n === 'fire') { ctx.input.set('fire', true); steps(4); ctx.input.set('fire', false); } }])),
+    ...Object.fromEntries(['hand', 'throw', 'stuck', 'det'].map((n) => [`c4_${n}`, () => { pose(0, 0, -20, 160, n === 'stuck' ? -14 : -4); k5(); const c = ctx.c4; c.clear(); c.resupply(); ctx.input.set('tactical', true); steps(40); if (n === 'hand') return; ctx.input.set('tactical', false); if (n === 'throw') return steps(12); steps(n === 'stuck' ? 170 : 55); if (n === 'det') { c.detonate('all'); steps(3); } }])),
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
     // enemies
     foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },
@@ -105,6 +108,13 @@ export function installShots(ctx) {
     chase_rocket_tunnel: chase(1, 2200, [['sedan', 17, 1.2], ['moto', 12, -3]], null, 0, 60, (l) => { const w = ctx.weapons, k = w.slots.findIndex((s) => s.def.launcher), d = l[0].pos.clone().setY(.8).sub(ctx.camera.position), p = ctx.player; p.yaw = Math.atan2(-d.x, -d.z); p.pitch = Math.asin(d.y / d.length()); if (k >= 0) { w.equip(k); steps(75); const e = l[0].pos.clone().setY(.8).sub(ctx.camera.position); p.yaw = Math.atan2(-e.x, -e.z); p.pitch = Math.asin(e.y / e.length()); w.fire(); } }, 15),
     chase_first: chase(0, 361, [['sedan', 12, 1.2]], 0, 0, 27), chase_open: chase(0, 420, [['sedan', 12, 1.2], ['hatch', 24, -3.4]], 0, 0, 100), chase_tunnel: chase(1, 2160, [['sedan', 15, 3.4], ['moto', 9, -1.5], ['moto', 13, .4]]), chase_moto: chase(1, 1780, [['moto', 9, 3], ['moto', 11, -1], ['hatch', 22, 1]]),
     chase_suv: chase(2, 3200, [['suv', 13, 1.8], ['moto', 17, -3]]), chase_crash: chase(0, 900, [['sedan', 13, 1.5], ['hatch', 22, -2.5]], 0, -1, 100, (l) => { l[0].zones.find((z) => z.id === 'tyre0').damage(200, null); l[1].engine = -1; l[1].zones[0].damage(5, null); }, 105),
+    ...Object.fromEntries([['a', 2], ['b', 7], ['c', 20], ['d', 60], ['e', 150]].flatMap(([k, f]) => [[`fx_car_${k}`, chase(2, 3200, [['suv', 15, .6], ['sedan', 22, -3.4]], 0, 0, 70, (l) => { ctx.weapons.explode(l[0].pos.clone().setY(l[0].pos.y + .8), { radius: 5, inner: 1.4, damage: 0, source: 'player', kind: 'rocket' }); ctx.chase.cars.explode(l[0]); }, f)], [`fx_cartunnel_${k}`, chase(1, 2160, [['sedan', 13, 1.4], ['hatch', 21, -3]], 0, 0, 70, (l) => ctx.chase.cars.explode(l[0]), f)]])),
+    fx_c4_near: chase(0, 900, [['hatch', 11, 2.4], ['sedan', 16, -1.5]], 0, 0, 70, (l) => ctx.weapons.explode(l[1].pos.clone().setY(1), { radius: 5.5, inner: 1.4, damage: 0, source: 'player', kind: 'c4' }), 9), fx_moto_boom: chase(1, 1780, [['moto', 11, .5], ['moto', 14, -2.6]], 0, 0, 70, (l) => ctx.chase.cars.explode(l[0]), 12),
+    ...(() => { // synthetic events, so the pictures do not depend on the launcher or the charges being there
+      const V = (x, y, z) => new THREE.Vector3(x, y, z), front = (c, x, y, z = 0) => V(x, y, -c.spec.L / 2 + z).applyMatrix4(c.mat), nose = (c) => V(0, 0, -1).transformDirection(c.mat), E = ctx.events, sh = (yaw, act, m) => chase(2, 3200, [['sedan', 10, 2.6], ['suv', 19, -1]], yaw, 0, 70, act, m), still = (o) => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, () => { f(); steps(1, 1e-4); ctx.fx.freeze(); }]));
+      const fly = (l, n) => { const o = V(.2, -.15, -.6).applyMatrix4(ctx.camera.matrixWorld), t = l[1].pos.clone().setY(1.1), d = t.sub(o).normalize(), r = { position: o.clone(), alive: true }; E.emit('rocket:fire', { origin: ctx.camera.position.clone(), direction: d, muzzle: o, rocket: r }); for (let i = 0; i < n; i++) { r.position.addScaledVector(d, 55 / 60).addScaledVector(ctx.chase.van.vel, 1 / 60); steps(1); } };
+      return still({ fx_rocket_1: sh(0, (l) => fly(l, 3), 0), fx_rocket_2: sh(0, (l) => fly(l, 15), 0), fx_car_glass: sh(-6, (l) => { const c = l[0]; for (const [x, y] of [[-.3, 1.15], [.35, 1.2]]) E.emit('vehicle:glass', { vehicle: c, point: front(c, x, y, 1.35), normal: nose(c), velocity: c.vel, broken: x > 0 }); }, 3), fx_car_hit: sh(-6, (l) => { const c = l[0]; for (const [x, k] of [[-.5, false], [.2, true]]) E.emit('vehicle:hit', { vehicle: c, zone: 'engine', point: front(c, x, .72), normal: nose(c), critical: k, surface: 'metal' }); }, 3),
+        fx_c4_led: sh(-6, (l) => { const c = l[0], q = { position: front(c, 0, .8), anchor: { velocity: c.vel } }; E.emit('c4:beep', { charge: q, position: q.position, rate: 4 }); }, 2) }); })(),
     chase_exit: chase(2, 4450, [], 0, 1, 40), chase_side: chase(0, 1200, [['hatch', 11, 4]], 38, -2, 100),
   });
   ctx.shots = S;
