@@ -92,13 +92,11 @@ void main(){
   }
   gl_FragColor = vec4(li, a); aux = vec4(ax, sat(e)); }`;
 
-const sheet = (n) => ({ blast_a: new URL('./assets/blast_a.webp', import.meta.url), blast_b: new URL('./assets/blast_b.webp', import.meta.url), blast_c: new URL('./assets/blast_c.webp', import.meta.url),
-  smoke_a: new URL('./assets/smoke_a.webp', import.meta.url), smoke_b: new URL('./assets/smoke_b.webp', import.meta.url), smoke_c: new URL('./assets/smoke_c.webp', import.meta.url),
-  jet_a: new URL('./assets/jet_a.webp', import.meta.url), jet_b: new URL('./assets/jet_b.webp', import.meta.url), jet_c: new URL('./assets/jet_c.webp', import.meta.url),
-  spray_a: new URL('./assets/spray_a.webp', import.meta.url), spray_b: new URL('./assets/spray_b.webp', import.meta.url), spray_c: new URL('./assets/spray_c.webp', import.meta.url) })[n].href;
+// Phones fetch and decode the half-size sheets.
+const SHEETS = import.meta.glob('./assets/**/*.webp', { eager: true, query: '?url', import: 'default' }), sheet = (n, half) => SHEETS[`./assets/${half ? 'half/' : ''}${n}.webp`];
 
-export async function bakeAtlas(renderer, { size = 192, blast = 320, noise = 64 } = {}) {
-  const loader = new THREE.TextureLoader(), load = (n) => Promise.all(['a', 'b', 'c'].map((k) => loader.loadAsync(sheet(`${n}_${k}`)))), names = ['smoke', 'jet', 'spray', 'blast'], sheets = await Promise.all(names.map(load));
+export async function bakeAtlas(renderer, { size = 192, blast = 320, noise = 64, half = false } = {}) {
+  const loader = new THREE.TextureLoader(), load = (n) => Promise.all(['a', 'b', 'c'].map((k) => loader.loadAsync(sheet(`${n}_${k}`, half)))), names = ['smoke', 'jet', 'spray', 'blast'], first = half ? null : await Promise.all(names.map(load));
   const old = { rt: renderer.getRenderTarget(), auto: renderer.autoClear, tm: renderer.toneMapping }; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
   const q = new FullScreenQuad(), mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   const nrt = new THREE.WebGL3DRenderTarget(noise, noise, noise, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
@@ -108,8 +106,9 @@ export async function bakeAtlas(renderer, { size = 192, blast = 320, noise = 64 
 
   const rt = arrayTarget(size, BOOK.total), big = arrayTarget(blast, BOOK.blastN);
   const flat = mk(FLAT, { uN: { value: nrt.texture }, uKind: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } }), pack = mk(PACK, { tA: { value: null }, tB: { value: null }, tC: { value: null }, uGrid: { value: new THREE.Vector2() }, uTile: { value: 0 }, uIn: { value: 0 } });
-  q.material = pack; sheets.forEach((t, s) => { const n = names[s], hero = n === 'blast', count = hero ? BOOK.blastN : BOOK[n + 'N'] * BOOK[n + 'V'], u = pack.uniforms, tile = t[0].image.width / 8; [u.tA.value, u.tB.value, u.tC.value] = t; u.uGrid.value.set(8, Math.ceil(count / 8)); u.uIn.value = .75 / tile;
-    for (let i = 0; i < count; i++) { u.uTile.value = i; renderer.setRenderTarget(hero ? big : rt, (hero ? 0 : BOOK[n]) + i); q.render(renderer); } t.forEach((x) => x.dispose()); });
+  q.material = pack; for (let s = 0; s < names.length; s++) { const t = first ? first[s] : await load(names[s]); q.material = pack; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping; const n = names[s], hero = n === 'blast', count = hero ? BOOK.blastN : BOOK[n + 'N'] * BOOK[n + 'V'], u = pack.uniforms, tile = t[0].image.width / 8; [u.tA.value, u.tB.value, u.tC.value] = t; u.uGrid.value.set(8, Math.ceil(count / 8)); u.uIn.value = .75 / tile;
+    for (let i = 0; i < count; i++) { u.uTile.value = i; renderer.setRenderTarget(hero ? big : rt, (hero ? 0 : BOOK[n]) + i); q.render(renderer); } t.forEach((x) => x.dispose()); renderer.setRenderTarget(old.rt); renderer.autoClear = old.auto; renderer.toneMapping = old.tm; }
+  renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping;
   q.material = flat; const draw = (layer, kind, t, seed) => { const u = flat.uniforms; u.uKind.value = kind; u.uT.value = t; u.uSeed.value = seed; renderer.setRenderTarget(rt, layer); q.render(renderer); };
   for (let i = 0; i < BOOK.flameN; i++) draw(BOOK.flame + i, 2, i / BOOK.flameN, 1);
   for (let i = 0; i < BOOK.starN; i++) draw(BOOK.star + i, 3, 0, i + 1);
