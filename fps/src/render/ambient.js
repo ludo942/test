@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { pass, blit, target } from './fullscreen.js';
 import { shared } from './patch.js';
 
-const LAYER = 29, DIRS = 48, VERSION = 3;
+const LAYER = 29, DIRS = 48, VERSION = 4;
 
 // The volume ships precomputed (src/render/assets/ambient.bin, written by bake/ambient.mjs) and is used while its key still matches the level.
-function key(ctx, lamps) { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ Math.round(v * 100), 16777619) >>> 0; }; add(VERSION); for (const s of ctx.level?.solids ?? []) { add(s.pos.x); add(s.pos.y); add(s.pos.z); add(s.half.x); add(s.half.y); add(s.half.z); } add(ctx.level?.stats?.statics ?? 0); for (const l of lamps ?? []) { add(l.position.x); add(l.position.y); add(l.position.z); add(l.intensity); add(l.color.r + l.color.g * 3 + l.color.b * 7); } return h; }
+// Colliders and lamps only: decoration differs between quality tiers, and one file must serve them all (so the height of thin posts and trunks is ignored).
+function key(ctx, lamps) { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ Math.round(v * 100), 16777619) >>> 0; }; add(VERSION); for (const s of ctx.level?.solids ?? []) { add(s.pos.x); add(s.pos.z); add(s.half.x); add(s.half.z); if (s.half.x > .3 || s.half.z > .3) { add(s.pos.y); add(s.half.y); } } for (const l of lamps ?? []) { add(l.position.x); add(l.position.y); add(l.position.z); add(l.intensity); add(l.color.r + l.color.g * 3 + l.color.b * 7); } return h; }
 const pipe = (buf, s) => new Response(new Blob([buf]).stream().pipeThrough(s)).arrayBuffer();
 export async function loadAmbient(url) { try { const r = await fetch(url); if (!r.ok) return null; return await pipe(await r.arrayBuffer(), new DecompressionStream('gzip')); } catch { return null; } }
 export function applyAmbient(ctx, buf, lamps) {
