@@ -4,7 +4,7 @@ import { DEPTH } from './env.js';
 import { arrayTarget, mipmap } from './atlas.js';
 
 // Screen-space projected decals: a thin box per mark, the real surface point comes from depth, so holes wrap corrugation and never float.
-export const MARK = { concrete: [0, 1, 2], metal: [3, 4, 5], wood: [6, 7], dirt: [8, 9], glass: [10, 11], scorch: [12, 13], total: 14 };
+export const MARK = { concrete: [0, 1, 2], metal: [3, 4, 5], wood: [6, 7], dirt: [8, 9], glass: [10, 11], scorch: [12, 13], brick: [14, 15, 16], total: 17 };
 const BAKE = /* glsl */`
 precision highp float; precision highp sampler3D; varying vec2 vUv; layout(location = 1) out vec4 nrm; uniform sampler3D uN; uniform int uKind; uniform float uSeed; const float PI = 3.14159265;
 vec4 N(vec2 p, float z){ return texture(uN, vec3(p, z + uSeed*.137)); }
@@ -13,12 +13,12 @@ float crack(vec2 p, float an, float len, float w){ vec2 d = vec2(cos(an), sin(an
 struct S { float h, a, r, m; vec3 c; };
 S surf(vec2 p){
   S s; s.h = 0.; s.a = 0.; s.r = .9; s.m = 0.; s.c = vec3(.5); float an = atan(p.y, p.x), r = length(p); vec4 n = N(p*.35, .1), f = N(p*1.1, .4), g = N(p*2.6, .8); vec2 ring = vec2(cos(an), sin(an));
-  if (uKind == 0) {
+  if (uKind == 0 || uKind == 6) {
     vec2 pw = p + (vec2(n.r, f.r) - .5)*.22; float e = N(ring*.14, .2).g*.7 + N(ring*.34, .5).g*.3, R = .15 + .40*pow(e, 2.2); r = length(pw); float d = r / R; float spall = 1. - smoothstep(.86, 1., d);
     vec4 fc = N(p*.62, .55); float facet = pow(fc.g, 1.5)*.75 + f.b*.25; float hole = 1. - smoothstep(.055, .085, r + (f.r - .5)*.05);
     s.h = -spall * (.34 * (1. - d*.75) + .30*facet) - hole*.7; float cr = 0.; for (int i = 0; i < 5; i++) cr = max(cr, crack(p, uSeed*2.1 + float(i)*1.31 + sin(float(i)*7. + uSeed), .45 + .4*fract(float(i)*.37 + uSeed*.61), .012)); s.h -= cr*.12;
     float dust = sat(1. - r/.95) ; dust = dust*dust * (.35 + .65*n.g) * .55;
-    s.c = mix(vec3(.50, .485, .455), vec3(.60, .575, .53), spall*facet); s.c *= mix(1., .56 + .5*facet, spall); s.c = mix(s.c, vec3(.07, .065, .06), hole*.95); s.c = mix(s.c, vec3(.10, .095, .09), cr*(1. - spall)); s.a = max(max(spall, cr*.8), dust); s.r = .97;
+    s.c = mix(vec3(.50, .485, .455), vec3(.60, .575, .53), spall*facet); s.c *= mix(1., .56 + .5*facet, spall); s.c = mix(s.c, vec3(.07, .065, .06), hole*.95); s.c = mix(s.c, vec3(.10, .095, .09), cr*(1. - spall)); if (uKind == 6) s.c *= mix(vec3(1.05, .62, .50), vec3(1.12, .50, .34), spall) * (1. - .25*hole); s.a = max(max(spall, cr*.8), dust); s.r = .97;
   } else if (uKind == 1) {
     float w = (N(ring*.35, .3).r - .5); float R0 = .175 + .05*w; float hole = 1. - smoothstep(R0 - .012, R0 + .012, r); float lip = exp(-pow((r - R0 - .045) / .04, 2.)); float dent = 1. - smoothstep(R0, .62, r);
     float chip = 1. - smoothstep(.0, .05, r - (.27 + .22*N(ring*.16, .6).g + .08*N(ring*.5, .3).r + (f.a - .5)*.06)); float prim = 1. - smoothstep(0., .04, r - (.36 + .34*N(ring*.18, .9).g + .06*N(ring*.6, .4).r + (f.a - .5)*.10));
@@ -46,7 +46,7 @@ export function createDecals(ctx, frame, noiseTex, cap) {
   const { renderer, scene } = ctx, size = 256;
   const rt = arrayTarget(size, MARK.total, { anisotropy: 4 });
   const bm = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BAKE, uniforms: { uN: { value: noiseTex }, uKind: { value: 0 }, uSeed: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), q = new FullScreenQuad(bm), old = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false;
-  ['concrete', 'metal', 'wood', 'dirt', 'glass', 'scorch'].forEach((k, i) => MARK[k].forEach((l, j) => { bm.uniforms.uKind.value = i; bm.uniforms.uSeed.value = j * 1.37 + i; renderer.setRenderTarget(rt, l); q.render(renderer); }));
+  ['concrete', 'metal', 'wood', 'dirt', 'glass', 'scorch', 'brick'].forEach((k, i) => MARK[k].forEach((l, j) => { bm.uniforms.uKind.value = i; bm.uniforms.uSeed.value = j * 1.37 + i; renderer.setRenderTarget(rt, l); q.render(renderer); }));
   mipmap(renderer, rt); renderer.setRenderTarget(old); renderer.autoClear = ac; bm.dispose(); q.dispose();
 
   const geo = new THREE.BoxGeometry(1, 1, 1), info = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aInfo', info);
