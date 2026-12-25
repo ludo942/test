@@ -151,7 +151,7 @@ export function createChase(ctx) {
     api.stop(); api.state = 'done'; freeAt = ctx.time + 2.5; player.teleport(a.position, a.yaw, -.22); player.addShake(.5); ctx.fx.clear(); ctx.ui.lift?.(.3);
     parked(true); events.emit('chase:done', {});
   }
-  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) fresh.push(ctx.time) > 6 && fresh.shift(), say(e.car.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
+  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) fresh.push(ctx.time) > 6 && fresh.shift(), say(e.car?.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
   events.on('match:quit', () => { api.stop(); }); events.on('match:start', (e) => { if (e.mode !== 'mission') { api.stop(); parked(true); } });
   return api;
 }
