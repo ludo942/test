@@ -38,7 +38,7 @@ export function createChase(ctx) {
       drive(0); road.update(van.s); player.mountOn(mount, mount.yaw); if (beat === 0) { arrive('sedan', 12.5, 1.8); nextAt = 7; } else { arrive(beat === 1 ? 'moto' : 'hatch', 26, -1); } cars.update(0, van); crews(0); cars.draw(); ctx.pipeline.snapExposure?.(); events.emit('chase:start', { checkpoint: beat });
     },
     update(dt) {
-      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
+      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); ctx.vehicles?.update(dt); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
       const w = ctx.weapons.current; if (w) w.reserve = Math.max(w.reserve, w.def.reserve);
     },
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
@@ -76,12 +76,12 @@ export function createChase(ctx) {
   function director(dt) {
     if (api.hold) return;
     while (beat < 2 && van.s >= BEATS[beat + 1]) { beat++; api.beat = beat; cursor = 0; nextAt = beat === 2 ? 2.2 : 1; ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); player.health = Math.min(player.maxHealth, player.health + 40); events.emit('chase:beat', { beat }); }
-    const plan = PLAN[beat], k = (van.s - BEATS[beat]) / (BEATS[beat + 1] - BEATS[beat]); let live = 0, boss = 0; for (const c of cars.list) if (c.state === 'drive' && c.mode !== 'flee') { if (c.spec.boss) boss++; else live++; } nextAt -= dt;
+    const plan = PLAN[beat], k = (van.s - BEATS[beat]) / (BEATS[beat + 1] - BEATS[beat]); let live = 0, boss = 0; for (const c of cars.list) if (c.motion === 'drive' && c.mode !== 'flee') { if (c.spec.boss) boss++; else live++; } nextAt -= dt;
     if (nextAt <= 0 && k < (beat === 2 ? .9 : .94) && live < plan.want(k) && cars.list.length < 9) { const kind = plan.list[cursor % plan.list.length], again = beat === 2 && kind === 'suv' && cursor > 0; cursor++; if (!again) { arrive(kind, live || boss ? rnd(62, 80) : rnd(44, 52)); nextAt = kind === 'moto' && plan.list[cursor % plan.list.length] === 'moto' ? .7 : plan.every; } }
     if (van.s > BEATS[3] - 70 && van.s < STOP - 110 && live < 2 && nextAt <= 0) { arrive('moto', rnd(40, 52), rnd(2, 5)); nextAt = 1.1; }
     if (live === 0 && !boss) nextAt = Math.min(nextAt, .35);
     for (const c of cars.list) {
-      if (c.state !== 'drive') continue; const alive = c.crew.some((m) => m.alive); c.laneAt -= dt;
+      if (c.motion !== 'drive') continue; const alive = c.crew.some((m) => m.alive); c.laneAt -= dt;
       if (c.kind === 'moto' && van.s > BEATS[3] - 200) { if (van.s > STOP - 42) { cars.lose(c, 'gore'); continue; } c.lane = clamp(c.lane, 1.6, 5.2); }
       else if (van.s > BEATS[3] - 40) { if (c.mode !== 'gore') { c.mode = 'gore'; c.lane = -6.5; } if (c.s > BEATS[3] - 30 || c.modeT > 3.5) cars.lose(c, 'gore'); continue; }
       if (c.mode === 'chase') {
@@ -97,7 +97,7 @@ export function createChase(ctx) {
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i], { e, c, seat } = m, r = e.rig; if (!e.alive || !cars.list.includes(c)) { if (m.held) tokens--; m.held = false; m.alive = false; marks.splice(i, 1); continue; }
       A.set(seat.x, seat.y, seat.z).applyMatrix4(c.mat); E.setFromQuaternion(c.quat); r.place(A, E.y); e.position.copy(A); e.homeYaw = E.y; r.lean = seat.lean + c.roll * 1.5; r.point('muzzle', B); D.subVectors(C, A); D.y -= seat.rider ? 1 : 1.2; const flatD = Math.hypot(D.x, D.z), yaw = Math.atan2(-D.x, -D.z), off = Math.atan2(Math.sin(yaw - E.y), Math.cos(yaw - E.y)); r.aimYaw = E.y + clamp(off, -1.2, 1.2); r.aimPitch = clamp(Math.atan2(D.y, flatD), -.6, .6); m.aim.copy(A); m.aim.y += seat.rider ? .95 : seat.stand ? 1.15 : 1.05;
-      if (!dt || !player.alive || c.state !== 'drive' || flatD > 46 || van.s > STOP - 60) { m.left = 0; if (m.held) { m.held = false; tokens--; } continue; }
+      if (!dt || !player.alive || c.motion !== 'drive' || flatD > 46 || van.s > STOP - 60) { m.left = 0; if (m.held) { m.held = false; tokens--; } continue; }
       m.cool -= dt; m.wind = Math.max(0, m.wind - dt); const [lo, hi, every, dmg] = BURST[e.kind] || BURST.rifle;
       if (!m.left && m.cool < 0 && tokens < cap) { m.held = true; tokens++; m.left = lo + Math.floor(Math.random() * (hi - lo + 1)); m.shot = 0; m.next = .28; }
       if (m.left && m.wind <= 0 && (m.next -= dt) <= 0) {

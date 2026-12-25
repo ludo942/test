@@ -15,6 +15,7 @@ import { createAudio } from './audio/index.js';
 import { createUI } from './ui/index.js';
 import { createMatch } from './game/match.js';
 import { createChase } from './chase/index.js';
+import { createVehicles } from './vehicles/index.js';
 
 const params = new URLSearchParams(location.search);
 const saved = (() => { try { return JSON.parse(localStorage.getItem('blacktide.settings') || '{}'); } catch { return {}; } })();
@@ -45,7 +46,7 @@ async function boot() {
   ctx.player = await createPlayer(ctx);               await step('weapons');
   ctx.weapons = await createWeapons(ctx);             await step('enemies');
   ctx.enemies = await createEnemies(ctx);             await step('chase');
-  ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
+  ctx.vehicles = createVehicles(ctx); ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
   ctx.match = await createMatch(ctx);
 
   ctx.update = (raw) => {

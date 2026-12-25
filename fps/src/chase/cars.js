@@ -3,6 +3,7 @@ import { Builder } from '../world/builder.js';
 import { CARS, carBody, carGlass, carLights, carWheel, carDoors, wheelSpots } from '../world/kit/cars.js';
 import { HALF } from './road.js';
 import { BOOK } from '../fx/atlas.js';
+import { CLOSE } from '../vehicles/index.js';
 
 // Pursuers. Driving is simulated along the road (distance s, lateral x) with a spring body on top, then thrown into free spin, roll or wreck when it goes wrong.
 const puff = () => BOOK.smoke + Math.floor(Math.random() * BOOK.smokeV) * BOOK.smokeN;
@@ -29,7 +30,7 @@ export function createCars(ctx, K, road) {
   const api = {
     root, list, contacts: { car: 0, wall: 0, worst: 0 }, stats: { spawned: 0, wrecked: 0 },
     spawn(kind, s, x, van, o = {}) {
-      const spec = KINDS[kind], c = { id: ++ids, kind, spec, s, x, v: o.v ?? van.v, vx: 0, y: 0, vy: 0, yaw: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, bob: Math.random() * 9, spin: 0, steer: 0, state: 'drive', t: 0, gap: o.gap ?? 14, lane: x, laneAt: 0, mode: 'chase', modeT: 0, engine: spec.engine, driver: spec.driver, tyres: spec.axle.flatMap(() => [spec.tyre, spec.tyre]), flat: 0, fire: 0, smokeT: 0, crew: [], color: o.color ?? COLORS[ids % COLORS.length], burnt: false, done: false, blown: false, pos: new V3(), quat: new THREE.Quaternion(), mat: new THREE.Matrix4(), inv: new THREE.Matrix4(), vel: new V3(), lamps: [], zones: [], ramAt: 0, pull: 0, sparks: 0, hits: 0, wet: 0 };
+      const spec = KINDS[kind], c = { id: ++ids, kind, spec, s, x, v: o.v ?? van.v, vx: 0, y: 0, vy: 0, yaw: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, bob: Math.random() * 9, spin: 0, steer: 0, motion: 'drive', state: 'intact', by: null, byAt: -99, t: 0, gap: o.gap ?? 14, lane: x, laneAt: 0, mode: 'chase', modeT: 0, engine: spec.engine, driver: spec.driver, tyres: spec.axle.flatMap(() => [spec.tyre, spec.tyre]), flat: 0, fire: 0, smokeT: 0, crew: [], color: o.color ?? COLORS[ids % COLORS.length], burnt: false, done: false, blown: false, pos: new V3(), quat: new THREE.Quaternion(), mat: new THREE.Matrix4(), inv: new THREE.Matrix4(), vel: new V3(), lamps: [], zones: [], ramAt: 0, pull: 0, sparks: 0, hits: 0, wet: 0 };
       const zone = (id, x0, y0, z0, x1, y1, z1) => { const z = { id, car: c, isVehicle: true, min: [x0, y0, z0], max: [x1, y1, z1], alive: true, position: c.pos, damage: (n, h) => api.damage(c, z, n, h) }; c.zones.push(z); }, w = spec.W / 2, l = spec.L / 2, e = .06;
       if (kind === 'moto') { zone('body', -.24, .2, -l, .24, 1, l); spec.axle.forEach((z, i) => { const t = `tyre${i * 2}`; zone(t, -.16, 0, z - .36, .16, .66, z + .36); }); }
       else { zone('body', -w, .2, -l, w, spec.belt, l); zone('body', -spec.rw, spec.belt, spec.cab[1], spec.rw, spec.roof, spec.cab[3]); zone('engine', -w * .9, .32, -l - e, w * .9, spec.belt + .05, spec.cab[0]); zone('driver', -spec.rw - .06, spec.belt - .04, spec.cab[0] + .1, 0, spec.roof, spec.cab[1] + .7); zone('glass', 0, spec.belt, spec.cab[0] + .12, spec.rw + .06, spec.roof, spec.cab[1] + .6); spec.axle.forEach((z, i) => [-1, 1].forEach((q, j) => zone(`tyre${i * 2 + j}`, q * w - .3 - (q > 0 ? 0 : e * 2), 0, z - spec.r - .1, q * w + .3 - (q > 0 ? .0 : .0) + (q > 0 ? e * 2 : 0) - (q < 0 ? 0 : .0), spec.r * 2 + .1, z + spec.r + .1))); }
@@ -38,13 +39,15 @@ export function createCars(ctx, K, road) {
     },
     damage(c, z, n, h) {
       const dir = h?.direction, blast = h?.kind === 'explosion'; if (h?.point && dir && !blast) { const m = dirNormal(c, h); emitImpact(h.point, m, z.id === 'driver' || z.id === 'glass' ? 'glass' : 'metal', dir); }
-      if (c.state === 'wreck') return; c.hits++; c.bobV = (c.bobV || 0) - .12; ctx.events.emit('chase:damage', { car: c, zone: z.id });
+      const by = h?.by || (blast ? 'explosion' : h ? 'bullet' : null); if (h?.point) ctx.events.emit('vehicle:hit', { vehicle: c, zone: z.id, point: h.point, normal: h.normal || dirNormal(c, h), critical: !c.done && (z.id === 'engine' || z.id === 'driver' || !!h.struck), surface: blast ? 'metal' : h.surface || 'metal' });
+      if (c.motion === 'wreck') return; if (by && !c.done) { c.by = by; c.byAt = ctx.time; } c.hits++; c.bobV = (c.bobV || 0) - .12; ctx.events.emit('chase:damage', { car: c, zone: z.id });
       if (z.id.startsWith('tyre')) { const i = +z.id.slice(4); if (c.tyres[i] > 0 && (c.tyres[i] -= n) <= 0) blow(c, i); } else if (z.id === 'driver') { if (c.driver > 0 && (c.driver -= n) <= 0) lose(c, 'driver'); } else c.engine -= n * (z.id === 'engine' ? 1 : blast ? 1 : .3);
-      if (c.engine <= 0 && !c.fire && !c.blown) { c.fire = 1e-3; c.fuse = c.kind === 'moto' ? .3 : rnd(1.6, 3); ctx.events.emit('chase:fire', { car: c }); }
+      if (c.engine <= 0 && !c.fire && !c.blown) { c.fire = 1e-3; c.fuse = blast && h.struck ? .02 : blast && c.engine < -c.spec.engine * .5 ? rnd(.12, .35) : c.kind === 'moto' ? .3 : rnd(1.6, 3); ctx.events.emit('chase:fire', { car: c }); } else if (c.fire && blast && h.struck) c.fuse = Math.min(c.fuse, c.fire + .02);
+      ctx.vehicles?.grade(c);
     },
     explode(c, launch = 1) {
       if (c.blown) return; c.blown = true; c.burnt = true; c.engine = 0; A.copy(c.pos); A.y += .5; ctx.weapons.explode(A, { radius: 6.5, inner: 1.6, damage: 70, source: 'chase', kind: 'vehicle' }); for (const m of c.lamps) m.remove(); c.lamps.length = 0; for (const z of c.zones) z.alive = z.id === 'body';
-      c.state = 'roll'; c.t = 0; c.vy = (c.kind === 'moto' ? 6 : 6.4) * launch; c.wr = rnd(2.2, 4.6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.6, .4); c.wy = rnd(-1.5, 1.5); wrecked(c, 'explosion');
+      c.motion = 'roll'; c.t = 0; c.vy = (c.kind === 'moto' ? 6 : 6.4) * launch; c.wr = rnd(2.2, 4.6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.6, .4); c.wy = rnd(-1.5, 1.5); wrecked(c, 'explosion');
     },
     // Nearest vehicle zone along a ray.
     raycast(o, d, max) {
@@ -55,7 +58,7 @@ export function createCars(ctx, K, road) {
       }
       if (!best) return null; hitBest.enemy = best; hitBest.part = best.id === 'driver' ? 'torso' : 'torso'; hitBest.surface = best.id === 'driver' || best.id === 'glass' ? 'glass' : 'metal'; hitBest.point.copy(o).addScaledVector(d, hitBest.distance); return { ...hitBest, point: hitBest.point.clone(), normal: hitBest.normal.clone() };
     },
-    remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); },
+    remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); ctx.vehicles?.drop(c); },
     clear() { while (list.length) api.remove(list[0]); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps]) m.count = 0; },
     update(dt, van) {
       if (!(dt > 0)) { for (const c of list) pose(c, 0); return; }
@@ -64,7 +67,7 @@ export function createCars(ctx, K, road) {
     },
     // Writes every instance: pursuers first, then the parked ones of the road.
     draw() {
-      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn[0] = wn[1] = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.state !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1);
+      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn[0] = wn[1] = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.motion !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1);
       for (const d of road.dress) { path.point(d.s, d.x, 0, P); M.compose(P, Q.setFromEuler(E.set(0, path.heading(d.s) + d.ry, 0)), S1); emit(d.kind, M, COLORS[d.seed % COLORS.length], 0, .1, false, 0, null, 1); }
       for (const k in kinds) { const q = kinds[k]; for (const m of q.body) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = true; } } for (let i = 0; i < 2; i++) for (const m of wheels[i]) { m.count = wn[i]; m.visible = wn[i] > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
     },
@@ -78,36 +81,36 @@ export function createCars(ctx, K, road) {
   }
   const dirNormal = (c, h) => h.normal ? h.normal.clone() : A.copy(h.direction).negate().clone();
   function crewOut(c, dir) { for (const m of c.crew) if (m.e.alive) m.kill(dir); }
-  function wrecked(c, why) { if (c.done) return; c.done = true; api.stats.wrecked++; crewOut(c, why); ctx.events.emit('chase:wreck', { car: c, why, point: c.pos.clone() }); }
+  function wrecked(c, why) { if (c.done) return; c.done = true; api.stats.wrecked++; crewOut(c, why); const by = c.by && ctx.time - c.byAt < 8 ? c.by : why === 'explosion' ? 'explosion' : 'crash'; ctx.vehicles?.grade(c); ctx.events.emit('chase:wreck', { car: c, why, point: c.pos.clone(), by, close: c.pos.distanceTo(ctx.camera.position) < CLOSE }); }
   function blow(c, i) { c.flat++; ctx.events.emit('chase:tyre', { car: c, point: c.pos.clone() }); P.set((i % 2 ? 1 : -1) * c.spec.W / 2, .2, c.spec.axle[i >> 1] || 0).applyMatrix4(c.mat); ctx.fx.impact(P.clone(), new V3(0, 1, 0), C.set(0, -1, 0), 'dirt'); c.pull = i % 2 ? 1 : -1; if (!c.spec.boss || c.flat >= 2) lose(c, 'tyre'); else c.wy += c.pull * -.5; }
-  function lose(c, why) { if (c.state !== 'drive') return; c.state = 'loose'; c.t = 0; c.why = why; c.pull ||= Math.random() < .5 ? -1 : 1; if (why === 'driver') c.pull = c.x > 0 ? 1 : -1; ctx.events.emit('chase:skid', { car: c, point: c.pos }); }
+  function lose(c, why) { if (c.motion !== 'drive') return; c.motion = 'loose'; c.t = 0; c.why = why; c.pull ||= Math.random() < .5 ? -1 : 1; if (why === 'driver') c.pull = c.x > 0 ? 1 : -1; ctx.events.emit('chase:skid', { car: c, point: c.pos }); }
   api.lose = lose; api.crewOut = crewOut;
 
   function step(c, h, van) {
     const s = c.spec; c.t += h; c.modeT += h; const v0 = c.v, vx0 = c.vx;
-    if (c.state === 'drive') {
+    if (c.motion === 'drive') {
       // speed: hold the wanted gap behind the van; brake hard for anything in the way
       const lim = c.mode === 'flee' ? 12 : 60; let want = van.v + clamp((van.s - c.gap - c.s) * .55, -8, c.mode === 'ram' ? 7 : 8.5), tx = c.lane + Math.sin(c.bob * .7) * .35, urgent = 1; if (c.mode === 'flee') want = Math.min(want, lim);
       for (const o of list) { if (o === c) continue; const ds = o.s - c.s, close = c.v - o.v, need = (s.W + o.spec.W) / 2 + .45, dx = c.x - o.x; if (ds > 0 && ds < 7 + Math.max(0, close) * 1.7 && Math.abs(tx - o.x) < need) { const side = Math.abs(dx) > .2 ? Math.sign(dx) : c.id % 2 ? 1 : -1; let to = o.x + side * (need + .3); if (Math.abs(to) > WALL - s.W / 2) to = o.x - side * (need + .3); tx = to; urgent = close > 8 ? 3 : 1.3; if (Math.abs(dx) < need && ds < 4.5 + (s.L + o.spec.L) / 2 && o.v > 5) want = Math.min(want, o.v - 1.5); } }
       const a = clamp((want - c.v) * 2.4, -10, 6.5 * s.grip); c.v = Math.max(0, c.v + a * h); const lim2 = WALL - s.W / 2 - .1; tx = clamp(tx, -lim2, lim2);
       c.vx += clamp((tx - c.x) * 1.9 * urgent - c.vx * 2.3, -5.5 * s.grip * urgent, 5.5 * s.grip * urgent) * h; c.vx = clamp(c.vx, -3.4 * urgent, 3.4 * urgent); c.yaw += (-Math.atan2(c.vx, Math.max(c.v, 9)) * 1.5 - c.yaw) * (1 - Math.exp(-9 * h)); c.steer += (clamp(-(c.vx - vx0) / h * .045, -.4, .4) - c.steer) * (1 - Math.exp(-8 * h)); c.brake = a < -3.5;
-    } else if (c.state === 'loose') {
+    } else if (c.motion === 'loose') {
       // fighting it: growing fishtail towards one side
-      const k = Math.min(1, c.t / .9); c.v = Math.max(0, c.v - (3 + 5 * k) * h); c.vx += c.pull * (3 + 7 * k) * h; c.yaw += (-c.pull * .35 * k + Math.sin(c.t * 13) * .16 * k - c.yaw) * (1 - Math.exp(-10 * h)); c.steer = c.pull * .35; if (c.t > (c.why === 'tyre' ? .75 : 1.5)) { c.state = 'spin'; c.t = 0; c.wy = -c.pull * rnd(1.6, 3.4); }
-    } else if (c.state === 'spin') {
+      const k = Math.min(1, c.t / .9); c.v = Math.max(0, c.v - (3 + 5 * k) * h); c.vx += c.pull * (3 + 7 * k) * h; c.yaw += (-c.pull * .35 * k + Math.sin(c.t * 13) * .16 * k - c.yaw) * (1 - Math.exp(-10 * h)); c.steer = c.pull * .35; if (c.t > (c.why === 'tyre' ? .75 : 1.5)) { c.motion = 'spin'; c.t = 0; c.wy = -c.pull * rnd(1.6, 3.4); }
+    } else if (c.motion === 'spin') {
       const mu = c.kind === 'moto' ? 6.5 : 7.5, sp = Math.hypot(c.v, c.vx); if (sp > .01) { const f = Math.max(0, 1 - mu * h / sp); c.v *= f; c.vx *= f; } c.yaw += c.wy * h; c.wy *= Math.exp(-.35 * h); if (sp < 9) c.wy *= Math.exp(-2.5 * h); if (c.kind === 'moto') { c.roll += (Math.sign(c.pull || 1) * -1.42 - c.roll) * (1 - Math.exp(-9 * h)); }
-      if (!c.done && c.t > .5) wrecked(c, 'crash'); if (sp < .4) { c.state = 'wreck'; c.v = c.vx = c.wy = 0; if (!c.done) wrecked(c, 'crash'); }
-    } else if (c.state === 'roll') {
+      if (!c.done && c.t > .5) wrecked(c, 'crash'); if (sp < .4) { c.motion = 'wreck'; c.v = c.vx = c.wy = 0; if (!c.done) wrecked(c, 'crash'); }
+    } else if (c.motion === 'roll') {
       c.vy -= 15 * h; c.y += c.vy * h; c.roll += c.wr * h; c.pitch += c.wp * h; c.yaw += c.wy * h; const hw = s.W / 2, hh = s.roof / 2, lift = Math.abs(Math.sin(c.roll)) * hw + Math.abs(Math.cos(c.roll)) * hh + Math.abs(Math.sin(c.pitch)) * s.L * .42 - hh;       // body centre height that keeps every corner above the road
-      if (c.y < lift) { c.y = lift; const hit = -c.vy; if (hit > 1.5) { c.vy = hit * .28; ctx.events.emit('chase:crash', { car: c, point: c.pos, speed: hit + c.v * .15 }); sparks(c, 5, c.pos.y + .1); } else c.vy = 0; const f = Math.exp(-(hit > 1.5 ? .25 : 1.3 * h)); c.v *= Math.max(0, 1 - (hit > 1.5 ? .12 : 0)); c.wr *= f; c.wp *= Math.exp(-(hit > 1.5 ? .7 : 5 * h)); c.wy *= f; c.pitch *= Math.exp(-5 * h); const sp = Math.hypot(c.v, c.vx), fr = Math.max(0, 1 - 7 * h / Math.max(sp, .01)); c.v *= fr; c.vx *= fr; if (Math.abs(c.wr) < 2.2) { const to = Math.round(c.roll / Math.PI) * Math.PI; c.roll += (to - c.roll) * (1 - Math.exp(-5 * h)); c.wr *= Math.exp(-4 * h); } if (sp < .5 && Math.abs(c.wr) < .3) { c.state = 'wreck'; c.v = c.vx = c.wr = c.wy = c.wp = 0; c.roll = Math.round(c.roll / Math.PI) * Math.PI; c.pitch = 0; c.y = 0; } }
+      if (c.y < lift) { c.y = lift; const hit = -c.vy; if (hit > 1.5) { c.vy = hit * .28; ctx.events.emit('chase:crash', { car: c, point: c.pos, speed: hit + c.v * .15 }); sparks(c, 5, c.pos.y + .1); } else c.vy = 0; const f = Math.exp(-(hit > 1.5 ? .25 : 1.3 * h)); c.v *= Math.max(0, 1 - (hit > 1.5 ? .12 : 0)); c.wr *= f; c.wp *= Math.exp(-(hit > 1.5 ? .7 : 5 * h)); c.wy *= f; c.pitch *= Math.exp(-5 * h); const sp = Math.hypot(c.v, c.vx), fr = Math.max(0, 1 - 7 * h / Math.max(sp, .01)); c.v *= fr; c.vx *= fr; if (Math.abs(c.wr) < 2.2) { const to = Math.round(c.roll / Math.PI) * Math.PI; c.roll += (to - c.roll) * (1 - Math.exp(-5 * h)); c.wr *= Math.exp(-4 * h); } if (sp < .5 && Math.abs(c.wr) < .3) { c.motion = 'wreck'; c.v = c.vx = c.wr = c.wy = c.wp = 0; c.roll = Math.round(c.roll / Math.PI) * Math.PI; c.pitch = 0; c.y = 0; } }
     }
     c.s += c.v * h; c.x += c.vx * h;
     // side walls
     const ext = Math.abs(Math.cos(c.yaw)) * s.W / 2 + Math.abs(Math.sin(c.yaw)) * s.L / 2, over = Math.abs(c.x) + ext - WALL - .3;
-    if (over > 0) { const q = Math.sign(c.x), imp = c.vx * q; c.x -= q * over; if (imp > 0) { c.vx = -c.vx * .32; api.contacts.wall++; sparks(c, Math.min(10, 2 + imp * 2), .5, q); if (imp > 1.2) ctx.events.emit('chase:crash', { car: c, point: c.pos, speed: imp * 1.6 }); if (c.state !== 'drive') { c.v *= .86; c.wy += q * rnd(.8, 2.2); if (c.state === 'loose') { c.state = 'spin'; c.t = 0; } if (c.state === 'spin' && c.v > 15 && c.kind !== 'moto' && imp > 2 && Math.random() < .6 && !c.flipped) { c.flipped = true; c.state = 'roll'; c.t = 0; c.vy = rnd(2.6, 4.2); c.wr = q * rnd(3.4, 5.8); wrecked(c, 'crash'); } } } else if (c.v > 4) c.sparks += h * 30; }
+    if (over > 0) { const q = Math.sign(c.x), imp = c.vx * q; c.x -= q * over; if (imp > 0) { c.vx = -c.vx * .32; api.contacts.wall++; sparks(c, Math.min(10, 2 + imp * 2), .5, q); if (imp > 1.2) ctx.events.emit('chase:crash', { car: c, point: c.pos, speed: imp * 1.6 }); if (c.motion !== 'drive') { c.v *= .86; c.wy += q * rnd(.8, 2.2); if (c.motion === 'loose') { c.motion = 'spin'; c.t = 0; } if (c.motion === 'spin' && c.v > 15 && c.kind !== 'moto' && imp > 2 && Math.random() < .6 && !c.flipped) { c.flipped = true; c.motion = 'roll'; c.t = 0; c.vy = rnd(2.6, 4.2); c.wr = q * rnd(3.4, 5.8); wrecked(c, 'crash'); } } } else if (c.v > 4) c.sparks += h * 30; }
     // body on springs: squat, dive, lean out of the turn, road texture
-    c.bob += h * (1 + c.v * .02); if (c.state === 'drive' || c.state === 'loose') { const ax = (c.vx - vx0) / h, al = (c.v - v0) / h, bike = c.kind === 'moto'; const wr = bike ? clamp(-ax * .085, -.55, .55) : clamp(ax * .016, -.11, .11) + (c.flat ? c.pull * -.05 : 0), wp = clamp(al * .0065, -.07, .05); c.wr += ((wr - c.roll) * 90 - c.wr * 11) * h; c.roll += c.wr * h; c.wp += ((wp - c.pitch) * 80 - c.wp * 8) * h; c.pitch += c.wp * h; c.bobV = (c.bobV || 0) + (-(c.heave || 0) * 140 - (c.bobV || 0) * 9 + (Math.random() - .5) * c.v * .55) * h; c.heave = clamp((c.heave || 0) + c.bobV * h, -.05, .05); } else if (c.state === 'spin') { c.roll *= c.kind === 'moto' ? 1 : Math.exp(-3 * h); c.pitch *= Math.exp(-4 * h); }
-    c.spin += c.v / s.r * h * (c.state === 'drive' ? 1 : .3); if (c.fire) { c.fire += h; if (c.fire > c.fuse) api.explode(c); }
+    c.bob += h * (1 + c.v * .02); if (c.motion === 'drive' || c.motion === 'loose') { const ax = (c.vx - vx0) / h, al = (c.v - v0) / h, bike = c.kind === 'moto'; const wr = bike ? clamp(-ax * .085, -.55, .55) : clamp(ax * .016, -.11, .11) + (c.flat ? c.pull * -.05 : 0), wp = clamp(al * .0065, -.07, .05); c.wr += ((wr - c.roll) * 90 - c.wr * 11) * h; c.roll += c.wr * h; c.wp += ((wp - c.pitch) * 80 - c.wp * 8) * h; c.pitch += c.wp * h; c.bobV = (c.bobV || 0) + (-(c.heave || 0) * 140 - (c.bobV || 0) * 9 + (Math.random() - .5) * c.v * .55) * h; c.heave = clamp((c.heave || 0) + c.bobV * h, -.05, .05); } else if (c.motion === 'spin') { c.roll *= c.kind === 'moto' ? 1 : Math.exp(-3 * h); c.pitch *= Math.exp(-4 * h); }
+    c.spin += c.v / s.r * h * (c.motion === 'drive' ? 1 : .3); if (c.fire) { c.fire += h; if (c.fire > c.fuse) api.explode(c); }
   }
   function collide(h, van) {
     api.contacts.worst = 0;
@@ -115,7 +118,7 @@ export function createCars(ctx, K, road) {
       for (let j = i + 1; j < list.length; j++) { const b = list[j], ds = b.s - a.s, dx = b.x - a.x, el = (rad(a, 1) + rad(b, 1)) - Math.abs(ds), ew = (rad(a, 0) + rad(b, 0)) - Math.abs(dx); if (el <= 0 || ew <= 0 || a.y > 1.2 || b.y > 1.2) continue;
         const ma = a.spec.mass, mb = b.spec.mass, ka = mb / (ma + mb), kb = 1 - ka, rel = Math.hypot(a.v - b.v, a.vx - b.vx); api.contacts.car++;
         if (ew < el) { const q = Math.sign(dx) || 1; a.x -= q * ew * ka; b.x += q * ew * kb; const va = a.vx, vb = b.vx; a.vx = va * kb + vb * ka - q * .5; b.vx = va * kb + vb * ka + q * .5; } else { const q = Math.sign(ds) || 1; a.s -= q * el * ka; b.s += q * el * kb; const va = a.v, vb = b.v, m = va * kb + vb * ka; a.v = m + (va - m) * -.15; b.v = m + (vb - m) * -.15; }
-        if (rel > 2) { sparks(a, 6, .5); ctx.events.emit('chase:crash', { car: a, point: a.pos, speed: rel }); for (const c of [a, b]) { const k = rel * (c === a ? ka : kb); if (k > 5) { c.engine -= k * 9; c.wy += rnd(-1, 1) * k * .25; if (c.state === 'drive') { lose(c, 'crash'); c.t = .5; } if (k > 9 && c.kind !== 'moto' && !c.flipped && Math.random() < .55) { c.flipped = true; c.state = 'roll'; c.t = 0; c.vy = rnd(3, 5); c.wr = rnd(3, 6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.4, 0); wrecked(c, 'crash'); } else if (c.kind === 'moto' && k > 3) lose(c, 'crash'); } } } }
+        if (rel > 2) { sparks(a, 6, .5); ctx.events.emit('chase:crash', { car: a, point: a.pos, speed: rel }); for (const c of [a, b]) { const k = rel * (c === a ? ka : kb); if (k > 5) { c.engine -= k * 9; c.wy += rnd(-1, 1) * k * .25; if (c.motion === 'drive') { lose(c, 'crash'); c.t = .5; } if (k > 9 && c.kind !== 'moto' && !c.flipped && Math.random() < .55) { c.flipped = true; c.motion = 'roll'; c.t = 0; c.vy = rnd(3, 5); c.wr = rnd(3, 6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.4, 0); wrecked(c, 'crash'); } else if (c.kind === 'moto' && k > 3) lose(c, 'crash'); } } } }
       // nobody drives through the van
       const ds = van.s - a.s, el = van.L / 2 + rad(a, 1) - Math.abs(ds), ew = van.W / 2 + rad(a, 0) - Math.abs(van.x - a.x); if (el > 0 && ew > 0 && a.y < 1.6) { const rel = a.v - van.v; if (ew < el * .5) { const q = Math.sign(a.x - van.x) || 1; a.x += q * ew; a.vx = q * Math.abs(a.vx) * .4 + q; if (Math.abs(a.vx) > 1) van.hit(a, 0, q); } else { a.s -= Math.sign(ds) * el; if (rel > .4) { a.v = van.v - 2.5 - rel * .4; van.hit(a, rel, Math.sign(van.x - a.x)); } } }
     }
@@ -126,14 +129,14 @@ export function createCars(ctx, K, road) {
   function pose(c, dt) {
     const hd = path.heading(c.s), hh = c.spec.roof / 2; path.point(c.s, c.x, 0, c.pos); c.pos.y = c.y; E.set(c.pitch, hd + c.yaw, c.roll); c.quat.setFromEuler(E);
     // turn about the body centre so a rolling car stays on the road
-    A.set(0, -hh, 0).applyQuaternion(c.quat); P.set(c.pos.x + A.x, c.y + hh + A.y + (c.heave || 0), c.pos.z + A.z); if (c.kind === 'moto' && Math.abs(c.roll) > .7 && c.state !== 'roll') P.y = Math.max(P.y, .22); c.mat.compose(P, c.quat, S1); c.inv.copy(c.mat).invert();
-    const sn = Math.sin(hd), cs = Math.cos(hd); c.vel.set(-sn * c.v + cs * c.vx, c.vy, -cs * c.v - sn * c.vx); if (c.state !== 'roll') c.vel.y = 0;
-    for (const m of c.lamps) { m.position.set(m.side * (c.spec.W / 2 - .25), .68, -c.spec.L / 2 - .08).applyMatrix4(c.mat); m.direction.set(0, -.06, -1).transformDirection(c.mat); m.intensity = c.state === 'wreck' ? 0 : c.state === 'drive' ? 46 : 46 * (Math.random() < .8 ? 1 : .1); }
+    A.set(0, -hh, 0).applyQuaternion(c.quat); P.set(c.pos.x + A.x, c.y + hh + A.y + (c.heave || 0), c.pos.z + A.z); if (c.kind === 'moto' && Math.abs(c.roll) > .7 && c.motion !== 'roll') P.y = Math.max(P.y, .22); c.mat.compose(P, c.quat, S1); c.inv.copy(c.mat).invert();
+    const sn = Math.sin(hd), cs = Math.cos(hd); c.vel.set(-sn * c.v + cs * c.vx, c.vy, -cs * c.v - sn * c.vx); if (c.motion !== 'roll') c.vel.y = 0;
+    for (const m of c.lamps) { m.position.set(m.side * (c.spec.W / 2 - .25), .68, -c.spec.L / 2 - .08).applyMatrix4(c.mat); m.direction.set(0, -.06, -1).transformDirection(c.mat); m.intensity = c.motion === 'wreck' ? 0 : c.motion === 'drive' ? 46 : 46 * (Math.random() < .8 ? 1 : .1); }
   }
   function effects(c, dt, van) {
     const near = van.s - c.s < 110; if (c.sparks > 1) { sparks(c, 2, .5, Math.sign(c.x)); c.sparks = 0; } if (!near) return; const E = ctx.fx.sys.W;
     // tyre spray off the wet road
-    if (c.v > 8 && c.state !== 'roll' && (c.wet += dt * (K.low ? 14 : 34)) > 1) { c.wet = 0; for (const q of [-1, 1]) { P.set(q * c.spec.W * .42, .12, c.spec.L * .42).applyMatrix4(c.mat); E.emit({ x: P.x, y: P.y, z: P.z, vx: c.vel.x * .72 + rnd(-.5, .5), vy: rnd(.7, 1.6), vz: c.vel.z * .72 + rnd(-.5, .5), drag: .9, wind: .2, size0: .12, size1: rnd(.7, 1.2), grow: 1.4, life: rnd(.4, .75), alpha: c.state === 'drive' ? .13 : .3, tin: .05, fall: 1.4, layer: puff(), roll: rnd(0, 6), spin: rnd(-1, 1), r: .62, g: .66, b: .72, soft: .3 }); } }
+    if (c.v > 8 && c.motion !== 'roll' && (c.wet += dt * (K.low ? 14 : 34)) > 1) { c.wet = 0; for (const q of [-1, 1]) { P.set(q * c.spec.W * .42, .12, c.spec.L * .42).applyMatrix4(c.mat); E.emit({ x: P.x, y: P.y, z: P.z, vx: c.vel.x * .72 + rnd(-.5, .5), vy: rnd(.7, 1.6), vz: c.vel.z * .72 + rnd(-.5, .5), drag: .9, wind: .2, size0: .12, size1: rnd(.7, 1.2), grow: 1.4, life: rnd(.4, .75), alpha: c.motion === 'drive' ? .13 : .3, tin: .05, fall: 1.4, layer: puff(), roll: rnd(0, 6), spin: rnd(-1, 1), r: .62, g: .66, b: .72, soft: .3 }); } }
     const hurt = 1 - c.engine / c.spec.engine; if (hurt > .45 || c.burnt) { if ((c.smokeT += dt * (c.fire || c.burnt ? 26 : 12) * (K.low ? .6 : 1)) > 1) { c.smokeT = 0; const f = c.fire || (c.burnt && c.t < 14); P.set(rnd(-.4, .4), c.spec.belt + .05, c.burnt ? rnd(-1, 1) : -c.spec.L * .3).applyMatrix4(c.mat); const k = c.burnt ? .5 : .8; E.emit({ x: P.x, y: P.y, z: P.z, vx: c.vel.x * k, vy: rnd(1.4, 2.6), vz: c.vel.z * k, drag: .8, buoy: .5, wind: .5, size0: .3, size1: rnd(1.3, 2.4), grow: 1.4, life: rnd(1, 2), alpha: f ? .6 : .32, tin: .08, fall: 1.4, layer: puff(), roll: rnd(0, 6), spin: rnd(-.8, .8), r: f ? .05 : .3, g: f ? .05 : .3, b: f ? .05 : .31, soft: .4, turb: .8 });
       if (f) E.emit({ x: P.x, y: P.y, z: P.z, vx: c.vel.x * .96, vy: rnd(.5, 1.2), vz: c.vel.z * .96, size0: rnd(.4, .6), size1: rnd(.7, 1.1), life: rnd(.35, .7), tin: .08, fall: .8, alpha: .85, layer: BOOK.flame, frames: BOOK.flameN, loop: 26, f0: Math.random() * 23 | 0, em: 1.2, heat: 1.1, r: .05, g: .045, b: .04, soft: .15, drag: 0 }); } }
   }
