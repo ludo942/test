@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { BOOK } from './atlas.js';
 import { DROP, EMBER } from './streaks.js';
 
-const DUST = { concrete: [.50, .475, .43], brick: [.46, .235, .165], dirt: [.30, .225, .155], wood: [.48, .37, .25], metal: [.30, .29, .28], glass: [.62, .66, .66], flesh: [.24, .19, .17], water: [.6, .65, .68] };
-const CHIP = { concrete: [.40, .385, .355], brick: [.34, .115, .070], dirt: [.13, .095, .065], metal: [.20, .19, .18] };
+const DUST = { concrete: [.50, .475, .43], brick: [.40, .195, .150], dirt: [.30, .225, .155], wood: [.48, .37, .25], metal: [.30, .29, .28], glass: [.62, .66, .66], flesh: [.24, .19, .17], water: [.6, .65, .68] };
+const CHIP = { concrete: [.40, .385, .355], brick: [.29, .098, .066], dirt: [.13, .095, .065], metal: [.20, .19, .18] };
 
 export function createEffects(ctx, sys) {
   const { W, V, K, D, C, rng, lights, scale, shake } = sys, { physics } = ctx, R = rng.range, n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), o = new THREE.Vector3(), t = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
@@ -19,15 +19,15 @@ export function createEffects(ctx, sys) {
     const life = R(.036, .05), roll = seed * 6.283, hot = () => BOOK.jet + rng.int(0, BOOK.jetV - 1) * BOOK.jetN;
     // Burning gas leaves as one forward plume and three to five short petals from the ports of the muzzle device; all of them root at the bore.
     const tongue = (dx, dy, dz, l, w, f, e) => P.emit({ x: x + dx * .004, y: y + dy * .004, z: z + dz * .004, ax: dx, ay: dy, az: dz, len: l * s, len1: l * 1.12 * s, size0: w * s, size1: w * 1.15 * s, life, fall: .3, tin: 0, alpha: 0, layer: hot(), frames: BOOK.jetN, f0: f, f1: f + .8, em: e * em, emFall: 12, heat: 1.25, flip: rng() < .5 ? 1 : 0, soft: .05 });
-    tongue(ax, ay, az, R(.17, .22), R(.115, .15), R(3, 5), 1.75); tongue(ax, ay, az, R(.10, .13), R(.10, .13), R(1.6, 2.6), 1.9);
+    tongue(ax, ay, az, R(.17, .22), R(.070, .095), R(2.4, 3.6), 2.3); tongue(ax, ay, az, R(.10, .13), R(.075, .10), R(1.2, 2), 2.4);
     n.set(ax, ay, az); basis(n); const k = 3 + rng.int(0, 2);
-    for (let i = 0; i < k; i++) { const h = roll + (i + R(-.28, .28)) / k * 6.283, c = Math.cos(h), q = Math.sin(h); d.copy(a).multiplyScalar(c).addScaledVector(b, q).addScaledVector(n, R(.25, .8)).normalize(); tongue(d.x, d.y, d.z, R(.075, .135), R(.055, .085), R(2.2, 4.6), R(1.25, 1.7)); }
+    for (let i = 0; i < k; i++) { const h = roll + (i + R(-.28, .28)) / k * 6.283, c = Math.cos(h), q = Math.sin(h); d.copy(a).multiplyScalar(c).addScaledVector(b, q).addScaledVector(n, R(.25, .8)).normalize(); tongue(d.x, d.y, d.z, R(.085, .15), R(.030, .048), R(1.8, 3.2), R(1.8, 2.3)); }
     P.emit({ x: x + ax * .012 * s, y: y + ay * .012 * s, z: z + az * .012 * s, size0: .024 * s, size1: .030 * s, life: life * .8, fall: .2, tin: 0, alpha: 0, layer: BOOK.glow, frames: 1, dens: 2.05, em: 1.25 * em, heat: 2.6, soft: .05 });
     P.emit({ x, y, z, size0: .13 * s, size1: .15 * s, life, fall: .5, tin: 0, alpha: 0, layer: BOOK.glow, frames: 1, dens: 1.7, em: .30 * em, heat: 1.2, soft: .2 });
   }
   // Propellant gas: bright for an instant, then grey and drifting.
   // Streaked wisps rather than puffs: the gas is thin enough to read the wall behind it.
-  const wisp = (x, y, z, dx, dy, dz, l, w, al, life, sun, o) => W.emit({ x, y, z, ax: dx, ay: dy, az: dz, len: l * .55, len1: l, size0: w * .5, size1: w, grow: 2.6, life, alpha: al, tin: .015, fall: 1.5, layer: BOOK.jet + rng.int(0, BOOK.jetV - 1) * BOOK.jetN, frames: BOOK.jetN, f0: R(4, 7), f1: 15, vx: dx * .5, vy: dy * .5 + .10, vz: dz * .5, drag: 2, wind: .5, turb: .4, flip: rng() < .5 ? 1 : 0, r: .60, g: .59, b: .57, sun, soft: .08, dens: .8, ...o });
+  const wisp = (x, y, z, dx, dy, dz, l, w, al, life, sun, o) => W.emit({ x, y, z, ax: dx, ay: dy, az: dz, len: l * .55, len1: l, size0: w * .5, size1: w, grow: 2.6, life, alpha: al, tin: .06, fall: 1.5, layer: BOOK.jet + rng.int(0, BOOK.jetV - 1) * BOOK.jetN, frames: BOOK.jetN, f0: R(4, 7), f1: 15, vx: dx * .5, vy: dy * .5 + .10, vz: dz * .5, drag: 2, wind: .5, turb: .4, flip: rng() < .5 ? 1 : 0, r: .60, g: .59, b: .57, sun, soft: .08, dens: .8, ...o });
   function gas(x, y, z, ax, ay, az, s, sun, k = 1) {
     if (k < .05) return; n.set(ax, ay, az); basis(n);
     for (let i = 0; i < 2; i++) { cone(n, .5); wisp(x, y, z, d.x, d.y, d.z, R(.16, .30) * s, R(.10, .17) * s, .30 * k, R(.35, .7), sun); }
@@ -58,25 +58,24 @@ export function createEffects(ctx, sys) {
         puff(2, 1, .05, .32, .13, .7, [.8, .85, .88]); specks(cnt(26 * q), [.75, .82, .85], 1.6, 5.5, .0024); break; }
       case 'glass': plume(cnt(2 * q), .40, .8, .5, .45); puff(cnt(2 * q), 1.8, .03, .2, .25, .6); chips('glass', cnt(12 * q), [.8, .95, .9], .009, 1, 5, [1, 1.2, 1], 6); specks(cnt(22 * q), [.9, 1, 1], 1.5, 7, .0013); mark('glass', .30); break;
       case 'flesh': plume(1, .30, .7, .42, .38, [.30, .27, .235]); plume(1, .17, .7, .6, .28, [.085, .025, .02]); puff(1, .8, .04, .16, .16, .5, [.30, .27, .235], .7); specks(cnt(4 * q), [.055, .016, .013], 1, 3.4, .0017); specks(cnt(5 * q), [.35, .31, .26], 1, 3.5, .0013); break;
-      default: { const cc = CHIP[surface] || CHIP.concrete; plume(cnt(3 * q), .66, .74, .95, .75); puff(cnt(3 * q), 1.5, .05, .30, .30, 1.5); grit(1, .22, .4, cc); chips('chunk', cnt(15 * q), cc, .0075, 1.5, 7.5, [1.5, .42, .85], 5); specks(cnt(40 * q), [cc[0] * 1.15, cc[1] * 1.15, cc[2] * 1.15], 2.5, 11, .0019);
+      default: { const cc = CHIP[surface] || CHIP.concrete; plume(cnt(3 * q), .66, .74, .95, .75); puff(cnt(5 * q), 1.7, .06, .32, .50, 1.5); grit(1, .22, .4, cc); chips('chunk', cnt(15 * q), cc, .0075, 1.5, 7.5, [1.5, .42, .85], 5); specks(cnt(40 * q), [cc[0] * 1.15, cc[1] * 1.15, cc[2] * 1.15], 2.5, 11, .0019);
         if (rng() < .35) for (let i = 0; i < 2; i++) { cone(N, 1); const v = R(3, 9); K.spark(x, y, z, d.x * v, d.y * v, d.z * v, { life: R(.08, .2), width: .0014, gain: .4, drag: 3, floor }, rng()); } mark(surface === 'brick' ? 'brick' : 'concrete', .25); }
     }
   }
 
   function explosion(p, radius = 6) {
-    const s = THREE.MathUtils.clamp(radius / 6, .5, 2.2) * 1.55, x = p.x, z = p.z, gy = Math.max(floorAt(x, p.y + .4, z, 6), p.y - 6), high = p.y - gy > 1.5, y = Math.max(p.y, gy + .1), sun = sunAt(x, y + 2 * s, z); o.set(x, p.y + .4, z); const g = physics.raycast(o, down, 6), sf = g?.surface || 'concrete', dust = sf === 'dirt' ? DUST.dirt : sf === 'water' ? DUST.water : [.40, .37, .325];
+    const s = THREE.MathUtils.clamp(radius / 6, .5, 2.2) * 1.55, x = p.x, z = p.z, gy = Math.max(floorAt(x, p.y + .4, z, 6), p.y - 6), high = p.y - gy > 1.5, y = Math.max(p.y, gy + .1), sun = sunAt(x, y + 2 * s, z); o.set(x, p.y + .4, z); const g = physics.raycast(o, down, 6), sf = g?.surface || 'concrete', dust = sf === 'dirt' ? DUST.dirt : sf === 'water' ? DUST.water : [.29, .265, .235];
     lights.flash(1, x, y + 1.1 * s, z, 1, .60, .28, 60 * s * s, 18 * s, .34);
-    W.emit({ x, y: y + .5 * s, z, size0: 1.5 * s, size1: 1.9 * s, life: .05, tin: 0, fall: 1, alpha: 0, layer: BOOK.glow, frames: 1, dens: 2.05, em: .8, heat: 2.4, soft: 1.5 });
     // The whole fireball is one simulated volume, from white-hot to soot; everything else only roots it in the ground.
-    const hs = 3.35 * s; W.emit({ x, y: (high ? y - .5 * s : gy) - .10 * s, z, ax: 0, ay: 1, az: 0, len: hs, len1: hs, size0: hs, size1: hs, life: 3.3, tin: 0, hold: .38, fall: 1.25, alpha: 1, layer: BOOK.blast, frames: BOOK.blastN, fp: .571, em: 2.5, pop: .5, heat: 1, r: .060, g: .055, b: .050, sun, soft: .8 * s, dens: 1.1, flip: rng() < .5 ? 1 : 0, wind: .25, drag: 1 });
+    const hs = 3.35 * s; W.emit({ x, y: (high ? y - .5 * s : gy) - .10 * s, z, ax: 0, ay: 1, az: 0, len: hs, len1: hs, size0: hs, size1: hs, life: 4, tin: 0, hold: .55, fall: 1.2, alpha: 1, layer: BOOK.blast, frames: BOOK.blastN, fp: .5, em: 2.6, pop: 0, heat: 1, r: .042, g: .039, b: .037, sun, soft: .8 * s, dens: 1.1, flip: rng() < .5 ? 1 : 0, wind: .25, drag: 1 });
     const spray = (h, el, l, w, m, al, life, dens) => { const ca = Math.cos(el), dx = Math.cos(h) * ca, dy = Math.sin(el), dz = Math.sin(h) * ca; W.emit({ x: x + dx * .25 * s, y: gy + .04, z: z + dz * .25 * s, ax: dx, ay: dy, az: dz, len: l * .5, len1: l * .62, size0: w * .5, size1: w * .62, grow: 3, life, hold: .1, fall: 1.4, tin: .01, alpha: al, layer: BOOK.spray + (rng() < .5 ? 0 : BOOK.sprayN), frames: BOOK.sprayN, fp: .75, r: dust[0] * m, g: dust[1] * m, b: dust[2] * m, sun, soft: .35, dens, flip: rng() < .5 ? 1 : 0, buoy: -.5 }); };
     // Earth thrown up in dark fingers through and beside the fireball.
-    for (let i = 0, k = cnt(9); i < k; i++) spray(rng() * 6.283, R(.55, 1.25), R(3.2, 5.2) * s, R(1.4, 2.6) * s, R(.30, .5), .95, R(.9, 1.4), 1.7);
+    for (let i = 0, k = cnt(7); i < k; i++) spray(rng() * 6.283, R(.55, 1.25), R(3.2, 5.2) * s, R(1.4, 2.6) * s, R(.16, .30), .95, R(.8, 1.2), 1.7);
     // Ground ring: radial jets hugging the surface, then the dust they leave rolling outward.
     if (!high) { for (let i = 0, k = cnt(18); i < k; i++) spray(i / k * 6.283 + R(-.15, .15), R(.03, .20), R(3.0, 4.8) * s, R(1.1, 1.9) * s, R(.75, 1.05), .8, R(1.1, 1.7), 1.2);
       for (let i = 0, k = cnt(34); i < k; i++) { const h = i / k * 6.283 + R(-.16, .16), v = R(5, 15) * s, m = R(.8, 1.08); W.emit({ x: x + Math.cos(h) * .7 * s, y: gy + R(.05, .22) * s, z: z + Math.sin(h) * .7 * s, vx: Math.cos(h) * v, vy: R(.1, .7), vz: Math.sin(h) * v, drag: 4.4, buoy: .05, wind: .6, size0: .30 * s, size1: R(.9, 1.6) * s, grow: 3, life: R(3, 6), alpha: .50, tin: .05, fall: 1.5, layer: smoke(), roll: R(0, 6.28), spin: R(-.4, .4), r: dust[0] * m, g: dust[1] * m, b: dust[2] * m, sun, soft: .7 * s, turb: .5, floor: gy + .1 }); } }
     // Column that carries on once the simulated volume thins out, leaning with the wind.
-    for (let i = 0, k = cnt(16); i < k; i++) { const h = rng() * 6.283, tall = i / k, r = R(.1, .9) * s, m = R(.8, 1.35); W.emit({ delay: R(.7, 1.5), x: x + Math.cos(h) * r, y: y + (.5 + tall * 3.2) * s, z: z + Math.sin(h) * r, vx: Math.cos(h) * R(.1, .5), vy: R(.5, 1) * s, vz: Math.sin(h) * R(.1, .5), drag: .7, buoy: R(.1, .4), wind: .9, size0: R(.8, 1.2) * s, size1: R(1.5, 2.5) * s, grow: 1.6, life: R(5, 9), alpha: .55, tin: 1.1, fall: 1.4, layer: smoke(), roll: R(0, 6.28), spin: R(-.2, .2), r: .080 * m, g: .075 * m, b: .070 * m, sun, soft: 1.0 * s, turb: .7 }); }
+    for (let i = 0, k = cnt(24); i < k; i++) { const h = rng() * 6.283, tall = i / k, r = R(.1, .9) * s, m = R(.8, 1.35); W.emit({ delay: R(.5, 1.3), x: x + Math.cos(h) * r, y: y + (.5 + tall * 3.2) * s, z: z + Math.sin(h) * r, vx: Math.cos(h) * R(.1, .5), vy: R(.5, 1) * s, vz: Math.sin(h) * R(.1, .5), drag: .7, buoy: R(.1, .4), wind: .9, size0: R(.8, 1.2) * s, size1: R(1.5, 2.5) * s, grow: 1.6, life: R(5, 9), alpha: .85, tin: .9, fall: 1.4, layer: smoke(), roll: R(0, 6.28), spin: R(-.2, .2), r: .042 * m, g: .040 * m, b: .039 * m, sun, soft: 1.0 * s, turb: .7 }); }
     n.copy(up); basis(n);
     for (let i = 0, k = cnt(90); i < k; i++) { cone(n, 1.45); const v = R(5, 30) * s; K.spark(x, y + .25, z, d.x * v, d.y * v, d.z * v, { life: R(.25, 1.25), width: R(.004, .011), gain: R(.4, 1.1), drag: R(1.2, 3.2), rest: .4, floor: gy + .01, shutter: 1 / 48 }, rng()); }
     for (let i = 0, k = cnt(44); i < k; i++) { cone(n, 1.1); const v = R(1.5, 8) * s; K.spark(x, y + .6 * s, z, d.x * v, d.y * v, d.z * v, { life: R(1.0, 2.8), width: R(.004, .008), gain: R(.4, .9), drag: 1.9, grav: -.35, floor: gy, shutter: 1 / 40, mode: EMBER, delay: R(0, .12) }, rng()); }
@@ -92,7 +91,7 @@ export function createEffects(ctx, sys) {
   }
   function brass(x, y, z, vx, vy, vz, len = 1, rad = 1) { D.emit('brass', x, y, z, vx + R(-.35, .35), vy + R(-.2, .45), vz + R(-.35, .35), { sx: rad, sy: len, sz: rad, size: 1, trace: true, bounce: .42, life: 10, spin: 70 }); }
   // Gas blown out of the ejection port with the case: two torn ribbons, mostly see-through.
-  function port(x, y, z, vx, vy, vz, k = 1) { const l = Math.hypot(vx, vy, vz) || 1; for (let i = 0; i < 2; i++) { d.set(vx / l + R(-.35, .35), vy / l + R(.0, .6), vz / l + R(-.35, .35)).normalize(); wisp(x, y, z, d.x, d.y, d.z, R(.07, .12), R(.022, .042), .20 * k, R(.16, .30), 1, { soft: .03, dens: .7 }); } }
+  function port(x, y, z, vx, vy, vz, k = 1) { const l = Math.hypot(vx, vy, vz) || 1; for (let i = 0; i < 2; i++) { d.set(vx / l + R(-.35, .35), vy / l + R(.0, .6), vz / l + R(-.35, .35)).normalize(); wisp(x, y, z, d.x, d.y, d.z, R(.05, .085), R(.012, .022), .10 * k, R(.12, .22), .6, { soft: .03, dens: .6, r: .42, g: .42, b: .42 }); } }
   // Cases ring where they land, on whatever they land on.
   const land = { point: new THREE.Vector3(), surface: 'concrete', speed: 0 }; D.onBounce = (type, p, speed, surface) => { if (type !== 'brass' || speed < .7 || p.hits > 3) return; land.point.set(p.x, p.y, p.z); land.surface = surface; land.speed = speed; ctx.events.emit('shell:land', land); };
   D.onTrail = (p, dx, dy, dz) => { const l = Math.hypot(dx, dy, dz) || .01; W.emit({ x: p.x - dx * 2.6, y: p.y - dy * 2.6, z: p.z - dz * 2.6, ax: dx / l, ay: dy / l, az: dz / l, len: l * 1.7, len1: l * 1.8 + .06, f0: rng.int(3, 9), vy: .15, wind: .6, drag: 2, size0: p.radius * 1.2 + .02, size1: p.radius * R(2.6, 4) + .12, grow: 2, life: R(.8, 1.5), alpha: .5, tin: .01, fall: 1.4, layer: smoke(), r: .26, g: .235, b: .205, soft: .15 }); };

@@ -15,11 +15,11 @@ void main(){
     float len = iAxis.w; off = ax * (c.x + 1.) * len + sd * c.y * sz; vec2 a2 = normalize(ax.xy + vec2(1e-4, 0.)); rx = a2; ry = normalize(sd.xy + vec2(0., 1e-4));
   } else off = vec3(rx * c.x + ry * c.y, 0.) * sz;
   mv.xyz += off; vec4 mvPosition = mv; vec4 worldPosition = vec4(uV2W * mv.xyz + cameraPosition, 1.); vec3 transformed = worldPosition.xyz;
-  gl_Position = projectionMatrix * mv; vZ = -mv.z; vUv = uv; if (iMisc.w > .5) vUv.x = 1. - vUv.x;
+  gl_Position = projectionMatrix * mv; vZ = -mv.z; vUv = uv; if (iMisc.w > .5) { if (iAxis.w > 0.) vUv.y = 1. - vUv.y; else vUv.x = 1. - vUv.x; }
   float f0 = floor(iTex.z), f1 = min(f0 + 1., iTex.w - 1.); if (iMisc.z > .5) f1 = mod(f0 + 1., iTex.w); vFrame = vec4(iTex.y + f0, iTex.y + f1, fract(iTex.z), iCol.w);
   bool hero = iTex.y > 999.; if (hero && iAxis.w > 0.) { vUv = vec2(iMisc.w > .5 ? 1. - uv.y : uv.y, uv.x); vec2 q = rx; rx = ry; ry = q; }
   vMix = iMix; vMisc = iMisc; vAlb = iCol.rgb; vec3 X = vec3(rx, 0.), Y = vec3(ry, 0.);
-  vL = vec3(dot(uSunV, X), dot(uSunV, Y), uSunV.z); if (iMisc.w > .5) vL.x = -vL.x;
+  vL = vec3(dot(uSunV, X), dot(uSunV, Y), uSunV.z); if (iMisc.w > .5) { if (iAxis.w > 0. && !hero) vL.y = -vL.y; else vL.x = -vL.x; }
   vSun = uSunC * iMix.w; vTop = ambient(uV2W * Y); vBot = ambient(uV2W * -Y); vSide = ambient(uV2W * fwd);
   vPt = vec3(0.); for (int i = 0; i < 3; i++) { vec3 d = uPL[i].xyz - mv.xyz; float r2 = dot(d, d); float w = max(1. - r2 / (uPL[i].w*uPL[i].w), 0.); vPt += uPC[i] * w * w / (r2 + sz*sz*.5 + .05); }
   vPt = vPt / (1. + max(vPt.r, max(vPt.g, vPt.b)) / (uLum * 2.2));
@@ -41,7 +41,8 @@ void main(){
   #endif
   fade *= smoothstep(uNear, uNear * 4., vZ);
   vec4 A, B;
-  if (vFrame.x > 999.) { vec3 p = vec3(vUv, vFrame.x - 1000.), q = vec3(vUv, vFrame.y - 1000.); A = mix(texture(tBigL, p), texture(tBigL, q), vFrame.z); B = mix(texture(tBigA, p), texture(tBigA, q), vFrame.z); }
+  // While the ball still doubles in size per frame a cross-fade would show both outlines, so early frames switch instead.
+  if (vFrame.x > 999.) { float z = vFrame.x < 1010. ? step(.5, vFrame.z) : vFrame.z; vec3 p = vec3(vUv, vFrame.x - 1000.), q = vec3(vUv, vFrame.y - 1000.); A = mix(texture(tBigL, p), texture(tBigL, q), z); B = mix(texture(tBigA, p), texture(tBigA, q), z); B.a *= sqrt(B.a); }
   else { A = texture(tLit, vec3(vUv, vFrame.x)); B = texture(tAux, vec3(vUv, vFrame.x)); if (vFrame.z > .01 && vFrame.y != vFrame.x) { A = mix(A, texture(tLit, vec3(vUv, vFrame.y)), vFrame.z); B = mix(B, texture(tAux, vec3(vUv, vFrame.y)), vFrame.z); } }
   float a = clamp(A.a * vMisc.x, 0., 1.) * vMix.x * fade; float em = B.a * vMix.y;
   if (a + em < .003) discard;
