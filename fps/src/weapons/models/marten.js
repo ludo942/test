@@ -9,7 +9,9 @@ export default function marten() {
   // relief cuts, serrations, extractor
   P.serrate(s, -74, 7, 5.2, -6, 6.4, 12.9, 4, 1.5, 2.6); P.serrate(s, 62, 6, 5.2, -6, 6.4, 12.9, 4, 1.5, 2.6); s.set(S).mirror(() => { s.prism([[97, -7.6], [112.6, -7.6], [112.6, 3], [105, 7, 2], [94, 7, 1]], { d: 1, w: 12.9, b: .4 }); s.prism([[-30, 1, 1], [52, 1, 1], [56, 7, 1], [-26, 7, 1]], { d: 1, w: 12.6, b: .4 }); });
   s.set(M.steel).box(1.4, 3.4, 26, 12.7, 3.4, 27, .4); s.set(M.dark).prism(circle(4.6, 24), { plane: 'front', d: .4, w: 80.2, b: 0 }); s.set(M.steel).prism(circle(3.6, 20, 0, -1), { plane: 'front', d: 1.4, w: 80, b: .4 });
-  s.set(M.black).prism([[96, 16.6], [106, 16.6], [104, 21.5, .6], [99, 21.5, .6]], { d: 3.4, b: .4 }); s.set(M.lume).at(0, 19.6, -98.9, () => s.prism(circle(1.2, 16), { plane: 'front', d: .6, b: .1 })); s.set(M.black).prism([[-9, 16.6], [9, 16.6], [8, 22, 1], [2, 22, .3], [2, 19.2, .3], [-2, 19.2, .3], [-2, 22, .3], [-8, 22, 1]], { plane: 'front', d: 8, w: 73, b: .4 });
+  s.set(M.black).prism([[96, 16.6], [106, 16.6], [104, 19.4, .8], [99, 19.4, .8]], { d: 3.4, b: .4 }); s.set(M.black).prism([[-9, 16.6], [9, 16.6], [8, 22, 1], [2, 22, .3], [2, 19.2, .3], [-2, 19.2, .3], [-2, 22, .3], [-8, 22, 1]], { plane: 'front', d: 8, w: 73, b: .4 });
+  // rear plate: inset cover, striker window, parting line, sight dovetail
+  s.set(M.black).prism([[-10.6, -6.6, 1], [10.6, -6.6, 1], [10.6, 6.6, 1.2], [7.6, 13.2, 1.2], [-7.6, 13.2, 1.2], [-10.6, 6.6, 1.2]], { plane: 'front', d: 1, w: 80, b: .35, bs: 2, holes: [circle(4.7, 28, 0, -1)] }); s.set(M.dark).box(17.4, .4, .3, 0, 5.2, 80.5, .1); s.set(M.graphite); for (let i = 0; i < 4; i++) s.box(12.6 - i * .8, .8, .6, 0, 7 + i * 1.5, 80.6, .2); s.set(M.pin); s.mirror(() => s.at(7.6, -3.6, 80.3, () => s.prism(circle(1.2, 16), { plane: 'front', d: .7, b: .2 }))); s.set(M.steel).prism(circle(1.5, 18, 0, -1), { plane: 'front', d: .8, w: 81, b: .3 });
   // barrel and chamber hood stay with the frame
   b.set(M.bolt).lathe([[-12, .1], [-12, 7], [38, 7], [40, 6.8], [118, 6.8], [118, 4.7], [90, 4.6]], { seg: 40, y: 2, b: .6 }); b.box(15.6, 13, 47, 0, 2, -13.6, .8, 2); b.set(M.dark).lathe([[92, 4.6], [92, .1]], { seg: 20, y: 2 }); b.set(M.steel).lathe([[36, 3], [113, 3], [113, .1]], { seg: 20, y: -5, b: .5 }); b.set(M.brass).lathe([[-14, .1], [-14, 4.7], [-10, 4.7]], { seg: 20, y: 2 });
   // frame
@@ -22,7 +24,7 @@ export default function marten() {
   mag.at(0, -34, 40, () => P.magazine(mag, { u: 0, top: 0, len: 33, w: 21.5, h: 88, m: M.steel, ribs: 0, rounds: 2, cal: 9.4, caseL: 19, window: true, base: .9 }), -16.6);
   const g = P.microReflex(s, -43, 17); g.part = 'slide'; g.style = { reticle: 'dot', color: 0xff2410 };
   return {
-    parts: { body: b, slide: s, mag, trigger: trig }, glass: [g], muzzle: [0, 2, -120], eject: [10, 12, -12], ejectDir: [1, .8, .35], caseMm: 19, caseR: 4.9, pivots: { trigger: [0, -27, -2] }, travel: { slide: 45 }, sight: { y: g.y, u: -43, eye: 300 }, kind: 'pistol', camo: 0x2a2e30, seed: .37,
+    parts: { body: b, slide: s, mag, trigger: trig }, glass: [g], muzzle: [0, 2, -120], eject: [10, 12, -12], ejectDir: [1, .8, .35], caseMm: 19, caseR: 4.9, pivots: { trigger: [0, -27, -2] }, travel: { slide: 45 }, sight: { y: g.y, u: -43, eye: 208 }, kind: 'pistol', camo: 0x2a2e30, seed: .37,
     decals: [{ t: 'MARTEN 9', s: 'L', u: 26, v: 3.9, h: 4.6, d: 13.12, part: 'slide' }, { t: 'BLACKTIDE ORDNANCE', s: 'R', u: 70, v: -3.4, h: 0.1, d: 13, part: 'slide' }, { t: '9x19', s: 'R', u: 40, v: 4, h: 3.2, d: 13.12, part: 'slide' }, { t: 'SN M9-22816', s: 'R', u: 76, v: -13.4, h: 2.6, d: 12.72 }, { icon: 'mark', s: 'L', u: 88, v: -13.6, h: 6, d: 12.72 }],
   };
 }

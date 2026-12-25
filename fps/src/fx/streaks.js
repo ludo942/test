@@ -29,7 +29,7 @@ void main(){
     vec3 P = (viewMatrix * vec4(p, 1.)).xyz, B = (viewMatrix * vec4(b, 1.)).xyz; P.z = min(P.z, -.03); B.z = min(B.z, -.03);
     vec3 d = P - B; vec3 c = position.x > 0. ? P : B; float w = iE.z > 0. && vMode < 1.5 ? iE.z : iE.z; w = vMode > 1.5 && vMode < 2.5 ? iC.w : iE.z;
     vec3 sd = cross(length(d) > 1e-4 ? d : vec3(1e-3, 0., 0.), -c); sd = normalize(sd + vec3(0., 1e-7, 0.)); vec3 al = normalize(length(d) > 1e-4 ? d : vec3(1., 0., 0.));
-    float px = w * uRes.y * projectionMatrix[1][1] * .5 / -c.z; float k = min(px / 1.1, 1.); w = max(w, w / max(px, 1e-4) * 1.1);
+    float px = w * uRes.y * projectionMatrix[1][1] * .5 / -c.z; float k = min(px / 1.7, 1.); w = max(w, w / max(px, 1e-4) * 1.7);
     c += sd * position.y * w * (position.x > 0. || vMode > .5 && vMode < 1.5 ? 1. : .45) + al * position.x * w; mvPosition = vec4(c, 1.); vZ = -c.z; gl_Position = projectionMatrix * mvPosition; worldPosition = vec4(uV2W * c + cameraPosition, 1.); transformed = worldPosition.xyz;
     vCol = vec4(iC.rgb, k * (vMode > 1.5 && vMode < 2.5 ? step(.05, length(p - b)) * min(1., 3. - 3.*u) : a));
     if (vMode > .5 && vMode < 1.5) vCol.rgb = (ambient(vec3(0., 1., 0.)) + ambient(uV2W * vec3(0., 0., 1.))) * .5 * iC.rgb + uSunC * iC.rgb * (.25 + 1.4 * pow(max(dot(normalize(c), uSunV), 0.), 4.));
@@ -43,10 +43,10 @@ ${SHADE} ${DEPTH}
 varying vec2 vQ; varying vec4 vCol; varying float vZ, vMode, vHot;
 void main(){
   if (uHasDepth > .5 && sceneZ() < vZ) discard;
-  float y = abs(vQ.y), x = vQ.x*.5 + .5; float end = 1. - smoothstep(.86, 1., abs(vQ.x));
+  float y = abs(vQ.y), x = vQ.x*.5 + .5; float end = 1. - smoothstep(.70, 1., abs(vQ.x));
   if (vMode > .5 && vMode < 1.5) { float a = vCol.a * (1. - smoothstep(.45, 1., length(vQ))); if (a < .01) discard; gl_FragColor = vec4(vCol.rgb * a, a); }
   else if (vMode > 1.5 && vMode < 2.5) { float core = exp(-y*y*60.), halo = exp(-y*y*7.) * .085; float l = pow(x, 1.6) * end; vec3 c = mix(vCol.rgb, vec3(1., .93, .8), .62) * core * 13. + vCol.rgb * halo * 9.; gl_FragColor = vec4(c * l * vCol.a * uLum * (1. - smoothstep(.8, 1., y)), 0.); }
-  else { float core = exp(-y*y*4.5) * end; float h = vHot; vec3 c = mix(vec3(1., .12, .01), vec3(1., .50, .13), smoothstep(0., .45, h)); c = mix(c, vec3(1., .84, .58), smoothstep(.45, 1., h)); gl_FragColor = vec4(c * vCol.rgb * core * mix(.25, 1., x) * vCol.a * uLum * (.4 + 15. * h * h), 0.); }
+  else { float core = exp(-y*y*4.) * (1. - smoothstep(.75, 1., y)) * end; float h = vHot; vec3 c = mix(vec3(1., .12, .01), vec3(1., .50, .13), smoothstep(0., .45, h)); c = mix(c, vec3(1., .84, .58), smoothstep(.45, 1., h)); gl_FragColor = vec4(c * vCol.rgb * core * mix(.25, 1., x) * vCol.a * uLum * (.4 + 15. * h * h), 0.); }
   ${FOG}
 }`;
 const F = 20;

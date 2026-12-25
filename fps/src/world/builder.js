@@ -20,6 +20,9 @@ const prim = () => ({ p: [], n: [], u: [], i: [] });
 const vert = (g, x, y, z, nx, ny, nz, u, v) => { g.p.push(x, y, z); g.n.push(nx, ny, nz); g.u.push(u, v); return g.p.length / 3 - 1; };
 const quadI = (g, a, b, c, d) => g.i.push(a, b, c, a, c, d);
 
+// Bolts, clips and short thin rods: too small to throw a readable shadow.
+const sliver = (g) => { let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const p = g.p; for (let i = 0; i < p.length; i += 3) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2]; } const a = x1 - x0, b = y1 - y0, c = z1 - z0, hi = Math.max(a, b, c), mid = a + b + c - hi - Math.min(a, b, c); return hi < .16 || (mid < .036 && hi < 1.3); };
+
 export function boxPrim(w, h, d, c = 0) {
   const g = prim(), X = w / 2, Y = h / 2, Z = d / 2; c = Math.min(c, X * .45, Y * .45, Z * .45);
   const F = [[0, 1, X, 2, Z, 1, Y], [0, -1, X, 2, Z, 1, Y], [1, 1, Y, 0, X, 2, Z], [1, -1, Y, 0, X, 2, Z], [2, 1, Z, 0, X, 1, Y], [2, -1, Z, 0, X, 1, Y]];
@@ -104,15 +107,15 @@ export function surfPrim(nu, nv, f, o = {}) {
 function normals(g) { const n = g.n.fill(0), p = g.p; for (let k = 0; k < g.i.length; k += 3) { const [a, b, c] = [g.i[k] * 3, g.i[k + 1] * 3, g.i[k + 2] * 3], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const i of [a, b, c]) { n[i] += x; n[i + 1] += y; n[i + 2] += z; } } for (let k = 0; k < n.length; k += 3) { const l = Math.hypot(n[k], n[k + 1], n[k + 2]) || 1; n[k] /= l; n[k + 1] /= l; n[k + 2] /= l; } }
 
 export class Builder {
-  constructor(seed = 1, { chunk = 50 } = {}) { this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.flat = false; }
+  constructor(seed = 1, { chunk = 25 } = {}) { this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.flat = false; }
   // Runs fn in a local frame. Rotation order is yaw, then pitch, then roll.
   at(x, y, z, ry, fn, rx = 0, rz = 0) { const old = this.mat; this.mat = old.clone().multiply(_m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s)); fn(this); this.mat = old; return this; }
   mirrorX(fn) { const old = this.mat; this.mat = old.clone().multiply(_m.makeScale(-1, 1, 1)); fn(this); this.mat = old; return this; }
   noShadow(fn) { const o = this.detail; this.detail = true; fn(this); this.detail = o; return this; }
   // o.uv: 'world' projects from world position (seamless across parts), 'keep' leaves the authored values, default offsets each part randomly. o.rot swaps U and V.
   add(g, name, matrix = null, o = {}) {
-    const M = matrix ? _m2.multiplyMatrices(this.mat, matrix) : _m2.copy(this.mat), e = M.elements, nv = g.p.length / 3, cx = Math.floor((e[12] + this.chunk * .5) / this.chunk), cz = Math.floor((e[14]) / this.chunk);
-    const key = `${name}|${o.chunk ?? `${cx},${cz}`}|${this.detail || o.detail ? 1 : 0}`; let b = this.bufs.get(key); if (!b) this.bufs.set(key, b = new Buf()); b.need(nv, g.i.length);
+    const M = matrix ? _m2.multiplyMatrices(this.mat, matrix) : _m2.copy(this.mat), e = M.elements, nv = g.p.length / 3, cx = Math.floor((e[12] + 50) / this.chunk), cz = Math.floor((e[14] + 50) / this.chunk);
+    const key = `${name}|${o.chunk ?? `${cx},${cz}`}|${this.detail || o.detail || sliver(g) ? 1 : 0}`; let b = this.bufs.get(key); if (!b) this.bufs.set(key, b = new Buf()); b.need(nv, g.i.length);
     const v = b.v; let k = b.nv * 8; const mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7, det = M.determinant() < 0;
     for (let i = 0; i < nv; i++, k += 8) {
       const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], a = g.n[i * 3], c = g.n[i * 3 + 1], d = g.n[i * 3 + 2];
@@ -157,11 +160,11 @@ export class Builder {
   // Sloped floor from the low edge a to the high edge b, `w` wide; also used under stairs so feet glide.
   ramp(a, b, w, o = {}) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), th = o.th ?? .2, yaw = Math.atan2(b[0] - a[0], b[2] - a[2]), pitch = -Math.asin((b[1] - a[1]) / L); const n = [Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)]; return this.solid(w, th, L, (a[0] + b[0]) / 2 - n[0] * th / 2, (a[1] + b[1]) / 2 - n[1] * th / 2, (a[2] + b[2]) / 2 - n[2] * th / 2, { mid: true, ry: yaw, rx: pitch, walk: true, surf: o.surf }); }
   // resolve(name) -> material
-  bake(resolve, { noShadow = [], split = 26000 } = {}) {
+  bake(resolve, { noShadow = [], split = 26000, cell = 15000 } = {}) {
     const group = new THREE.Group(); let tris = 0;
     // materials with little geometry are not worth splitting by cell
-    const total = new Map(), id = (k) => { const [n, , d] = k.split('|'); return `${n}|all|${d}`; }; for (const [k, b] of this.bufs) total.set(id(k), (total.get(id(k)) || 0) + b.ni / 3);
-    for (const [k, b] of [...this.bufs]) { const t = id(k); if (k === t || total.get(t) > split) continue; let a = this.bufs.get(t); if (!a) this.bufs.set(t, a = new Buf()); a.need(b.nv, b.ni); a.v.set(b.v.subarray(0, b.nv * 8), a.nv * 8); for (let i = 0; i < b.ni; i++) a.i[a.ni + i] = b.i[i] + a.nv; a.nv += b.nv; a.ni += b.ni; this.bufs.delete(k); }
+    const fold = (id, limit) => { const total = new Map(); for (const [k, b] of this.bufs) total.set(id(k), (total.get(id(k)) || 0) + b.ni / 3); for (const [k, b] of [...this.bufs]) { const t = id(k); if (k === t || total.get(t) > limit) continue; let a = this.bufs.get(t); if (!a) this.bufs.set(t, a = new Buf()); a.need(b.nv, b.ni); a.v.set(b.v.subarray(0, b.nv * 8), a.nv * 8); for (let i = 0; i < b.ni; i++) a.i[a.ni + i] = b.i[i] + a.nv; a.nv += b.nv; a.ni += b.ni; this.bufs.delete(k); } };
+    fold((k) => { const [n, , d] = k.split('|'); return `${n}|all|${d}`; }, split); fold((k) => { const [n, c, d] = k.split('|'), q = c.split(',').map(Number); return q.length < 2 ? k : `${n}|${q.map((v) => Math.floor(v / 2) + .5)}|${d}`; }, cell);
     for (const [key, b] of this.bufs) {
       const [name, , det] = key.split('|'), pos = new Float32Array(b.nv * 3), nor = new Float32Array(b.nv * 3), uv = new Float32Array(b.nv * 2), v = b.v;
       for (let i = 0; i < b.nv; i++) { pos.set([v[i * 8], v[i * 8 + 1], v[i * 8 + 2]], i * 3); nor.set([v[i * 8 + 3], v[i * 8 + 4], v[i * 8 + 5]], i * 3); uv.set([v[i * 8 + 6], v[i * 8 + 7]], i * 2); }
