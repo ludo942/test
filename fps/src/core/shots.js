@@ -42,6 +42,9 @@ export function installShots(ctx) {
     lane_shed: () => pose(-17.8, 0, 24.6, 2, 3),
     overlook: () => pose(15.2, 3.3, 17.3, 38, -5),
     north: () => pose(-20.6, 0, -36, -148, 3),
+    // paris
+    bastille: () => pose(3, 0, -5.4, 6, 12), column: () => pose(-13.6, 0, -11.4, -43, 24), rivoli: () => pose(-39, 0, 28.6, -84, 5), arcade: () => pose(-12.2, 0, 33.4, -84, 2), cafe: () => pose(8.6, 0, 6.2, -36, 1), balcony: () => pose(-12.8, 4.2, 14.5, 196, -8),
+    metro: () => pose(-20.2, 0, -34.2, -52, -2), metro_hall: () => pose(-9, -3.8, -39.6, -90, 0), courtyard: () => pose(-24, 0, 7.4, 8, 10), crossing: () => pose(-1.6, 0, 28.6, 2, 6), paris_alley: () => pose(-44.4, -.14, 12, 4, 3), arrival: () => pose(29.6, 0, -29, 90, 8),
     // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
     ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, () => { pose(0, 0, -20, id === 'heron' ? 178 : 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(60); }]]; })),
     vm_hip: () => { pose(0, 0, -20, 160); k5(); steps(50); },
@@ -82,7 +85,13 @@ export function installShots(ctx) {
     fx_tracers: () => { pose(0, 0, 32, 0, 1); foe(16, -3); foe(22, 4); steps(4); ctx.enemies.list.forEach((e, i) => { const o = e.position.clone(); o.y += 1.45; ctx.fx.enemyMuzzle({ origin: o, end: new THREE.Vector3(1.4 - i * 2.6, 1.9 - i * .5, 33) }); }); ctx.fx.tracer(new THREE.Vector3(.2, 1.45, 31), new THREE.Vector3(5, 2.4, -20), { speed: 380 }); fxAt(.022); },
     fx_ambient: () => { pose(-6, 0, 30, -20, 3); for (let i = 0; i < 260; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
     fx_ambient_indoor: () => { const e = ctx.fx.emitters.list.find((q) => q.type === 'cable'); if (!e) return; pose(e.x + e.dx * 2.6 + .5, 1, e.z + e.dz * 2.6, Math.atan2(-(e.x - e.x - e.dx * 2.6), e.dz * 2.6) * 180 / Math.PI + 8, -2); for (let i = 0; i < 200; i++) ctx.fx.update(1 / 60); e.a = 0; e.b = 3; for (let i = 0; i < 9; i++) ctx.fx.update(1 / 120); ctx.fx.freeze(); },
-    fx_fire: () => { pose(-4.2, 0, 27, -32, -8); for (let i = 0; i < 240; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); },
+    // Ten rounds of automatic fire into a wall at 1, 2 and 5 m, frozen on the tenth.
+    fx_wall_graze: () => { S.fx_wall_brick_1(); ctx.fx.clear(); ctx.fx.frozen = false; ctx.timeScale = 1; const p = ctx.player.position; pose(p.x, p.y, p.z, -52); k5(); ctx.input.set('fire', true); steps(62); ctx.input.down.clear(); ctx.fxPeak = ctx.fx.stats(); ctx.fx.freeze(); },
+    ...Object.fromEntries(['brick', 'metal', 'concrete'].flatMap((k) => [1, 2, 5].map((d) => [`fx_wall_${k}_${d}`, () => {
+      pose(...{ brick: [-43, .1, 19.5, 0], metal: [-28, .1, 24, 180], concrete: [0, 0, 32, 0] }[k]); steps(2); let h = fxHit();
+      if (k === 'concrete') { h = null; for (let r = 4; r < 46 && !h; r += 3) for (let a = 0; a < 6.28 && !h; a += .5) { const o = ctx.nav.closest(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r)); if (!o) continue; const e = o.clone(); e.y += 1.6; for (let b = 0; b < 4 && !h; b++) { const q = new THREE.Vector3(Math.sin(b * Math.PI / 2), 0, Math.cos(b * Math.PI / 2)), c = ctx.physics.raycast(e, q, 12); if (c?.surface === 'concrete' && ctx.fx.skin(c.point, c.normal, 'concrete') === 'concrete' && c.normal.dot(q) < -.98 && c.distance > 5.2) h = c; } } }
+      if (!h) return; const n = h.normal, f = h.point.clone().addScaledVector(n, d); f.y = ctx.nav.closest(f)?.y ?? ctx.player.position.y; pose(f.x, f.y, f.z, Math.atan2(n.x, n.z) * 180 / Math.PI + 12); k5(); ctx.input.set('fire', true); for (let i = 0; i < 90 && ctx.weapons.current.def.mag - ctx.weapons.current.ammo < 10; i++) steps(1); ctx.fxPeak = ctx.fx.stats(); ctx.input.down.clear(); ctx.fx.freeze(); }]))),
+    fx_fire: () => { const l = ctx.fx.emitters.list.filter((q) => q.type === 'fire'), up = new THREE.Vector3(); for (const e of l) for (let a = 0; a < 6.28; a += .4) { const p = ctx.nav.closest(up.set(e.x + Math.sin(a) * 3, e.y, e.z + Math.cos(a) * 3)); if (!p) continue; const o = p.clone(), t = new THREE.Vector3(e.x, e.y + .6, e.z); o.y += 1.6; const d = o.distanceTo(t); if (d < 2.4 || d > 4 || ctx.physics.raycast(o, t.clone().sub(o).normalize(), d - .7)) continue; pose(p.x, p.y, p.z, Math.atan2(p.x - e.x, p.z - e.z) * 180 / Math.PI, -4); for (let i = 0; i < 240; i++) ctx.fx.update(1 / 60); ctx.fx.freeze(); return; } },
   });
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }

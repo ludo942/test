@@ -5,9 +5,9 @@ import { craneLoad } from './kit/crane.js';
 import { workboat } from './skyline.js';
 const PI = Math.PI;
 
-export function createAnimated(ctx, A, resolve, time) {
+export function createAnimated(ctx, A, resolve, time, alias) {
   const root = new THREE.Group(), R = makeRng(17), moving = [], local = (n) => resolve(n, { local: true });
-  const swing = (x, y, z, ax, az, w, build, seed, ry = 0) => { const b = new Builder(seed, { chunk: 1e4 }); build(b); const g = b.bake(local); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = ry; for (const m of g.children) m.matrixAutoUpdate = true; root.add(g); moving.push({ g, ax, az, w, ph: seed * 1.7 }); return g; };
+  const swing = (x, y, z, ax, az, w, build, seed, ry = 0) => { const b = new Builder(seed, { chunk: 1e4, alias }); build(b); const g = b.bake(local); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = ry; for (const m of g.children) m.matrixAutoUpdate = true; root.add(g); moving.push({ g, ax, az, w, ph: seed * 1.7 }); return g; };
   const chain = (n, hook = true) => (b) => { const s = .1; for (let i = 0; i < n; i++) b.at(0, -i * s - .06, 0, i % 2 ? PI / 2 : 0, () => { b.tube('metal_dark', [[-.024, -.032, 0], [-.024, .032, 0], [0, .06, 0], [.024, .032, 0], [.024, -.032, 0], [0, -.06, 0], [-.024, -.032, 0]], .0095, { seg: 5 }); }); if (hook) { const y = -n * s; b.box('metal_painted_yellow', [.17, .24, .11], [0, y - .24, 0], { c: .03 }); b.tube('metal', [[0, y - .24, 0], [0, y - .34, 0], [.09, y - .42, 0], [.05, y - .54, 0], [-.06, y - .52, 0], [-.09, y - .43, 0]], .023, { bend: .05, seg: 8 }); } };
   swing(-30, 6.9, 1.8, .035, .05, .9, chain(26), 2); swing(-36.2, 7.1, 1.8, .05, .03, 1.1, chain(18, false), 3); swing(-21, 5.62, -2.4, .05, .06, 1.2, chain(12), 4); swing(24, 21.4 + 1.9, -6, .004, .012, .32, (b) => craneLoad(b, A, 9.5), 5, .06); swing(34.4, 14.4, -24.4, .03, .02, .8, chain(40), 6);
   const boat = swing(56, -1.75, 25, .012, .03, .55, (b) => workboat(b, A), 7, .03); moving.at(-1).bob = .09;
