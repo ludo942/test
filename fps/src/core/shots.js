@@ -98,6 +98,8 @@ export function installShots(ctx) {
   Object.assign(S, {
     chase_first: chase(0, 361, [['sedan', 12, 1.2]], 0, 0, 27), chase_open: chase(0, 420, [['sedan', 12, 1.2], ['hatch', 24, -3.4]], 0, 0, 100), chase_tunnel: chase(1, 2160, [['sedan', 15, 3.4], ['moto', 9, -1.5], ['moto', 13, .4]]), chase_moto: chase(1, 1780, [['moto', 9, 3], ['moto', 11, -1], ['hatch', 22, 1]]),
     chase_suv: chase(2, 3200, [['suv', 13, 1.8], ['moto', 17, -3]]), chase_crash: chase(0, 900, [['sedan', 13, 1.5], ['hatch', 22, -2.5]], 0, -1, 100, (l) => { l[0].zones.find((z) => z.id === 'tyre0').damage(200, null); l[1].engine = -1; l[1].zones[0].damage(5, null); }, 105),
+    ...Object.fromEntries([['a', 2], ['b', 7], ['c', 20], ['d', 60], ['e', 150]].flatMap(([k, f]) => [[`fx_car_${k}`, chase(2, 3200, [['suv', 15, .6], ['sedan', 22, -3.4]], 0, 0, 70, (l) => { ctx.weapons.explode(l[0].pos.clone().setY(l[0].pos.y + .8), { radius: 5, inner: 1.4, damage: 0, source: 'player', kind: 'rocket' }); ctx.chase.cars.explode(l[0]); }, f)], [`fx_cartunnel_${k}`, chase(1, 2160, [['sedan', 13, 1.4], ['hatch', 21, -3]], 0, 0, 70, (l) => ctx.chase.cars.explode(l[0]), f)]])),
+    fx_c4_near: chase(0, 900, [['hatch', 11, 2.4], ['sedan', 16, -1.5]], 0, 0, 70, (l) => ctx.weapons.explode(l[1].pos.clone().setY(1), { radius: 5.5, inner: 1.4, damage: 0, source: 'player', kind: 'c4' }), 9), fx_moto_boom: chase(1, 1780, [['moto', 11, .5], ['moto', 14, -2.6]], 0, 0, 70, (l) => ctx.chase.cars.explode(l[0]), 12),
     chase_exit: chase(2, 4450, [], 0, 1, 40), chase_side: chase(0, 1200, [['hatch', 11, 4]], 38, -2, 100),
   });
   ctx.shots = S;
