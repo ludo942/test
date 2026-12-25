@@ -47,6 +47,13 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Events: `chase:start` `chase:beat{beat}` `chase:say{who,key}` (text `say.<key>`) `chase:hit` `chase:damage{car,zone}` `chase:tyre` `chase:fire` `chase:skid` `chase:crash{point,speed}` `chase:ram` `chase:wreck{car,why}` `chase:done`; `mission:goal{phase}`.
 - Mission: `match.start({ mode: 'mission', checkpoint })`, phases chase, square, arcades, hold; `match.goal` feeds the HUD. `node tools/chase.mjs` plays it.
 
+## Outskirts kit
+`src/world/kit/outskirts.js` (owner: world): eight upright buildings for the sides of the ring road, 200 to 1100 triangles each, all in one `BatchedMesh` = one draw call, one material, two 768x576 textures on low.
+- `const town = createOutskirts(low, { capacity = 48, variants = 2 })`; `scene.add(town.mesh)`; `town.dispose()` detaches and frees everything (safe to call twice, in any order).
+- `town.along(first, count, SEG, kindAt, place)` fills both sides of the road for `count` slots from slot `first`: `kindAt(i)` returns the section name (`tunnel` gets nothing, `street` gets joined-up stone fronts at x = +-17.8), `place(s, x, y, ry)` returns the Matrix4 at distance s. Call it whenever the window of road moves; the choice of building depends on the slot only, so nothing pops.
+- By hand: `town.begin(); town.put(kind, matrix, seed); town.end()`. Kinds (`OUTSKIRTS`): `dalle` `tour` (1970s, balconies), `brique` `angle` (brick, mansard), `verre` `bureaux` (glass offices, whole floors lit), `pignon` (blind gables with an invented painted advertisement), `rue` (24 m street front). `town.info[kind] = { w, d, h, tris, lit }`. The front faces +Z, the back is plain.
+- Vertex alpha carries the sodium light of the road on the lowest storeys; it needs no lamp.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.

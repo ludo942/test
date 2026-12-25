@@ -8,6 +8,7 @@ import { createChaseSound } from './sound.js';
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
+const SEE = { glass: 27, open: 48, body: 45 };                          // metres: driver behind glass, driver behind a hole, body on the road
 const CUSHION = .01;                                                   // hip point of a seat above its cushion
 export const SPEED = 27.5, BURST = { rifle: [4, 6, .095, 6], breach: [2, 3, .3, 9], marks: [1, 2, .5, 13] };
 // Each beat: who comes, how many at once (against the share of the beat already driven), least time between arrivals.
@@ -18,7 +19,7 @@ const PLAN = [
 ];
 
 export function createChase(ctx) {
-  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], tokens = 0, bossDone = false, tick = 0;
+  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], hidden = new Set(), tokens = 0, bossDone = false, tick = 0;
   const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, freeAt = 0, bump = null, crashed = false, limp = 0;
   const van = { s: START, x: 1.8, v: SPEED, vx: 0, L: VAN.L, W: VAN.W, yaw: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, lane: 1.8, jolt: 0, pos: new V3(), quat: new THREE.Quaternion(), vel: new V3(), mat: new THREE.Matrix4(),
     // a pursuer hit us: rel is the closing speed, q the side it came from
@@ -39,13 +40,13 @@ export function createChase(ctx) {
       drive(0); road.update(van.s); player.mountOn(mount, mount.yaw); if (beat === 0) { arrive('sedan', 12.5, 1.8); nextAt = 7; } else { arrive(beat === 1 ? 'moto' : 'hatch', 26, -1); } cars.update(0, van); crews(0); cars.draw(); ctx.pipeline.snapExposure?.(); events.emit('chase:start', { checkpoint: beat });
     },
     update(dt) {
-      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); ctx.vehicles?.update(dt); for (const c of cars.list) c.man?.e.steer?.(clamp(c.steer * 2.5, -1, 1)); crews(dt); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
+      if (!api.active) { if (freeAt && ctx.time > freeAt) api.dispose(); return; } if (!dt) return; drive(dt); script(dt); director(dt); cars.update(dt, van); ctx.vehicles?.update(dt); for (const c of cars.list) c.man?.e.steer?.(clamp(c.steer * 2.5, -1, 1)); crews(dt); sight(); if (road.update(van.s)) tidy(); cars.draw(); mate.update(dt, van, marks); lights(dt); finish(dt);
       const w = ctx.weapons.current; if (w && !w.def.launcher) w.reserve = Math.max(w.reserve, w.def.reserve);
     },
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
     raycast(o, d, max) { const e = ctx.enemies.raycast(o, d, max); return cars.raycast(o, d, e ? e.distance : max) || e; },
     sound(dt, eng) { sound?.update(dt, eng); },
-    stop() { if (!api.active) return; api.active = false; api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
+    stop() { if (!api.active) return; api.active = false; show(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
     // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
     dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); api.loaded = false; road = cars = body = null; },
@@ -70,6 +71,13 @@ export function createChase(ctx) {
       e.damage = (n, hit) => { if (hit?.kind === 'explosion' && hit.source === 'chase' && n < 999) n *= .5; hurt(n, hit); m.wind = Math.max(m.wind, .35); after(); }; c.crew.push(m); marks.push(m);
     }
     return c;
+  }
+  // One draw call each: drivers behind far glass and bodies left on the road are not worth theirs.
+  // Soldiers are pooled: whatever is hidden here is shown again on the next frame and when the chase ends, or it would come back invisible on foot.
+  const show = () => { for (const m of hidden) m.visible = true; hidden.clear(); }, hide = (m) => { m.visible = false; hidden.add(m); };
+  function sight() {
+    const p = ctx.camera.position; show(); for (const e of ctx.enemies.list) if (e.mesh && !e.alive && e.position.distanceToSquared(p) > SEE.body * SEE.body) hide(e.mesh);
+    for (const c of cars.list) { const e = c.man?.e; if (!e?.mesh || c.kind === 'moto') continue; const d = c.gone ? SEE.open : SEE.glass; if (c.pos.distanceToSquared(p) > d * d) hide(e.mesh); }
   }
   // The man at the wheel. He shares the health of the driver's zone and can be hit directly once the glass is gone.
   function driver(c) {
@@ -145,7 +153,7 @@ export function createChase(ctx) {
     api.stop(); api.state = 'done'; freeAt = ctx.time + 2.5; player.teleport(a.position, a.yaw, -.22); player.addShake(.5); ctx.fx.clear(); ctx.ui.lift?.(.3);
     parked(true); events.emit('chase:done', {});
   }
-  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) fresh.push(ctx.time) > 6 && fresh.shift(), say(e.car.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
+  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) fresh.push(ctx.time) > 6 && fresh.shift(), say(e.car?.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
   events.on('match:quit', () => { api.stop(); }); events.on('match:start', (e) => { if (e.mode !== 'mission') { api.stop(); parked(true); } });
   return api;
 }
