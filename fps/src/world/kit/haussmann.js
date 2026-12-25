@@ -22,7 +22,7 @@ export function createWindows(low) {
     if (o.sheer) for (let q = 0; q < 20; q++) { e.fillStyle = `rgba(${q % 2 ? '30,14,4' : '255,235,200'},${q % 2 ? .28 : .12})`; e.fillRect(q * w / 20, 0, w / 20, h); }
     for (const s of [0, 1]) for (let q = 0; q < 5; q++) { const f = q % 2 ? .22 : .38; e.fillStyle = `rgb(${r * f | 0},${g * f * .7 | 0},${b * f * .5 | 0})`; const x = s ? w - 7 - (q + 1) * 5 : 7 + q * 5; e.fillRect(x, 0, 5, h); a.fillStyle = q % 2 ? '#4a3524' : '#6a4c33'; a.fillRect(x, 0, 5, h); }
     frame(w, h, '#8f8b80', '#4d4a44', 1); };
-  const names = ['d0', 'd1', 'd2', 'w0', 'w1', 'w2', 'c0', 'dm'], draws = [dark(0), dark(1), dark(1), lit([255, 176, 92], { lamp: 1 }), lit([255, 190, 112], { room: 1 }), lit([240, 160, 84], { sheer: 1 }), lit([150, 178, 220], { sheer: 1 }), lit([120, 74, 36], { sheer: 1 })]; draws.forEach((d, i) => cell(names[i], i * CW, 0, CW, CH, d));
+  const W3 = [226, 230, 222], names = ['d0', 'd1', 'd2', 'w0', 'w1', 'w2', 'c0', 'dm'], draws = [dark(0), dark(1), dark(1), lit([255, 190, 118], { lamp: 1 }), lit([255, 214, 164], { room: 1 }), lit(W3, { sheer: 1 }), lit([150, 178, 220], { sheer: 1 }), lit([150, 84, 34], { sheer: 1 })]; draws.forEach((d, i) => cell(names[i], i * CW, 0, CW, CH, d));
   // shutters: louvred leaf in white paint, tinted by stone light; closed roller; panelled door; gate
   cell('sh', 0, CH, 64, CH, (w, h) => { a.fillStyle = '#8b8d89'; a.fillRect(0, 0, w, h); for (let y = 8; y < h - 6; y += 6) { a.fillStyle = '#5d5f5c'; a.fillRect(7, y, w - 14, 3); a.fillStyle = '#a5a7a2'; a.fillRect(7, y + 3, w - 14, 1.4); } a.fillStyle = '#8b8d89'; a.fillRect(0, h * .48, w, 9); a.fillStyle = 'rgba(40,36,30,.25)'; for (let i = 0; i < 26; i++) a.fillRect(R() * w, R() * h, 1.5, R() * 40); });
   cell('roll', 64, CH, 192, CH, (w, h) => { a.fillStyle = '#4b4f52'; a.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { a.fillStyle = '#33373a'; a.fillRect(0, y, w, 2.4); a.fillStyle = '#6b7073'; a.fillRect(0, y + 3, w, 1.2); } a.lineCap = 'round'; a.strokeStyle = 'rgba(150,146,134,.4)'; a.lineWidth = 5; a.beginPath(); a.arc(70, 170, 22, .6, 5.6); a.moveTo(110, 196); a.bezierCurveTo(118, 120, 140, 230, 166, 150); a.stroke(); });
@@ -54,13 +54,14 @@ export function createWindows(low) {
 // ---- primitives ---------------------------------------------------------------------------------------------
 // Profile [[z, y], ...] swept along X between mitred ends; travelling up the profile the outside is on +Z. m0, m1: how much each end grows per metre of z.
 export function stripPrim(L, pts, m0 = 0, m1 = 0, uvH = 0) {
-  const g = { p: [], n: [], u: [], i: [] }; let v = 0;
-  for (let k = 0; k < pts.length - 1; k++) { const [z0, y0] = pts[k], [z1, y1] = pts[k + 1], dz = z1 - z0, dy = y1 - y0, l = Math.hypot(dz, dy) || 1, n = g.p.length / 3; for (const [s, z, y, w] of [[-1, z0, y0, v], [1, z0, y0, v], [1, z1, y1, v + l], [-1, z1, y1, v + l]]) { const x = s < 0 ? -L / 2 - z * m0 : L / 2 + z * m1; g.p.push(x, y, z); g.n.push(0, -dz / l, dy / l); g.u.push(x, uvH ? w / uvH : w); } g.i.push(n, n + 1, n + 2, n, n + 2, n + 3); v += l; }
+  const g = { p: [], n: [], u: [], i: [], s: [] }; let v = 0;
+  for (let k = 0; k < pts.length - 1; k++) { const [z0, y0] = pts[k], [z1, y1] = pts[k + 1], dz = z1 - z0, dy = y1 - y0, l = Math.hypot(dz, dy) || 1, n = g.p.length / 3; for (const [s, z, y, w] of [[-1, z0, y0, v], [1, z0, y0, v], [1, z1, y1, v + l], [-1, z1, y1, v + l]]) { const x = s < 0 ? -L / 2 - z * m0 : L / 2 + z * m1; g.p.push(x, y, z); g.n.push(0, -dz / l, dy / l); g.s.push(dz > .3 * l ? .5 + .3 * Math.min(1, z * 3) : 1); g.u.push(x, uvH ? w / uvH : w); } g.i.push(n, n + 1, n + 2, n, n + 2, n + 3); v += l; }
   return g;
 }
 // Wall panel with one opening and its reveals. Origin at the base centre, front face at z = 0.
-export function holePrim(w, h, hw, y0, y1, depth, arch = 0) {
-  const g = { p: [], n: [], u: [], i: [] }, q = (a, b, c, d, n) => { const k = g.p.length / 3; for (const p of [a, b, c, d]) { g.p.push(...p); g.n.push(...n); g.u.push(n[0] ? p[2] : p[0], n[1] ? p[2] : p[1]); } g.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }, W = w / 2, X = hw / 2, F = [0, 0, 1];
+// lid: how dark the wall gets just under the ledge above it (1 = not at all).
+export function holePrim(w, h, hw, y0, y1, depth, arch = 0, lid = 1) {
+  const g = { p: [], n: [], u: [], i: [], s: [] }, q = (a, b, c, d, n) => { const k = g.p.length / 3; for (const p of [a, b, c, d]) { g.p.push(...p); g.s.push((p[2] < -.02 ? .42 : n[1] < 0 ? .6 : 1) * (p[1] > h - .01 ? lid : p[1] < .01 && lid < 1 ? .9 : 1)); g.n.push(...n); g.u.push(n[0] ? p[2] : p[0], n[1] ? p[2] : p[1]); } g.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }, W = w / 2, X = hw / 2, F = [0, 0, 1];
   q([-W, 0, 0], [-X, 0, 0], [-X, h, 0], [-W, h, 0], F); q([X, 0, 0], [W, 0, 0], [W, h, 0], [X, h, 0], F); if (y0 > 0) q([-X, 0, 0], [X, 0, 0], [X, y0, 0], [-X, y0, 0], F); if (y1 < h && !arch) q([-X, y1, 0], [X, y1, 0], [X, h, 0], [-X, h, 0], F);
   q([-X, y0, 0], [-X, y0, -depth], [-X, y1, -depth], [-X, y1, 0], [1, 0, 0]); q([X, y0, -depth], [X, y0, 0], [X, y1, 0], [X, y1, -depth], [-1, 0, 0]); if (y0 > 0) q([-X, y0, 0], [X, y0, 0], [X, y0, -depth], [-X, y0, -depth], [0, 1, 0]);
   if (!arch) q([-X, y1, -depth], [X, y1, -depth], [X, y1, 0], [-X, y1, 0], [0, -1, 0]);
@@ -78,39 +79,40 @@ const SHOPCOL = ['shop_green', 'shop_red', 'shop_blue', 'shop_black', 'shop_crea
 // o: bays, floors (heights), y0, ground 'shops' | 'plain' | 'none', m0/m1 mitres, open(i, f) -> { w, y0, y1, frame } real opening | 'blank', lit, seed, roof
 export function facade(b, K, a, c, o = {}) {
   const { A } = K, dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx), F = o.floors || FL, n = o.bays || Math.max(1, Math.round(L / 2.62)), w = L / n, R = makeRng((o.seed || 1) * 97 + Math.round(a[0] * 7 + a[1] * 13)), m0 = o.m0 || 0, m1 = o.m1 || 0, th = .4, far = !!o.far, low = lowDetail(), S = o.mat || 'limestone';
-  const T = F.reduce((p, q) => p + q, 0), open = o.open || (() => null), strip = (name, pts, oo) => b.add(stripPrim(L, pts, m0, m1), name, null, oo), shutters = R() < .8;
+  const T = F.reduce((p, q) => p + q, 0), open = o.open || (() => null), strip = (name, pts, oo) => b.add(stripPrim(L, pts, m0, m1), name, null, oo), shutters = R() < .8, low2 = low && !far, TONES = [[1, .99, .97], [.9, .9, .92], [1, .95, .88], [.82, .81, .8], [.97, .97, .99], [.93, .87, .8]], first = R.int(0, 5), house = []; { let q = 0, t = first; while (q < n) { const l = n - q < 7 ? n - q : R.int(3, 5); for (let i = 0; i < l; i++) house.push([t % 6, i === 0 && q > 0]); q += l; t += R.int(1, 4); } } const keep = [b.tone, b.detail]; if (b.proxy) { b.at((a[0] + c[0]) / 2, o.y0 || 0, (a[1] + c[1]) / 2, ry, () => b.shadowBox(L + .3, T, .4, [0, 0, -.3])); b.detail = true; }
   b.at((a[0] + c[0]) / 2, o.y0 || 0, (a[1] + c[1]) / 2, ry, () => {
     let y = 0;
     for (let f = 0; f < F.length; f++) {
       const h = F[f], runs = []; let run = null;
       for (let i = 0; i < n; i++) {
-        const X = -L / 2 + (i + .5) * w, op = open(i, f), wall = (hw, y0, y1, dep = .3, arch = 0) => b.add(holePrim(w, h, hw, y0, y1, dep, arch), S, b.xf([X, y, 0], {}), { uv: 'world' });
+        const X = -L / 2 + (i + .5) * w, op = open(i, f), lid = f === 0 ? .62 : f === 1 || f === 4 ? .5 : .74, wall = (hw, y0, y1, dep = .3, arch = 0) => b.add(holePrim(w, h, hw, y0, y1, dep, arch, lid), S, b.xf([X, y, 0], {}), { uv: 'world' });
+        b.tone = TONES[house[i][0]]; if (house[i][1] && f && !far) b.box('zinc', [.09, h, .09], [X - w / 2, y, .1], { c: 0 }); // rainwater pipe where two houses meet
         if (op && op !== 'blank') { wall(op.w, op.y0 || 0, op.y1, th, op.arch || 0); const s = (w - op.w) / 2, top = op.y1; for (const q of [-1, 1]) { b.solid(s, h, th, X + q * (op.w + s) / 2, y, -th / 2, { nav: f > 0, cover: f === 0 }); if (!f) b.solid(s, h - .6, th, X + q * (op.w + s) / 2, y, -th / 2, { collide: false }); } b.solid(op.w, h - top, th, X, y + top, -th / 2, { nav: false }); if (op.y0) b.solid(op.w, op.y0, th, X, y, -th / 2, { cover: true }); run = null; continue; }
         if (!run) runs.push(run = [i, i + 1]); else run[1] = i + 1;
         if (op === 'blank') { b.add({ p: [-w / 2, 0, 0, w / 2, 0, 0, w / 2, h, 0, -w / 2, h, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: [0, 0, w, 0, w, h, 0, h], i: [0, 1, 2, 0, 2, 3] }, S, b.xf([X, y, 0], {}), { uv: 'world' }); continue; }
         if (f === 0 && o.ground !== 'none') {
           const r = R(), t = o.kind?.(i) || (o.ground === 'plain' ? (r < .16 ? 'door' : 'window') : r < .72 ? 'shop' : r < .82 ? 'door' : 'roll');
           if (t === 'shop' || t === 'roll') { const hw = w - .5, col = SHOPCOL[(i + (o.seed || 0) >> 1) % SHOPCOL.length], ht = Math.min(3.1, h - .8), on = R() < (o.shopLit ?? .55); wall(hw, 0, ht + .62, .36);
-            if (t === 'roll') win(b, K, 'roll', hw, ht, [X, y, -.2]); else { win(b, K, on ? o.shops?.(i) || SHOPWIN[R.int(0, 3)] : 's_off', hw - .1, ht - .62, [X, y + .62, -.26]); b.box(col, [hw, .62, .12], [X, y, -.24], { c: .015 }); for (const q of [-1, 0, 1]) b.box(col, [.1, ht - .6, .12], [X + q * (hw / 2 - .05), y + .6, -.22], { c: .012 }); if (on) K.lamp([X, y + 1.9, .5], 0xffb468, 3, 5, 'shop', b); }
+            if (t === 'roll') win(b, K, 'roll', hw, ht, [X, y, -.2]); else { win(b, K, on ? o.shops?.(i) || SHOPWIN[R.int(0, 3)] : 's_off', hw - .1, ht - .62, [X, y + .62, -.26]); b.box(col, [hw, .62, .12], [X, y, -.24], { c: .015 }); for (const q of [-1, 0, 1]) b.box(col, [.1, ht - .6, .12], [X + q * (hw / 2 - .05), y + .6, -.22], { c: .012 }); if (on) K.lamp([X, y + 1.9, .5], [0xffd2a0, 0xffbe80, 0xe6dcff, 0xffc890][R.int(0, 3)], 3, 5, 'shop', b); }
             b.box(col, [hw + .16, .52, .2], [X, y + ht + .06, -.06], { c: .02 }); b.box(col, [hw + .3, .08, .34], [X, y + ht + .58, .04], { c: .02 }); if (o.sign) o.sign(b, i, X, y + ht + .32, .05, hw); if (t === 'shop' && R() < .42) { const m = R.pick(AWN); b.add(stripPrim(hw, [[1.25, ht - .62], [1.25, ht - .4], [.02, ht + .04]]), m, b.xf([X, y, 0], {})); b.add(stripPrim(hw, [[.02, ht], [1.24, ht - .44]].reverse()), m, b.xf([X, y, 0], { })); } }
           else if (t === 'door') { wall(1.36, 0, 3.05, .34); win(b, K, 'door', 1.36, 3.05, [X, y, -.3]); b.box(S, [1.8, .22, .3], [X, y + 3.16, .06], { uv: 'world', c: .03 }); }
-          else { wall(1.15, 1.05, 3.05, .28); win(b, K, R() < .3 ? 'w0' : 'd1', 1.15, 2, [X, y + 1.05, -.24]); b.box(S, [1.4, .1, .22], [X, y + .95, .06], { uv: 'world', c: .02 }); if (!far) b.noShadow(() => b.add(stripPrim(1.15, [[-.04, 1.1], [-.04, 2]], 0, 0, .9), 'iron', b.xf([X, y, 0], {}), { uv: 'keep' })); }
+          else { wall(1.15, 1.05, 3.05, .38); win(b, K, R() < .2 ? 'w0' : R() < .12 ? 'w2' : 'd1', 1.15, 2, [X, y + 1.05, -.34]); b.box(S, [1.4, .1, .22], [X, y + .95, .06], { uv: 'world', c: .02 }); if (!far) b.noShadow(() => b.add(stripPrim(1.15, [[-.04, 1.1], [-.04, 2]], 0, 0, .9), 'iron', b.xf([X, y, 0], {}), { uv: 'keep' })); }
         } else if (f > 0 || o.ground === 'none') {
-          const top = f === F.length - 1, hh = top ? 1.75 : f === 1 ? 2.55 : 2.35, y0 = top ? .55 : .12, ww = top ? 1 : 1.12; wall(ww, y0, y0 + hh, .26); const lit = R() < (o.lit ?? .34), nm = lit ? R.pick(['w0', 'w1', 'w2', 'w1', 'w0', 'c0', 'dm', 'dm']) : R.pick(['d0', 'd1', 'd2']); win(b, K, nm, ww, hh, [X, y + y0, -.22], { flip: R() < .5 });
+          const top = f === F.length - 1, hh = top ? 1.75 : f === 1 ? 2.55 : 2.35, y0 = top ? .55 : .12, ww = top ? 1 : 1.12; wall(ww, y0, y0 + hh, .4); const lit = R() < (o.lit ?? .32), nm = lit ? R.pick(['w0', 'w1', 'w2', 'w1', 'w0', 'c0', 'dm', 'dm', 'w2', 'dm']) : R.pick(['d0', 'd1', 'd2']); win(b, K, nm, ww, hh, [X, y + y0, -.36], { flip: R() < .5 });
           if (!far) { const s = .11; for (const q of [-1, 1]) b.add(stripPrim(hh, [[0, 0], [.05, 0], [.05, s], [0, s]].map(([z, u]) => [z, u - s / 2])), S, b.xf([X + q * (ww / 2 + s / 2), y + y0 + hh / 2, 0], { rz: PI / 2 }), { uv: 'world', detail: true }); b.add(stripPrim(ww + .5, [[0, 0], [.07, .02], [.07, .16], [.16, .22], [.16, .27], [0, .3]]), S, b.xf([X, y + y0 + hh, 0], {}), { uv: 'world', detail: true }); }
           if (shutters && !top && f !== 1 && (!far || f < 3)) for (const q of [-1, 1]) { const g = quad(.52, hh, K.cells.sh); b.noShadow(() => b.add(g, 'windows', b.xf([X + q * (ww / 2 + .28), y + y0, .05], {}), { uv: 'keep' })); }
           if (f > 1 && f !== 2 && !top && !far) b.noShadow(() => { b.add(stripPrim(ww + .1, [[.09, .1], [.09, .82]], 0, 0, .72), 'iron', b.xf([X, y, 0], {}), { uv: 'keep' }); });
         }
       }
       for (const [i, j] of runs) { const lo = f ? h : h - .6, X = -L / 2 + (i + j) / 2 * w; b.solid((j - i) * w, lo, th, X, y, -th / 2, { nav: f === 0, cover: f === 0 }); if (!f) b.solid((j - i) * w, .6, th, X, y + lo, -th / 2, { nav: false }); } // nav gives walls a pointed top, which must stay under the floor above
-      // ledges between floors, running balconies on the second and fifth
+      b.tone = TONES[first]; // ledges between floors, running balconies on the second and fifth
       if (f === 0) strip(S, [[0, h - .34], [.12, h - .3], [.2, h - .1], [.2, h], [0, h + .02]], { uv: 'world' }); else if (f < F.length - 1) strip(S, [[0, h + y - .16], [.09, h + y - .1], [.09, h + y], [0, h + y + .02]], { uv: 'world' });
-      if ((f === 2 || f === 5 || (F.length < 6 && f === F.length - 1)) && !o.noBalc) { const d = f === 2 ? .82 : .62; strip(S, [[0, y - .2], [d - .1, y - .15], [d, y - .1], [d, y + .03], [0, y + .03]], { uv: 'world' }); rail(b, L, d - .06, y + .03, .92, m0, m1); if (!far && !low) for (let i = 0; i <= n; i++) b.box(S, [.2, .42, d * .7], [-L / 2 + i * w, y - .56, d * .3], { uv: 'world', c: .04 }); }
+      if ((f === 2 || f === 5 || (F.length < 6 && f === F.length - 1)) && !o.noBalc) { const d = f === 2 ? .86 : .62; if (b.proxy) b.detail = false; strip(S, [[0, y - .2], [d - .1, y - .15], [d, y - .1], [d, y + .03], [0, y + .03]], { uv: 'world' }); if (b.proxy) b.detail = true; rail(b, L, d - .06, y + .03, .92, m0, m1); if (!far) for (let i = 0; i <= n; i += low ? 2 : 1) b.box(S, [.2, .42, d * .7], [-L / 2 + i * w, y - .56, d * .3], { uv: 'world', c: .04 }); }
       y += h;
     }
     strip(S, [[0, T - .42], [.1, T - .38], [.14, T - .2], [.42, T - .1], [.48, T + .06], [.48, T + .14], [-.1, T + .16]], { uv: 'world' });
     if (o.roof !== false) mansard(b, K, L, T + .12, n, w, m0, m1, R, o);
-  }); return T;
+  }); [b.tone, b.detail] = keep; return T;
 }
 function mansard(b, K, L, T, n, w, m0, m1, R, o) {
   const h = 3.1, d = o.depth || 6; b.add(stripPrim(L, [[-.08, T], [-.2, T + .3], [-1.25, T + h], [-1.15, T + h + .06], [-1.3, T + h + .14], [-d, T + h + 1]], m0, m1), 'zinc', null, {}); const low = lowDetail();
@@ -137,7 +139,7 @@ export function arcade(b, K, z, k0, k1, { walk = 3.6, lampEvery = 2 } = {}) {
       b.solid(pier, H, d, px, 0, -d / 2, { cover: true }); b.solid(p, H - spring - r, d, X, spring + r, -d / 2, { nav: false }); for (const q of [-1, 1]) b.solid(r * .32, r * .75, d, X + q * r * .84, spring + r * .3, -d / 2, { nav: false });
       // groin vault: the higher of two crossing barrels
       const N = low ? 6 : 12, hz = walk / 2, rise = 1.35, yA = (x) => spring + .1 + rise * Math.sqrt(Math.max(0, 1 - (x / (p / 2)) ** 2)), yB = (q) => spring + .1 + rise * Math.sqrt(Math.max(0, 1 - (q / hz) ** 2)); b.add(surfPrim(N, N, (u, v) => { const x = (u - .5) * p, q = (v - .5) * walk; return [x, Math.max(yA(x), yB(q)), q]; }, { w: p, h: walk }), 'limestone', b.xf([X, 0, -d - hz], {}), { uv: 'world' });
-      if (k % lampEvery === 0) { K.lantern(b, X, 3.35, -d - hz, 1.15); K.lamp([X, 3.2, -d - hz], 0xffb060, 14, 9, 'lantern', b); }
+      if (k % lampEvery === 0) { K.lantern(b, X, 3.35, -d - hz, 1.15); K.lamp([X, 3.55, -d - hz], 0xffbe7c, 9, 9, 'lantern', b); }
     }
     const L = (k1 - k0 + 1) * p, cx = -(k0 + k1) / 2 * p; b.solid(L, .4, walk + .4, cx, H - .2, -d - walk / 2, { nav: false });
     b.add(stripPrim(L, [[0, H - .3], [.14, H - .26], [.24, H - .06], [.24, H + .04], [0, H + .06]]), 'limestone', b.xf([cx, 0, 0], {}), { uv: 'world' });
