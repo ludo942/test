@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from '../core/physics.js';
 import { FRAG } from '../weapons/defs.js';
 
+const SHELL = .3;                                                       // share of a blast that reaches somebody inside the van
 const BLAST = { id: 'grenade', name: 'Frag grenade', class: 'explosive' };
 
 function buildFrag() {
@@ -30,7 +31,7 @@ export function createGrenades(ctx) {
       ctx.fx?.explosion?.(position.clone(), radius); events.emit('explosion', { point: position.clone(), radius, damage, source, kind });
       for (const [e, hurt, point, direction] of list) e.damage(hurt, { part: 'torso', point, direction, kind: 'explosion', weapon: BLAST, source });
       ctx.vehicles?.blast(position, { radius, inner, damage, source, kind, direct });
-      if (self >= 1) p.damage(self, position.clone(), 'explosion');
+      if (self >= 1) p.damage(self * (p.mount ? SHELL : 1), position.clone(), 'explosion');
     },
     clear() { for (const g of live) drop(g); live.length = 0; },
     update(dt) { for (let i = live.length - 1; i >= 0; i--) { const g = live[i]; if ((g.fuse -= dt) > 0) continue; live.splice(i, 1); drop(g); api.explode(g.position, { source: g.source }); } },

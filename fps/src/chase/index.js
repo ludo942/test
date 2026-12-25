@@ -18,7 +18,7 @@ const PLAN = [
 ];
 
 export function createChase(ctx) {
-  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], tokens = 0, bossDone = false, tick = 0;
+  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], tokens = 0, bossDone = false, tick = 0;
   const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, freeAt = 0, bump = null, crashed = false, limp = 0;
   const van = { s: START, x: 1.8, v: SPEED, vx: 0, L: VAN.L, W: VAN.W, yaw: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, lane: 1.8, jolt: 0, pos: new V3(), quat: new THREE.Quaternion(), vel: new V3(), mat: new THREE.Matrix4(),
     // a pursuer hit us: rel is the closing speed, q the side it came from
@@ -33,7 +33,7 @@ export function createChase(ctx) {
     // Puts the chase in front of the camera for the first frames so its shaders compile with everything else.
     preview(on) { if (!api.loaded) return; road.root.visible = cars.root.visible = body.root.visible = on; if (on) { road.update(START); cars.draw(); } else road.park(); },
     start(checkpoint = 0) {
-      freeAt = 0; api.load(); ctx.enemies.cover; ctx.enemies.clear(); cars.clear(); ctx.fx.clear(); marks.length = 0; beat = api.beat = clamp(checkpoint, 0, 2); cursor = 0; nextAt = beat === 2 ? 1.2 : .1; laneT = 5; stopT = 0; fade = 0; tokens = 0; crashed = false; limp = 0; bump = null; lastSay = -9; cue = CUES.findIndex((q) => q[0] >= BEATS[beat]); if (cue < 0) cue = CUES.length; intro = beat ? 9 : 0; body.glass(!beat); body.open(beat ? 1 : 0); mate.show(); bossDone = false; api.stats.started ??= ctx.time;
+      freeAt = 0; api.load(); ctx.enemies.cover; ctx.enemies.clear(); cars.clear(); ctx.fx.clear(); marks.length = fresh.length = 0; beat = api.beat = clamp(checkpoint, 0, 2); cursor = 0; nextAt = beat === 2 ? 1.2 : .1; laneT = 5; stopT = 0; fade = 0; tokens = 0; crashed = false; limp = 0; bump = null; lastSay = -9; cue = CUES.findIndex((q) => q[0] >= BEATS[beat]); if (cue < 0) cue = CUES.length; intro = beat ? 9 : 0; body.glass(!beat); body.open(beat ? 1 : 0); mate.show(); bossDone = false; api.stats.started ??= ctx.time;
       Object.assign(van, { s: BEATS[beat], x: 1.8, lane: 1.8, v: SPEED, vx: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, yaw: 0, jolt: 0 }); parked(false); api.active = true; api.hold = false; api.state = 'drive'; ctx.level.root.visible = false; road.root.visible = cars.root.visible = body.root.visible = true; body.root.matrixAutoUpdate = true;
       rhythm = lighting.lamps.setRhythm({ origin: [0, 0, 0], axis: [0, 0, -1], spacing: SEG, rows: [{ x: 0, y: 8.7, color: 0xffa350, intensity: 210, range: 30, size: 1.1 }, { x: 0, y: 8.7, color: 0xffa350, intensity: 210, range: 30, size: 1.1 }] });
       drive(0); road.update(van.s); player.mountOn(mount, mount.yaw); if (beat === 0) { arrive('sedan', 12.5, 1.8); nextAt = 7; } else { arrive(beat === 1 ? 'moto' : 'hatch', 26, -1); } cars.update(0, van); crews(0); cars.draw(); ctx.pipeline.snapExposure?.(); events.emit('chase:start', { checkpoint: beat });
@@ -80,9 +80,9 @@ export function createChase(ctx) {
 
   function director(dt) {
     if (api.hold) return;
-    while (beat < 2 && van.s >= BEATS[beat + 1]) { beat++; api.beat = beat; cursor = 0; nextAt = beat === 2 ? 2.2 : 1; ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); player.health = Math.min(player.maxHealth, player.health + 40); events.emit('chase:beat', { beat }); }
-    const plan = PLAN[beat], k = (van.s - BEATS[beat]) / (BEATS[beat + 1] - BEATS[beat]); let live = 0, boss = 0; for (const c of cars.list) if (c.motion === 'drive' && c.mode !== 'flee') { if (c.spec.boss) boss++; else live++; } nextAt -= dt;
-    if (nextAt <= 0 && k < (beat === 2 ? .9 : .94) && live < plan.want(k) && cars.list.length < 9) { const kind = plan.list[cursor % plan.list.length], again = beat === 2 && kind === 'suv' && cursor > 0; cursor++; if (!again) { arrive(kind, live || boss ? rnd(62, 80) : rnd(44, 52)); nextAt = kind === 'moto' && plan.list[cursor % plan.list.length] === 'moto' ? .7 : plan.every; } }
+    while (beat < 2 && van.s >= BEATS[beat + 1]) { beat++; api.beat = beat; cursor = 0; nextAt = Math.min(nextAt, .5); ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); player.health = Math.min(player.maxHealth, player.health + 40); events.emit('chase:beat', { beat }); }
+    const heat = clamp((fresh.filter((q) => ctx.time - q < 9).length - 1) / 2, 0, 1) * (beat ? 1 : .5), plan = PLAN[beat], k = (van.s - BEATS[beat]) / (BEATS[beat + 1] - BEATS[beat]); let live = 0, boss = 0; for (const c of cars.list) if (c.motion === 'drive' && c.mode !== 'flee') { if (c.spec.boss) boss++; else live++; } nextAt -= dt;
+    if (nextAt <= 0 && k < (beat === 2 ? .92 : .98) && live < plan.want(k) + Math.floor(heat) && cars.list.length < 12) { const kind = plan.list[cursor % plan.list.length], again = beat === 2 && kind === 'suv' && cursor > 0; cursor++; if (!again) { arrive(kind, live > 1 || boss && live ? rnd(62, 80) : rnd(44, 52)); nextAt = kind === 'moto' && plan.list[cursor % plan.list.length] === 'moto' ? .7 : plan.every * (1 - .5 * heat); } }
     if (van.s > BEATS[3] - 70 && van.s < STOP - 110 && live < 2 && nextAt <= 0) { arrive('moto', rnd(40, 52), rnd(2, 5)); nextAt = 1.1; }
     if (live === 0 && !boss) nextAt = Math.min(nextAt, .35);
     for (const c of cars.list) {
@@ -114,7 +114,7 @@ export function createChase(ctx) {
       }
     }
   }
-  function tidy() { for (let i = cars.list.length - 1; i >= 0; i--) { const c = cars.list[i]; if (van.s - c.s > 230 || (c.mode === 'flee' && van.s - c.s > 130)) { for (const m of c.crew) if (m.e.alive) { m.alive = false; m.e.alive = false; m.e.remove(); } cars.remove(c); } } }
+  function tidy() { for (let i = cars.list.length - 1; i >= 0; i--) { const c = cars.list[i]; if (van.s - c.s > (cars.list.length > 6 ? 140 : 230) || (c.mode === 'flee' && van.s - c.s > 130)) { for (const m of c.crew) if (m.e.alive) { m.alive = false; m.e.alive = false; m.e.remove(); } cars.remove(c); } } }
 
   function lights(dt) {
     const ch = lighting.chase; ch.speed = clamp(van.v / SPEED, 0, 1) * .8; ch.spray = .7 * (1 - api.tunnel) * clamp(van.v / SPEED, 0, 1); ch.ground = 0; ch.tunnel = api.tunnel; ch.velocity.copy(van.vel).negate(); B.set(0, .5, 60).applyMatrix4(van.mat).project(ctx.camera); if (B.z < 1) { ctx.pipeline.rush.x = clamp(B.x * .5 + .5, 0, 1); ctx.pipeline.rush.y = clamp(B.y * .5 + .5, 0, 1); }
@@ -145,7 +145,7 @@ export function createChase(ctx) {
     api.stop(); api.state = 'done'; freeAt = ctx.time + 2.5; player.teleport(a.position, a.yaw, -.22); player.addShake(.5); ctx.fx.clear(); ctx.ui.lift?.(.3);
     parked(true); events.emit('chase:done', {});
   }
-  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) say(e.car.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
+  events.on('chase:wreck', (e) => { api.stats.wrecks++; if (api.active) fresh.push(ctx.time) > 6 && fresh.shift(), say(e.car.spec.boss ? 'boss' : `nice${api.stats.wrecks % 3}`, 6); }); events.on('weapon:reload', () => { if (api.active) say('cover', 9); }); events.on('chase:ram', () => { api.stats.rams++; }); events.on('enemy:death', () => { if (api.active) api.stats.kills++; });
   events.on('match:quit', () => { api.stop(); }); events.on('match:start', (e) => { if (e.mode !== 'mission') { api.stop(); parked(true); } });
   return api;
 }

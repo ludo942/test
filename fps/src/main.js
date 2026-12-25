@@ -44,9 +44,10 @@ async function boot() {
   ctx.audio = await createAudio(ctx);                 await step('effects');
   ctx.fx = await createFx(ctx);                       await step('player');
   ctx.player = await createPlayer(ctx);               await step('weapons');
+  ctx.vehicles = createVehicles(ctx);
   ctx.weapons = await createWeapons(ctx);             await step('enemies');
   ctx.enemies = await createEnemies(ctx);             await step('chase');
-  ctx.vehicles = createVehicles(ctx); ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
+  ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
   ctx.match = await createMatch(ctx);
 
   ctx.update = (raw) => {
