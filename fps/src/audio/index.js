@@ -143,6 +143,7 @@ export async function createAudio(ctx) {
   }
   function blendSources() { if (st.src) for (const [e, v] of st.src) { V.set(e.x, e.y, e.z); const h = space.hear(V, 1.6, .9, null, H), t = eng.ac.currentTime; v.gain.gain.setTargetAtTime(v.base * h.gain * clamp((RANGE[e.type] * 1.2 - h.d) / 6), t, .15); v.lp.frequency.setTargetAtTime(h.lp, t, .15); } }
   function ambience(dt) {
+    if (ctx.chase?.active) { for (const k of ['wind', 'water', 'hum']) if (amb[k]) eng.setGain(amb[k], 0, .1); st.bed = 0; ctx.chase.sound(dt, eng); return; }
     if (!amb.wind && has('amb.wind')) amb.wind = eng.play('amb.wind', { bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 });
     if (!amb.water && has('amb.water') && quay(V)) amb.water = eng.play('amb.water', { pos: V, hrtf: false, bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 });
     if (!amb.hum && has('amb.hum') && ctx.level?.bounds) { const b = ctx.level.bounds, h = ctx.level.audioEmitters?.hum; amb.humAt = h ? new THREE.Vector3().copy(h) : new THREE.Vector3(b.min.x * .6 + b.max.x * .4, 2, b.min.z * .7 + b.max.z * .3); amb.hum = eng.play('amb.hum', { pos: amb.humAt, bus: 'amb', cat: 'amb', prio: 9, fadeIn: 2 }); }

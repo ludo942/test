@@ -216,3 +216,13 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 .touching .nade,.touching .hint kbd,.touching .prompt kbd{display:none}
 .touching footer span.fk,.touching .fk kbd{display:none!important}#ui.touching button.fk{padding:.9rem 1.8rem;margin:-1rem 0;background:rgba(238,244,240,.14);font-size:1.3rem;color:var(--foam)}
 .touching .top{display:none}
+
+/* riding in the van: nothing to walk with, bigger things to shoot with */
+.riding .map,.riding .gSt,.riding .t-stick,.riding .t-jump,.riding .t-crouch,.riding .t-melee{display:none!important}
+#ui.riding .t-fire{width:12.4rem;height:12.4rem;padding:3.1rem;right:3.2rem;bottom:3.4rem}
+#ui.riding .t-ads{width:8.8rem;height:8.8rem;padding:2.1rem;right:3.4rem;bottom:17.4rem}
+#ui.riding .t-reload{right:17rem;bottom:2.4rem;width:6.4rem;height:6.4rem}#ui.riding .t-grenade{right:17.6rem;bottom:10.2rem;width:6.4rem;height:6.4rem}
+.riding.touching .match{left:0}.riding.touching .gauges{left:.2rem;top:5.6rem}.riding.touching .v-info{left:3.2rem;top:7.7rem}
+.say{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);max-width:46rem;text-align:center;font-size:1.5rem;line-height:1.35;font-weight:600;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7)}.say b{color:var(--friend);margin-right:.6rem}
+/* five entries on the title: the description sits beside the list on short screens */
+@media (max-height:520px){.title .desc{left:27rem!important;top:19.6rem!important}}

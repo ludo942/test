@@ -26,6 +26,7 @@ export function createGrenades(ctx) {
     explode(position, { radius = FRAG.radius, inner = FRAG.inner, damage = FRAG.damage, source = 'world', kind = 'frag' } = {}) {
       const c = position.clone(); c.y += .12; const fall = (d) => d >= radius ? 0 : Math.pow(1 - Math.max(0, d - inner) / (radius - inner), 1.35) * damage, list = [];
       for (const e of ctx.enemies?.list ?? []) { if (!e.alive) continue; const n = exposure(c, e.position, [1.55, 1.1, .4]); a.copy(e.position); a.y += 1; const d = a.distanceTo(c), hurt = fall(d) * n; if (hurt >= 1) list.push([e, hurt, a.clone(), v.subVectors(a, c).normalize().clone()]); }
+      if (ctx.chase?.active) for (const k of ctx.chase.cars.list) { a.copy(k.pos); a.y += .7; const d = Math.max(0, a.distanceTo(c) - 1.2), hurt = fall(d) * (source === 'chase' ? 1.2 : 2.6); if (hurt >= 5 && !k.blown) k.zones[0].damage(hurt, { point: a.clone(), direction: v.subVectors(a, c).normalize().clone(), kind: 'explosion', source }); }
       const p = ctx.player, seen = p.alive ? exposure(c, p.position, [p.eye, p.eye * .6, .25]) : 0; a.copy(p.position); a.y += p.eye * .6; const self = fall(a.distanceTo(c)) * seen;
       ctx.fx?.explosion?.(position.clone(), radius); events.emit('explosion', { point: position.clone(), radius, damage, source, kind });
       for (const [e, hurt, point, direction] of list) e.damage(hurt, { part: 'torso', point, direction, kind: 'explosion', weapon: BLAST, source });

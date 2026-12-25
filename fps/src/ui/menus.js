@@ -39,18 +39,19 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
   }
   const settle = (e) => { if (!water || !e.closest('.items')) return; const y = e.offsetTop + e.offsetHeight / 2 - water.offsetHeight / 2; water.style.transform = `translateY(${y}px)`; };
 
+  const seenChase = () => { try { return !!localStorage.getItem('blacktide.chase'); } catch { return false; } };
   const screens = {
     title() {
       const d = h('p.desc'), r = profile.rank;
       const it = (k, to) => btn('item', t(`title.${k}`), () => api.open(to || k), t(`title.${k}.d`));
-      return h('section.title', h('header.word', h('span.emblem', { html: mark }), h('h1', 'BLACKTIDE')), drafts([it('play'), it('loadout'), it('settings'), it('controls')]), d,
+      return h('section.title', h('header.word', h('span.emblem', { html: mark }), h('h1', 'BLACKTIDE')), drafts([btn('item', t('title.mission'), () => actions.mission(), t('title.mission.d')), it('play'), it('loadout'), it('settings'), it('controls')]), d,
         h('div.rank', h('div.rk-row', h('b', t('level', { n: r.rank })), h('span', t('level.next', { n: r.need - r.into, m: r.rank + 1 }))), h('div.xp', h('i', { style: `transform:scaleX(${r.k.toFixed(3)})` }))),
         h('div.place', t('title.place')), foot(nav(), ok()));
     },
     pause() {
       const d = h('p.desc'), m = ctx.match, cv = h('canvas.plan');
       const s = h('section.pause', h('h2', t('pause.title')), h('p.sub', `${t(`mode.${m.mode}`)}, ${t(`diff.${m.difficulty.id}`)}`),
-        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))]), d,
+        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))]), d,
         h('div.pl', cv, h('div.pl-s', stat('end.score', num(m.score)), stat('end.kills', num(m.kills)), stat('end.acc', pct(m.accuracy)), stat('end.deaths', num(m.deaths)))), foot(nav(), ok(), [t('k.esc'), t('pause.resume'), () => actions.resume()]));
       after(() => drawPlan(cv, chart(), (g, at, r, k) => { const p = ctx.player, [x, y] = at(p.position.x, p.position.z); if (m.zone) { const [a, b] = at(m.zone.position.x, m.zone.position.z); g.strokeStyle = zoneColor(m.zone.state); g.lineWidth = 2 * r; g.beginPath(); g.arc(a, b, m.zone.radius * k, 0, 7); g.stroke(); } g.save(); g.translate(x, y); g.rotate(-p.yaw); g.fillStyle = colors.friend; g.beginPath(); g.moveTo(0, -9 * r); g.lineTo(6.5 * r, 7 * r); g.lineTo(0, 3 * r); g.lineTo(-6.5 * r, 7 * r); g.fill(); g.restore(); }));
       return s;
@@ -109,16 +110,16 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       return h('section.controls', h('h2', t('ctl.title')), h('div.cols', G.map(([g, r]) => h('div', h('h4', t(`ctl.${g}`)), r.map(([l, k]) => h('div.cr', h('span', t(l)), h('div', kbd(...k.map(cap)))))))), btn('big', t('back'), () => api.back()), foot(back()));
     },
     summary() {
-      const s = data, res = h(`h2.${s.result}`, t(`end.${s.result}`)), xpI = h('i'), xpG = h('i.g'), xpR = h('b'), xpN = h('span'), xpT = h('b.xp-t');
+      const s = data, res = h(`h2.${s.result}`, t(s.mode === 'mission' ? 'end.mission' : `end.${s.result}`)), xpI = h('i'), xpG = h('i.g'), xpR = h('b'), xpN = h('span'), xpT = h('b.xp-t');
       const medals = Object.entries(s.medals).sort((a, b) => b[1] - a[1]).slice(0, 8), a = profile.at(s.xpFrom), b = profile.at(s.xpTo), span = b.rank - a.rank;
       const step = (k) => { const e = inOut(k), xp = lerp(s.xpFrom, s.xpTo, e), q = profile.at(xp); xpI.style.transform = `scaleX(${q.k.toFixed(4)})`; text(xpR, t('level', { n: q.rank })); text(xpN, t('level.next', { n: Math.max(0, Math.round(q.need - q.into)), m: q.rank + 1 })); text(xpT, `+${t('xp', { n: Math.round((s.xpTo - s.xpFrom) * e) })}`); if (q.rank > a.rank) show(up, true); };
       const up = h('em.up.off', t('end.up')), tw = new Tween(1.6 + span * .5, step); tweens.push(tw); xpG.style.transform = `scaleX(${a.k.toFixed(4)})`; if (S.reducedMotion) step(1); else tw.play(.35);
-      return h('section.summary', h('header', res, h('p.sub', `${t(`mode.${s.mode}`)}, ${t(`diff.${s.difficulty}`)}`, h('b', s.mode === 'holdout' ? t('end.r.holdout', { n: s.wave, m: s.waves }) : t('end.r.score', { a: s.you, b: s.them }))), s.record && h('em.rec', t('end.record'))),
+      return h('section.summary', h('header', res, h('p.sub', `${t(`mode.${s.mode}`)}, ${t(`diff.${s.difficulty}`)}`, h('b', s.mode === 'holdout' ? t('end.r.holdout', { n: s.wave, m: s.waves }) : s.mode === 'mission' ? '' : t('end.r.score', { a: s.you, b: s.them }))), s.record && h('em.rec', t('end.record'))),
         h('div.s-main', h('div.s-score', h('b', num(s.score)), h('span', t('end.score'))), h('div.s-grid', stat('end.kills', num(s.kills)), stat('end.deaths', num(s.deaths)), stat('end.streak', num(s.bestStreak)), stat('end.time', clock(s.time)), stat('end.acc', pct(s.accuracy), t('end.shots', { a: s.hits, b: s.shots }), s.accuracy), stat('end.head', num(s.headshots), s.kills ? t('end.of', { n: pct(s.headshots / s.kills) }) : '', s.kills ? s.headshots / s.kills : 0)),
           s.weapon && h('div.s-wp', h('span', { html: weaponSvg(s.weapon) }), h('div', h('b', has(`w.${s.weapon.id}`) ? t(`w.${s.weapon.id}`) : s.weapon.name), h('em', t('end.weapon'))))),
         h('div.s-medals', h('h4', t('end.medals')), medals.length ? h('div.mm', medals.map(([id, n]) => h('div.mdl', { title: t(`m.${id}.d`) }, h('i', { html: icon(id) }), h('b', t(`m.${id}`)), h('span', `×${num(n)}`)))) : h('p', t('end.nomedals'))),
         h('div.s-xp', h('div.x-row', xpR, up, xpN, xpT), h('div.xp', xpI, xpG), h('div.x-parts', s.parts.map(([k, v]) => h('span', t(`end.xp.${k}`), h('b', `+${num(v)}`))))),
-        h('div.s-btn', btn('big', t('end.again'), () => actions.deploy()), btn('big.ghost', t('end.menu'), () => actions.quit())), foot([['←', '→'], t('move')], ok()));
+        h('div.s-btn', btn('big', t('end.again'), () => actions.again()), btn('big.ghost', t('end.menu'), () => actions.quit())), foot([['←', '→'], t('move')], ok()));
     },
     lock() { return h('section.lock', { onclick: () => actions.resume() }, h('div', h('span.emblem', { html: mark }), h('h2', t('lock.title')), h('p', t('lock.sub')))); },
   };

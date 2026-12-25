@@ -22,6 +22,7 @@ export async function createPlayer(ctx) {
   const rec = { p: 0, y: 0, delay: .1, rate: 9 };
 
   const p = {
+    mount: null,                           // riding: { position, velocity, yaw, roll, pitch, limit } refreshed by the vehicle every frame
     position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0, pitch: 0, health: 100, maxHealth: 100, alive: true, invulnerable: false, handlesInvertY: true, lastHurt: -99, collider: col, body,
     grounded: true, crouching: false, prone: false, sprinting: false, tacSprinting: false, sliding: false, mantling: false, stance: 'stand', ads: 0, eye: T.stance.stand.eye, speed: 0,
     stamina: 1, surface: 'concrete', airTime: 0, slideTime: 0, landSpeed: 0, canMantle: false, mantle: null, breath: 1, holdingBreath: false,
@@ -31,7 +32,10 @@ export async function createPlayer(ctx) {
     mobility: { move: 1, ads: .6, sway: 0 }, gunBusy: false,   // written by weapons
     eyePosition(o = new THREE.Vector3()) { return o.copy(p.position).setY(p.position.y + p.eye); },
     aimDirection(o = new THREE.Vector3()) { const a = aimPitch(), b = p.yaw + p.recoil.yaw + p.sway.x, c = Math.cos(a); return o.set(-Math.sin(b) * c, Math.sin(a), -Math.cos(b) * c); },
+    // Rides m until teleport() or p.mount = null. The view keeps its bearing relative to the vehicle, within m.limit radians of m.yaw.
+    mountOn(m, yaw = m.yaw, pitch = 0) { p.teleport(m.position, yaw, pitch); p.mount = m; mountYaw = m.yaw; p.stance = 'crouch'; p.crouching = true; setHalf(T.stance.crouch.half); feel.reset(); p.syncCamera(); },
     teleport(v, yaw = p.yaw, pitch = 0) {
+      p.mount = null;
       pos.copy(v); prevPos.copy(v); p.position.copy(v); safe.copy(v); p.velocity.set(0, 0, 0); p.yaw = yaw; p.pitch = pitch; peak = v.y; acc = 0; if (p.sliding) endSlide(); t.slideEnd = -9; contact.set(0, 0, 0);
       mantle = p.mantle = null; p.mantling = p.sprinting = p.tacSprinting = tacOn = proneOn = crouchOn = false; p.stance = 'stand'; p.crouching = p.prone = false; p.grounded = true; p.ads = 0; p.stamina = 1; p.speed = lateral = slow = tired = p.landing = 0;
       p.recoil.pitch = p.recoil.yaw = rec.p = rec.y = 0; setHalf(T.stance.stand.half); mover.result.normal.set(0, 1, 0); place(); feel.reset(); p.syncCamera();
@@ -44,7 +48,7 @@ export async function createPlayer(ctx) {
       const a = feel.prev, b = feel.cur, f = (i) => a[i] + (b[i] - a[i]) * k, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), bx = f(C.BX), z = f(C.KICKZ);
       p.eye = f(C.EYE); p.sway.x = f(C.SWX); p.sway.y = f(C.SWY); p.fovKick = f(C.FOV); p.landing = f(C.DIP);
       camera.position.set(p.position.x + cs * bx + sn * z, p.position.y + p.eye + f(C.STEP) + f(C.DIP) + f(C.BY), p.position.z - sn * bx + cs * z);
-      camera.rotation.set(clamp(aimPitch() + (f(C.PITCH) * (1 - .8 * p.ads) + f(C.KICKP)) + f(C.SHY), -1.56, 1.56), p.yaw + p.recoil.yaw + p.sway.x + f(C.SHX), f(C.ROLL) + f(C.KICKR) + f(C.SHR), 'YXZ'); 
+      camera.rotation.set(clamp(aimPitch() + (f(C.PITCH) * (1 - .8 * p.ads) + f(C.KICKP)) + f(C.SHY), -1.56, 1.56), p.yaw + p.recoil.yaw + p.sway.x + f(C.SHX), f(C.ROLL) + f(C.KICKR) + f(C.SHR), 'YXZ'); if (p.mount) { camera.rotation.x += p.mount.pitch; camera.rotation.z += p.mount.roll; camera.position.y += (p.mount.shiver || 0) * (1 - .7 * p.ads); }
       const s = ctx.fx?.shake; if (s?.rotation) { const g = shakeScale(settings); camera.position.addScaledVector(s.position, g); camera.rotation.x += s.rotation.x * g; camera.rotation.y += s.rotation.y * g; camera.rotation.z += s.rotation.z * g; }
       camera.updateMatrixWorld(true);
     },
@@ -56,7 +60,7 @@ export async function createPlayer(ctx) {
     },
     respawn() { p.health = p.maxHealth; p.alive = true; const l = ctx.level.playerSpawns, s = l[Math.floor(Math.random() * l.length)]; p.teleport(s.position, s.yaw); events.emit('player:spawn', {}); },
     update(dt) {
-      now = ctx.time; input.poll(dt); readActions(); aim(dt);
+      now = ctx.time; input.poll(dt); if (p.mount) return ride(dt); readActions(); aim(dt);
       acc = Math.min(acc + dt, H * 14);
       while (acc >= H - 1e-9) { acc -= H; step(); }
       const k = clamp(acc / H, 0, 1); p.position.lerpVectors(prevPos, pos, k);
@@ -67,6 +71,14 @@ export async function createPlayer(ctx) {
   };
   const feel = createCameraFeel(p, settings), aimPitch = () => clamp(p.pitch + p.recoil.pitch + p.sway.y, -1.54, 1.54);
 
+  // Seated in a vehicle: no legs, the same view springs, recoil and health.
+  let mountYaw = 0; const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function ride(dt) {
+    const m = p.mount; p.yaw += wrapA(m.yaw - mountYaw); mountYaw = m.yaw; aim(dt); const rel = wrapA(p.yaw - m.yaw); p.yaw = m.yaw + clamp(rel, -m.limit, m.limit); p.pitch = clamp(p.pitch, -.75, .7);
+    acc = Math.min(acc + dt, H * 14); cam.moveAmp = cam.lateral = 0; cam.mantle = null; cam.sway = p.mobility.sway * p.ads * .5; cam.hold = false; while (acc >= H - 1e-9) { acc -= H; feel.begin(); feel.step(H, cam); }
+    p.position.copy(m.position); pos.copy(m.position); prevPos.copy(pos); safe.copy(pos); p.velocity.copy(m.velocity); p.speed = p.airTime = 0; p.grounded = true; p.sprinting = p.tacSprinting = p.sliding = p.canMantle = false; p.localVelocity.x = p.localVelocity.y = p.move.x = p.move.y = 0; place();
+    recoil(dt); p.syncCamera(clamp(acc / H, 0, 1)); p.bob.amp = 0; p.breath = feel.breath; if (p.alive && ctx.time - p.lastHurt > T.regenDelay * .8) p.health = Math.min(p.maxHealth, p.health + T.regenRate * dt);
+  }
   function setHalf(h) { if (h === half) return; half = h; col.setHalfHeight(h); mover.setHalf(h); }
   function place() { tr.x = pos.x; tr.y = pos.y + half + R + T.skin; tr.z = pos.z; body.setTranslation(tr, true); body.setNextKinematicTranslation(tr); world.propagateModifiedBodyPositionsToColliders(); }
   const fits = (h) => physics.capsuleFree(q.set(pos.x, pos.y + h + R + T.skin + .01, pos.z), h, R - .01);

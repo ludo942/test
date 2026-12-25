@@ -3,6 +3,7 @@ import { SR, hash, makeRand } from './dsp.js';
 import * as G from './guns.js';
 import * as W from './world.js';
 import * as M from './music.js';
+import { ROAD, AR as RR } from './road.js';
 export const BANK = {};
 const def = (name, n, gainDb, f, o = {}) => { BANK[name] = { n, gain: Math.pow(10, gainDb / 20), sr: SR, f, ...o }; };
 
@@ -24,6 +25,8 @@ for (const [k, lv] of Object.entries({ hit: -13, head: -10, kill: -10, hover: -2
 def('amb.wind', 1, -19, W.AMB.wind, { sr: W.AR, loop: true }); def('amb.water', 1, -14, W.AMB.water, { sr: W.AR, loop: true }); def('amb.hum', 1, -22, W.AMB.hum, { sr: W.AR, loop: true });
 def('amb.fire', 1, -10, W.AMB.fire, { sr: W.AR, loop: true }); def('amb.steam', 1, -21, W.AMB.steam, { sr: W.AR, loop: true });
 for (const [k, n, lv] of [['zap', 6, -11], ['horn', 2, -20], ['gull', 5, -22], ['creak', 4, -17], ['clang', 4, -20], ['drip', 5, -26]]) def(`amb.${k}`, n, lv, W.AMB[k], k === 'drip' || k === 'zap' ? {} : { sr: W.HSR });
+for (const [k, lv] of [['van', -15], ['tyre', -21], ['wind', -20], ['car', -9], ['moto', -10]]) def(`chase.${k}`, 1, lv, ROAD[k], { sr: RR, loop: true });
+for (const [k, n, lv] of [['crash', 4, -4], ['skid', 3, -11], ['pop', 2, -5]]) def(`chase.${k}`, n, lv, ROAD[k]);
 for (const k of Object.keys(W.ROOMS)) def(`room.${k}`, 1, 0, (r) => W.room(k, r));
 for (const [k, lv] of Object.entries({ drone: -18, pulse: -17, perc: -14, drive: -14, brass: -15 })) def(`music.${k}`, 1, lv, M.STEMS[k], { sr: M.MSR, loop: true });
 def('music.menu', 1, -12, M.menuTheme, { sr: M.MSR, loop: true });
@@ -39,6 +42,6 @@ const all = (re) => Object.keys(BANK).filter((k) => re.test(k));
 export const gunNames = (id) => [...all(new RegExp(`^(gun|foley)\\.${id}\\.`))].filter((n) => !/shellIn/.test(n) || id === 'shotgun');
 export function loadPlan(guns = ['rifle', 'pistol'], later = ['smg', 'sniper'], hostile = 'hostile') {
   const first = [...guns.flatMap(gunNames), ...all(new RegExp(`^gun\\.${hostile}\\.(shot|far)`)), ...all(/^(step\.concrete|impact|bullet|body|ui|room)\./)], rest = [...later.flatMap(gunNames), ...all(/^gun\.hostile\.(out|in)|^foley\.hostile\.(magOut|magIn|boltHome)|^gun\.shotgun\.(shot|out|in|far)|^(step|shell|grenade|explosion|game)/)].filter((n) => !first.includes(n));
-  return [...takes(all(/^ui\.(hover|click|back)/)), ...takes(first, 0, 1), ...takes(['music.menu']), ...takes(first, 1, 2), ...takes(all(/^(explosion|shell\.concrete|amb\.(wind|water|hum))/), 0, 1), ...takes(rest.filter((n) => /^(gun|foley)/.test(n)), 0, 2), ...takes(all(/^(music\.(?!menu)|sting)/)), ...takes(rest, 0, 2), ...takes(first, 2), ...takes(rest, 2), ...takes(all(/^amb\./))]
+  return [...takes(all(/^ui\.(hover|click|back)/)), ...takes(first, 0, 1), ...takes(all(/^chase\./), 0, 1), ...takes(['music.menu']), ...takes(first, 1, 2), ...takes(all(/^(explosion|shell\.concrete|amb\.(wind|water|hum))/), 0, 1), ...takes(rest.filter((n) => /^(gun|foley)/.test(n)), 0, 2), ...takes(all(/^(music\.(?!menu)|sting)/)), ...takes(rest, 0, 2), ...takes(first, 2), ...takes(rest, 2), ...takes(all(/^(amb|chase)\./))]
     .filter((e, i, a) => a.findIndex((q) => q[0] === e[0] && q[1] === e[1]) === i);
 }
