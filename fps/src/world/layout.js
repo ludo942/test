@@ -2,7 +2,7 @@ import { container as cont, L20, L40 } from './kit/containers.js';
 import * as P from './kit/props.js';
 import { boxTruck, forklift } from './kit/vehicles.js';
 import { propeller } from './kit/dock.js';
-import { tubePrim, surfPrim } from './builder.js';
+import { tubePrim, surfPrim, lowDetail } from './builder.js';
 const PI = Math.PI, HP = PI / 2;
 
 export const BOUNDS = { x0: -50, x1: 50, z0: -40, z1: 40 };
@@ -88,7 +88,7 @@ function wall(b, A, a, c, h = 4.6, { panel = 3.2, seed = 0, wire = true } = {}) 
   b.at((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2, ry, () => {   // yard side is local +Z
     for (let i = 0; i < n; i++) { const X = -L / 2 + (i + .5) * p, m = i * 7 % 3; for (let k = 0; k < 4; k++) b.box('concrete_wall', [p - .2, h / 4 - .012, .16], [X, k * h / 4, 0], { uv: 'world', c: .02 }); b.box('concrete', [.26, h + .12, .34], [X - p / 2, 0, 0], { c: .03 }); if (m === 0) A.put(b, 'leak' + i % 2, [X + .3, h - 1.6, .085], { w: 1.6, h: 3 }); if (m === 1) A.put(b, 'rust' + i % 4, [X - .5, h - .9, .086], { w: .8, h: 1.7 }); A.put(b, 'grime', [X, .42, .087], { w: p - .2, h: .84 }); if (i % 2) A.put(b, 'moss', [X, .2, .088], { w: p - .2, h: .4 }); }
     b.box('concrete', [.26, h + .12, .34], [L / 2, 0, 0], { c: .03 }); b.box('concrete', [L, .12, .3], [0, h - .01, 0], { c: .02, uv: 'world' });
-    if (wire) b.noShadow(() => { for (let i = 0; i <= n; i++) b.beam('metal', [-L / 2 + i * p, h, 0], [-L / 2 + i * p, h + .7, .34], .04, .04, { profile: 'L' }); for (const t of [.3, .65, .95]) b.beam('metal', [-L / 2, h + t * .7, t * .34], [L / 2, h + t * .7, t * .34], .006, .006, { c: 0 }); const pts = []; for (let k = 0, m = Math.round(L * 2.6 * 7); k <= m; k++) { const q = k / 7 * 6.283; pts.push([-L / 2 + k / m * L, h + .5 + Math.sin(q) * .27, .2 + Math.cos(q) * .27]); } b.add(tubePrim(pts, .009, 3), 'metal'); });
+    if (wire) b.noShadow(() => { for (let i = 0; i <= n; i++) b.beam('metal', [-L / 2 + i * p, h, 0], [-L / 2 + i * p, h + .7, .34], .04, .04, { profile: 'L' }); for (const t of [.3, .65, .95]) b.beam('metal', [-L / 2, h + t * .7, t * .34], [L / 2, h + t * .7, t * .34], .006, .006, { c: 0 }); const pts = [], N = lowDetail() ? 4 : 7; for (let k = 0, m = Math.round(L * (N < 7 ? 1.7 : 2.6) * N); k <= m; k++) { const q = k / N * 6.283; pts.push([-L / 2 + k / m * L, h + .5 + Math.sin(q) * .27, .2 + Math.cos(q) * .27]); } b.add(tubePrim(pts, .009, 3), 'metal'); });
   });
 }
 export function perimeter(b, A) {

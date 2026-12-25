@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBaker } from './baker.js';
 import { RECIPES } from './recipes.js';
-import { SETS, MATERIALS, COMMON } from './manifest.js';
+import { SETS, MATERIALS, COMMON, LOW_SKIP } from './manifest.js';
 import { DECALS, drawMask, pixels } from './stencil.js';
 import { injectSurface, injectWater } from './surface.js';
 import { buildGallery } from './gallery.js';
@@ -22,7 +22,7 @@ export async function createMaterials(ctx) {
 
   const loader = new THREE.TextureLoader().setPath('./assets/textures/'), load = (f, srgb) => loader.loadAsync(f).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
   await Promise.all(Object.entries(SETS).filter(([, s]) => s.scan).map(async ([n, s]) => { try { const [albedo, normal, arm, height] = await Promise.all([load(s.scan.albedo, true), load(s.scan.normal), load(s.scan.arm), s.scan.height && load(s.scan.height)]); scans.set(n, { albedo, normal, arm, height }); } catch (e) { console.info(`textures for ${n} unavailable, using generated set`); } }));
-  await baker.precompile(COMMON.filter((n) => !scans.has(n)));
+  await baker.precompile(COMMON.filter((n) => !scans.has(n) && !(low && LOW_SKIP.has(n))));
 
   const tex = (n) => { if (!sets.has(n)) { const s = scans.get(n); let rt; if (s) { rt = baker.pack(s, { useHeight: SETS[n].kind === 'mineral', tint: SETS[n].scan.tint }); for (const t of Object.values(s)) t?.dispose(); } else rt = baker.bake(n); sets.set(n, { a: rt.textures[0], n: rt.textures[1], rt, tile: s ? SETS[n].scan.tile : RECIPES[n].tile }); } return sets.get(n); };
   const decalTex = (n) => { if (!decals.has(n)) { const [recipe, w, h, art] = DECALS[n], [pw, ph] = pixels(w, h); let src = null; if (art) { src = new THREE.CanvasTexture(drawMask(n)); src.generateMipmaps = true; src.minFilter = THREE.LinearMipmapLinearFilter; src.anisotropy = 4; } const rt = baker.bake(recipe, { src, size: [pw, ph, w, h] }); src?.dispose(); decals.set(n, { a: rt.textures[0], n: rt.textures[1], rt, w, h }); } return decals.get(n); };
@@ -30,11 +30,11 @@ export async function createMaterials(ctx) {
 
   const V4 = (a, b, c, d) => ({ value: new THREE.Vector4(a, b, c, d) });
   function surface(name, d, set, o, defines, uvScale) {
-    const m = new THREE.MeshStandardMaterial({ name, side: o.side ?? THREE.FrontSide }), dt = tex(d.detail), nz = tex('noise'); m.defines = { ...m.defines, ...defines }; if (low) m.defines.BT_LOW = '';
+    const m = new THREE.MeshStandardMaterial({ name, side: o.side ?? THREE.FrontSide }), nz = tex('noise'), dt = low ? nz : tex(d.detail); m.defines = { ...m.defines, ...defines }; if (low) m.defines.BT_LOW = '';
     const u = m.userData.uniforms = {
       btA: { value: set.a }, btN: { value: set.n }, btNoise: { value: nz.a }, btNoiseN: { value: nz.n }, btDetail: { value: dt.a }, btDetailN: { value: dt.n }, btTint: { value: new THREE.Color(o.color ?? d.color ?? 0xffffff) }, btAnchor: { value: o.local ? 0 : 1 },
       btS: V4(uvScale, d.normal, ...(d.cell || (Array.isArray(d.stoch) && !o.flat ? d.stoch : [0, 0]))), btD: V4(1 / d.detailTile, d.detailN, d.detailA, d.wet || 0), btG: V4(o.groundY === null ? 0 : d.grime, d.damp, d.macro, d.streak), btX: V4(d.grimeH, d.wear, o.groundY ?? 0, o.rotate ? 1 : 0), btWetness: wetness, btTime: time };
-    m.userData.surface = d.surface; return injectSurface(m, u);
+    if (o.vtint) { m.vertexColors = true; m.defines.BT_VTINT = ''; } m.userData.surface = d.surface; return injectSurface(m, u);
   }
   function make(name, o) {
     let d = MATERIALS[name]; if (!d) { console.warn(`material "${name}" unknown, using concrete`); d = MATERIALS.concrete; } d = { ...d, ...o };
