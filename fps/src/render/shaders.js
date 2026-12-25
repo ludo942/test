@@ -72,7 +72,7 @@ export const TEMPORAL = /* glsl */`
     vec4 s = vec4( enc( textureLod( tPrev, b, 0.0 ).rgb ), 1.0 ) * w12.x * w12.y + vec4( enc( textureLod( tPrev, vec2( a.x, b.y ), 0.0 ).rgb ), 1.0 ) * w0.x * w12.y + vec4( enc( textureLod( tPrev, vec2( d.x, b.y ), 0.0 ).rgb ), 1.0 ) * w3.x * w12.y + vec4( enc( textureLod( tPrev, vec2( b.x, a.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w0.y + vec4( enc( textureLod( tPrev, vec2( b.x, d.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w3.y; return s.rgb / s.a; }
   void main() {
     ivec2 p = ivec2( gl_FragCoord.xy ), hi = ivec2( res ) - 1; vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), mn = vec3( 9.0 ), mx = vec3( -9.0 ), now = vec3( 0.0 ); float ws = 0.0, react = 0.0, zn = 2.0; vec2 on = vec2( 0.0 );
-    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = texelFetch( tDepth, q, 0 ).r, k = texelFetch( tWorld, q, 0 ).a; vec2 d = vec2( x, y ) - jitter * res; float w = exp( -2.0 * dot( d, d ) );
+    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = 2.0, k = 0.0; if ( LITE == 0 || x == 0 || y == 0 ) { z = texelFetch( tDepth, q, 0 ).r; k = texelFetch( tWorld, q, 0 ).a; } vec2 d = vec2( x, y ) - jitter * res; float w = exp( -2.0 * dot( d, d ) );
       m1 += c; m2 += c * c; mn = min( mn, c ); mx = max( mx, c ); now += c * w; ws += w; react = max( react, k * ( x == 0 && y == 0 ? 1.0 : 0.7 ) ); if ( z < zn ) { zn = z; on = vec2( x, y ); } }
     now /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ); vec2 uv = vUv + on / res; vec4 h = reproj * vec4( uv * 2.0 - 1.0, zn * 2.0 - 1.0, 1.0 ); vec2 vel = uv - jitter - ( h.xy / h.w * 0.5 + 0.5 ), u = vUv - vel;
     float px = length( vel * res ), a = max( blend, mix( 0.07, 0.6, clamp( react, 0.0, 1.0 ) ) ); if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
@@ -87,14 +87,16 @@ export const LENS = /* glsl */`${DEPTH}
   float coc( vec2 uv ) { float z = textureLod( tDepth, uv, 0.0 ).r; if ( z >= 1.0 ) return 0.0; float k = dof.z * ( 1.0 - smoothstep( dof.x, dof.y, lin( z ) ) ); if ( sight.z > 0.0 ) k *= smoothstep( sight.z, sight.z * 1.06, length( ( uv - sight.xy ) * vec2( sight.w, 1.0 ) ) ); return k; }
   vec3 pick( vec2 uv ) { vec3 c = textureLod( tColor, uv, 0.0 ).rgb; if ( viewAO > 0.0 ) c *= textureLod( tViewAO, uv, 0.0 ).r; return c; }
   void main() {
-    vec3 c = pick( vUv ); float z = textureLod( tDepth, vUv, 0.0 ).r; float n = ign( gl_FragCoord.xy );
+    float soft = 0.0; vec3 c = pick( vUv ); float z = textureLod( tDepth, vUv, 0.0 ).r; float n = ign( gl_FragCoord.xy );
     if ( dof.z > 0.25 ) { float own = coc( vUv ), wsum = 1.0; vec3 s = c; vec2 px = 1.0 / res;
-      for ( int i = 0; i < TAPS; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / float( TAPS ) ) * dof.z, a = float( i ) * 2.39996323; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.5, r + 1.5, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); s += q * w; wsum += w; }
-      c = mix( c, s / wsum, smoothstep( 1.0, 5.0, wsum ) ); }
+      for ( int i = 0; i < TAPS; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / float( TAPS ) ) * dof.z, a = float( i ) * 2.39996323 + n * 6.2831853; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * px; float k = coc( u ); float w = smoothstep( r - 1.5, r + 1.5, max( k, min( own, k + own * 0.35 ) ) ); vec3 q = pick( u ); s += q * w; wsum += w; }
+      soft = smoothstep( 1.0, 5.0, wsum ); c = mix( c, s / wsum, soft ); }
     if ( shutter > 0.0 && z >= 1.0 ) { float wz = textureLod( tWorldDepth, vUv, 0.0 ).r; vec4 q = reproj * vec4( vec3( vUv, wz ) * 2.0 - 1.0, 1.0 ); vec2 vel = ( vUv - ( q.xy / q.w * 0.5 + 0.5 ) ) * shutter; float l = length( vel ); if ( l > 0.0 ) vel *= min( 1.0, 0.018 / l );
       if ( length( vel * res ) > 0.7 ) { vec3 s = c; float w = 1.0; for ( int i = 0; i < 7; i ++ ) { vec2 u = vUv + vel * ( ( float( i ) + n ) / 7.0 - 0.5 ); if ( textureLod( tDepth, u, 0.0 ).r >= 1.0 ) { s += textureLod( tColor, u, 0.0 ).rgb; w += 1.0; } } c = s / w; } }
-    o = vec4( c, 1.0 );
+    o = vec4( c, soft );
   }`;
+// Averages the rotated spiral over the 3x3 footprint its interleaved noise is balanced for. In-focus pixels (alpha 0) pass through.
+export const DEFOCUS = /* glsl */`uniform sampler2D t; void main() { ivec2 p = ivec2( gl_FragCoord.xy ), hi = textureSize( t, 0 ) - 1; vec4 c = texelFetch( t, p, 0 ); if ( c.a > 0.0 ) { vec4 s = vec4( 0.0 ); for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { vec4 q = texelFetch( t, clamp( p + ivec2( x, y ), ivec2( 0 ), hi ), 0 ); s += vec4( q.rgb, 1.0 ) * q.a; } c.rgb = mix( c.rgb, s.rgb / s.a, c.a ); } o = vec4( c.rgb, 1.0 ); }`;
 export const DOWN = /* glsl */`uniform sampler2D t; uniform vec2 px; uniform float first; float lu( vec3 c ) { return max( c.r, max( c.g, c.b ) ); }
   vec3 s( float x, float y ) { return min( textureLod( t, vUv + px * vec2( x, y ), 0.0 ).rgb, vec3( 120.0 ) ); }
   void main() { vec3 a = s( -1., -1. ) + s( 1., -1. ) + s( -1., 1. ) + s( 1., 1. ), e = s( 0., 0. ); vec3 b0 = s( -2., -2. ), b1 = s( 0., -2. ), b2 = s( 2., -2. ), b3 = s( -2., 0. ), b4 = s( 2., 0. ), b5 = s( -2., 2. ), b6 = s( 0., 2. ), b7 = s( 2., 2. );
