@@ -64,7 +64,7 @@ const C = THREE.ShaderChunk;
 C.common += '\nuniform highp vec2 btCover;\n';
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
-swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING
+swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING // lifted with a neutral warm light, against the blue shade behind them
   diffuseColor.a = btCover.y;
 #else
   diffuseColor.a = btCover.x;
@@ -133,22 +133,22 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
   iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5 * ( 1.0 - btNight.x );
   if ( btNight.x > 0.0 ) {
-    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += btBounce * ( 0.10 + 0.40 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
+    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.9, 2.2, 2.9 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
     #ifdef BT_MOVING
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.10, 0.13, 0.19 ) * btCount.w * 5.0; totalEmissiveRadiance += vec3( 0.50, 0.68, 1.0 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * 24.0; totalEmissiveRadiance += vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
   #if defined( STANDARD )
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
     iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness ) * ( 1.0 - 0.7 * btNight.x );
-    if ( btNight.z > 0.0 && btN.y > 0.6 ) { // lamps smeared toward the eye by wet ground
-      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness, sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
+    if ( btNight.z > 0.0 && btN.y > 0.45 ) { // lamps smeared toward the eye by wet ground
+      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness * ( 1.0 - 0.38 * smoothstep( 0.05, 0.4, btSky.w ) ), sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
       for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; sum += btStreak[ i * 2 + 1 ].rgb * ( exp( -x * x - y * y ) / ( ( d2 + 6.0 ) * w * sy ) ); }
-      iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.6, 0.9, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
+      iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.45, 0.8, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
     #ifdef BT_SSR
       if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {
         vec4 btHit = btReflect( btPos, btR, material.roughness );

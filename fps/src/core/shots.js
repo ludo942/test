@@ -44,7 +44,7 @@ export function installShots(ctx) {
     north: () => pose(-20.6, 0, -36, -148, 3),
     // paris
     bastille: () => pose(3, 0, -5.4, 6, 12), column: () => pose(-13.6, 0, -11.4, -43, 24), rivoli: () => pose(-39, 0, 28.6, -84, 5), arcade: () => pose(-12.2, 0, 33.4, -84, 2), cafe: () => pose(8.6, 0, 6.2, -36, 1), balcony: () => pose(-12.8, 4.2, 14.5, 196, -8),
-    metro: () => pose(-20.2, 0, -34.2, -52, -2), metro_hall: () => pose(-9, -3.8, -39.6, -90, 0), courtyard: () => pose(-24, 0, 7.4, 8, 10), crossing: () => pose(-1.6, 0, 28.6, 2, 6), paris_alley: () => pose(-44.4, -.14, 12, 4, 3), arrival: () => pose(29.6, 0, -29, 90, 8),
+    metro: () => pose(-20.6, 0, -36.6, -64, -2), metro_hall: () => pose(-9, -3.8, -39.6, -90, 0), courtyard: () => pose(-24, 0, 7.4, 8, 10), crossing: () => pose(-1.6, 0, 28.6, 2, 6), paris_alley: () => pose(-44.4, -.14, 12, 4, 3), arrival: () => pose(31, 0, -25.2, 90, 9), arrival_van: () => pose(26.4, 0, -23.6, -122, -2), arrival_rear: () => pose(38.4, 0, -25.8, 62, -2),
     // viewmodel: held poses use the weapon ids directly so weapons without a loadout slot can be framed too
     ...Object.fromEntries(['kestrel', 'marten', 'swift', 'heron'].flatMap((id) => { const hold = (ads, f) => () => { pose(0, 0, -20, 160); const vm = ctx.weapons.viewmodel, u = vm.update; vm.setWeapon({ id }); steps(50); if (ads) { vm.update = (dt, s) => u(dt, { ...s, ads: 1 }); steps(50); } f?.(vm, u); setTimeout(() => { vm.update = u; }); }; return [[`vm_${id}`, hold(false)], [`vm_${id}_ads`, () => { pose(0, 0, -20, id === 'heron' ? 178 : 160); ctx.weapons.equip(ctx.weapons.slots.findIndex((q) => q.def.id === id)); steps(60); ctx.input.set('ads', true); steps(60); }]]; })),
     vm_hip: () => { pose(0, 0, -20, 160); k5(); steps(50); },

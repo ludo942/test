@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 // The player's partner in the van: kneels at the left door post, covers the road, takes the odd shot that keeps heads down and never steals a kill.
 export function createMate(ctx) {
-  const P = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), seat = new THREE.Vector3(.74, .64, 2.02); let e = null, cool = 1, left = 0, next = 0, yaw = 0, band = null;
+  const P = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'), seat = new THREE.Vector3(.76, .74, 2.52); let e = null, cool = 1, left = 0, next = 0, yaw = 0, band = null;
   const flat = (x, z, y) => y;
   function build() {
     e = ctx.enemies.spawn(P.set(0, -50, 0), { frozen: true, kind: 'rifle', pose: { aim: 1, crouch: .8 } }); ctx.enemies.list.splice(ctx.enemies.list.indexOf(e), 1); const mat = new THREE.MeshStandardMaterial({ color: 0x9db82e, roughness: .8, emissive: 0x0c1002 });          // out of the list: nothing can aim at her or count her

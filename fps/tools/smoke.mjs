@@ -1,6 +1,7 @@
 // Plays the real game headlessly through the input layer and asserts the core loop works.
 import { open } from './browser.mjs';
-const { page, errors, close } = await open({ w: 320, h: 180, q: 'low' }); let bad = 0; const ok = (c, m, x = '') => { console.log(c ? 'PASS' : 'FAIL', m, x); if (!c) bad++; };
+const map = process.argv[2] || '';   // node tools/smoke.mjs [paris|port]
+const { page, errors, close } = await open({ w: 320, h: 180, q: 'low', query: map ? `map=${map}` : '' }); let bad = 0; const ok = (c, m, x = '') => { console.log(c ? 'PASS' : 'FAIL', m, x); if (!c) bad++; };
 const r = await page.evaluate(() => {
   const g = __game, o = {}, S = (n) => g.steps(n); g.ui.hideMenu(); g.input.enabled = true; g.match.start(); S(10); g.player.invulnerable = true;
   o.wave = g.enemies.alive.length; const p0 = g.player.position.clone(); g.input.set('forward', true); S(60); g.input.set('forward', false); o.moved = g.player.position.distanceTo(p0); S(30);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from '../world/builder.js';
-import { CARS, carBody, carGlass, carLights, carWheel } from '../world/kit/cars.js';
+import { CARS, carBody, carGlass, carLights, carWheel, carDoors, wheelSpots } from '../world/kit/cars.js';
 import { HALF } from './road.js';
 import { BOOK } from '../fx/atlas.js';
 
@@ -10,25 +10,18 @@ const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Mat
 export const KINDS = {
   hatch: { ...CARS.hatch, mass: 1, tyre: 42, engine: 240, driver: 80, grip: 1.1, crew: [{ x: .78, y: .12, z: .1, lean: -.35, kind: 'breach' }] },
   sedan: { ...CARS.sedan, mass: 1.3, tyre: 48, engine: 300, driver: 90, grip: 1, crew: [{ x: .84, y: .1, z: .05, lean: -.35, kind: 'rifle' }, { x: -.84, y: .1, z: .75, lean: .35, kind: 'rifle' }] },
-  suv: { ...CARS.suv, mass: 2.4, tyre: 230, engine: 1500, driver: 460, grip: .9, boss: true, crew: [{ x: 0, y: .92, z: .35, lean: 0, kind: 'rifle', stand: true }, { x: .92, y: .24, z: .1, lean: -.35, kind: 'rifle' }, { x: -.92, y: .24, z: .8, lean: .35, kind: 'breach' }] },
-  moto: { L: 2.1, W: .8, r: .32, tw: .16, axle: [-.74, .72], belt: .8, roof: 1.2, mass: .35, tyre: 30, engine: 110, driver: 1e9, grip: 1.7, crew: [{ x: 0, y: .3, z: .26, lean: 0, kind: 'breach', rider: true }] },
+  suv: { ...CARS.armored, mass: 2.4, tyre: 230, engine: 1500, driver: 460, grip: .9, boss: true, crew: [{ x: 0, y: .92, z: .35, lean: 0, kind: 'rifle', stand: true }, { x: .92, y: .24, z: .1, lean: -.35, kind: 'rifle' }, { x: -.92, y: .24, z: .8, lean: .35, kind: 'breach' }] },
+  moto: { ...CARS.moto, belt: .8, roof: 1.2, mass: .35, tyre: 30, engine: 110, driver: 1e9, grip: 1.7, crew: [{ x: 0, y: .3, z: .26, lean: 0, kind: 'breach', rider: true }] },
 };
 const COLORS = [0x1c2127, 0x5b1318, 0x3a4048, 0x14304a, 0x6a6c6a, 0x23282a, 0x3f3a30], BURNT = 0x0d0c0b;
-
-function motoBody(b) {
-  b.box('car_white', [.24, .24, .5], [0, .72, -.16], { c: .08, rx: .1 }); b.box('car_white', [.34, .42, .3], [0, .62, -.6], { c: .07, rx: -.35 }); b.box('car_white', [.2, .14, .42], [0, .8, .62], { c: .05, rx: -.25 });
-  b.box('plastic_black', [.26, .09, .56], [0, .77, .28], { c: .03 }); b.box('plastic_black', [.3, .34, .44], [0, .3, -.02], { c: .05 }); b.box('plastic_black', [.26, .22, .02], [0, 1, -.62], { c: 0, rx: -.5 });
-  for (const q of [-1, 1]) { b.beam('metal', [q * .1, .32, -.76], [q * .13, .86, -.52], .04, .05); b.beam('metal', [q * .1, .32, .72], [q * .1, .42, .1], .035, .07); b.beam('plastic_black', [q * .1, .95, -.5], [q * .36, .97, -.4], .035, .035); } b.cyl('metal', .055, .62, [.18, .36, .5], { axis: 'z', seg: 8 });
-}
 
 export function createCars(ctx, K, road) {
   const root = new THREE.Group(), { path } = road, list = []; root.name = 'chase-cars'; const kinds = {}; let ids = 0;
   const M = new THREE.Matrix4(), W = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new V3(), S1 = new V3(1, 1, 1), A = new V3(), B = new V3(), C = new V3(), col = new THREE.Color(), hitBest = { enemy: null, part: 'torso', distance: 0, point: new V3(), normal: new V3(), surface: 'metal', stop: true };
   const inst = (geo, mat, cap, name) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.castShadow = !K.low; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.moving = true; root.add(m); return m; };
-  const proto = (f, cap, name, paint) => { const b = new Builder(5, { chunk: 1e5, alias: K.alias }); f(b); return b.bake((n) => K.resolve(n), { split: 1e9, cell: 0 }).children.map((c) => { const m = inst(c.geometry, c.material, cap, `${name}_${c.name}`); if (paint && /^(car_white|paint_v)/.test(c.name)) { m.setColorAt(0, col.setHex(0xffffff)); m.userData.tint = true; } return m; }); };
-  for (const k in KINDS) { const s = KINDS[k]; kinds[k] = { spec: s, n: 0, lit: 0, body: proto((b) => k === 'moto' ? motoBody(b) : (carBody(b, s, 'car_white'), carGlass(b, s), k === 'suv' && armour(b, s)), CAP, k, true), lamps: proto((b) => k === 'moto' ? (b.box('lamp_cool', [.2, .12, .06], [0, .74, -.77], { c: 0 }), b.box('lamp_red', [.14, .06, .05], [0, .84, .85], { c: 0 })) : carLights(b, s, { head: true, tail: true }), CAP, `${k}_l`) }; }
-  function armour(b, s) { b.box('metal_dark', [1.7, .16, .16], [0, .5, -s.L / 2 - .12], { c: .03 }); for (const x of [-.62, 0, .62]) b.box('metal_dark', [.09, .62, .12], [x, .42, -s.L / 2 - .1], { c: .02 }); b.box('metal_dark', [1.75, .1, .12], [0, .96, -s.L / 2 - .08], { c: .02 }); for (const q of [-1, 1]) { b.box('metal_dark', [.05, .5, 1.5], [q * .99, 1.0, .1], { c: .01 }); b.box('metal_dark', [.05, .16, 2.6], [q * .8, 1.82, .3], { c: .01 }); } for (const x of [-.45, -.15, .15, .45]) b.box('lamp_cool', [.18, .1, .08], [x, 1.86, -.36], { c: 0 }); }
-  const wheel = proto((b) => carWheel(b, { r: .35, tw: .24 }, 1), 60, 'wheel'); let wn = 0;
+  const proto = (f, cap, name, paint) => { const b = new Builder(5, { chunk: 1e5, alias: K.alias && { ...K.alias, ...K.alias.vehicle } }); f(b); return b.bake((n) => K.resolve(n), { split: 1e9, cell: 0 }).children.map((c) => { const m = inst(c.geometry, c.material, cap, `${name}_${c.name}`); if (paint && /^(car_white|car_v)/.test(c.name)) { m.setColorAt(0, col.setHex(0xffffff)); m.userData.tint = true; } return m; }); };
+  for (const k in KINDS) { const s = KINDS[k]; kinds[k] = { spec: s, n: 0, lit: 0, body: proto((b) => { carBody(b, s, 'car_white'); carGlass(b, s); carDoors(b, s, 'car_white', 0); }, CAP, k, true), lamps: proto((b) => carLights(b, s, { head: true, tail: true }), CAP, `${k}_l`) }; }
+  const wheels = [proto((b) => carWheel(b, { r: .35, tw: .24 }, 1), 60, 'wheel'), proto((b) => carWheel(b, CARS.moto, 1), 24, 'mwheel')], wn = [0, 0], spots = {}; for (const k in KINDS) spots[k] = wheelSpots(KINDS[k]);
   const blob = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; void main(){ vec2 d=max(abs(q)-vec2(.55),0.)/.45; float a=1.-clamp(length(d),0.,1.); gl_FragColor=vec4(0.,0.,0.,a*a*.78); }' }), CAP * 2, 'chase_contact'); blob.castShadow = false; let bn = 0;
   const bk = ctx.lighting.lamps;
 
@@ -71,15 +64,16 @@ export function createCars(ctx, K, road) {
     },
     // Writes every instance: pursuers first, then the parked ones of the road.
     draw() {
-      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.state !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1);
+      for (const k in kinds) kinds[k].n = kinds[k].lit = 0; wn[0] = wn[1] = bn = 0; for (const c of list) emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.state !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1);
       for (const d of road.dress) { path.point(d.s, d.x, 0, P); M.compose(P, Q.setFromEuler(E.set(0, path.heading(d.s) + d.ry, 0)), S1); emit(d.kind, M, COLORS[d.seed % COLORS.length], 0, .1, false, 0, null, 1); }
-      for (const k in kinds) { const q = kinds[k]; for (const m of q.body) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = true; } } for (const m of wheel) { m.count = wn; m.visible = wn > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
+      for (const k in kinds) { const q = kinds[k]; for (const m of q.body) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = true; } } for (let i = 0; i < 2; i++) for (const m of wheels[i]) { m.count = wn[i]; m.visible = wn[i] > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
     },
     dispose() { api.clear(); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); blob.material.dispose(); root.removeFromParent(); },
   };
   function emit(kind, mat, color, spin, steer, lit, flat, tyres, ground) {
-    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++; for (const m of k.body) { m.setMatrixAt(i, mat); if (m.userData.tint) m.setColorAt(i, col.setHex(color)); } if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); k.lit++; }
-    const sc = s.r / .35; let w = 0; for (const [a, z] of s.axle.entries()) for (const q of kind === 'moto' ? [1] : [-1, 1]) { const dead = tyres && tyres[kind === 'moto' ? a * 2 : w] <= 0; w++; if (wn >= 60) continue; const x = kind === 'moto' ? 0 : q * (s.W / 2 - s.tw / 2 + .005); E.set(spin * -q, (q < 0 ? Math.PI : 0) + (a ? 0 : steer), 0); P.set(x, s.r - (dead ? s.r * .22 : 0), z); T.compose(P, Q.setFromEuler(E), A.set(s.tw / .24, sc * (dead ? .86 : 1), sc * (dead ? .86 : 1))); W.multiplyMatrices(mat, T); for (const m of wheel) m.setMatrixAt(wn, W); wn++; }
+    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++; for (const m of k.body) { m.setMatrixAt(i, mat); if (m.userData.tint) m.setColorAt(i, col.setHex(color).multiplyScalar(2.2)); } if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); k.lit++; }
+    const bike = kind === 'moto' ? 1 : 0, sc = bike ? 1 : s.r / .35, cap = bike ? 24 : 60, W0 = wheels[bike];
+    for (let w = 0; w < spots[kind].length; w++) { if (wn[bike] >= cap) break; const [x, y, z, q, steers] = spots[kind][w], dead = tyres && tyres[bike ? w * 2 : w] <= 0, f = sc * (dead ? .86 : 1); E.set(-spin * q, (q < 0 ? Math.PI : 0) + (steers ? steer : 0), 0); P.set(x, y - (dead ? s.r * .22 : 0), z); T.compose(P, Q.setFromEuler(E), A.set(bike ? 1 : s.tw / .24, f, f)); W.multiplyMatrices(mat, T); for (const m of W0) m.setMatrixAt(wn[bike], W); wn[bike]++; }
     if (ground && bn < CAP * 2) { T.makeScale(s.W * 1.28, 1, s.L * 1.12); W.multiplyMatrices(mat, T); W.elements[13] = .012; blob.setMatrixAt(bn++, W); }
   }
   const dirNormal = (c, h) => h.normal ? h.normal.clone() : A.copy(h.direction).negate().clone();
