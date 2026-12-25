@@ -1,4 +1,5 @@
 import { SUN_PCF_GLSL } from './patch.js';
+const DITHER = 'vec3 dith( vec3 c ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5; return max( c + n * exp2( floor( log2( max( c, 1e-5 ) ) ) ) * vec3( 0.0156, 0.0156, 0.0312 ), 0.0 ); }';
 export const DEPTH = /* glsl */`
   uniform sampler2D tDepth; uniform vec4 cam; // near, far, tan half fov x, y
   float lin( float z ) { return cam.x * cam.y / ( cam.y - z * ( cam.y - cam.x ) ); }
@@ -44,7 +45,7 @@ export const FOG = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
       float dust = 1.0 - smoothstep( 0.15, 0.5, sky ), s = fog.x * exp( -max( p.y, 0.0 ) * fog.y ) * ( 1.0 + indoor * dust ), tr = exp( -s * dt ); // dust hangs in enclosed spaces
       S += T * ( 1.0 - tr ) * ( sunColor * mix( ph, max( ph, 0.16 ) * 1.6, dust ) * sun( p ) + ambient * sky ); T *= tr; }
     if ( L > end ) { float y = max( ro.y + rd.y * end, 0.0 ), len = L - end, a = rd.y * fog.y, od = fog.x * exp( -y * fog.y ) * ( abs( a ) > 1e-5 ? ( 1.0 - exp( -a * len ) ) / a : len ), tr = exp( -clamp( od, 0.0, 30.0 ) ); if ( z >= 1.0 ) tr = mix( 1.0, tr, 0.35 ); S += T * ( 1.0 - tr ) * ( sunColor * ph + ambient ); T *= tr; }
-    o = vec4( S + lampS * 0.0796 * slabs.x * 1.6, T );
+    o = vec4( S + lampS * 0.0796 * slabs.x * 0.6, T );
   }`;
 export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
   uniform sampler2D tColor, tAO, tFog; uniform vec4 on; uniform mat4 camWorld, sunMat, sunMat1; uniform sampler2DShadow sunMap; uniform vec2 lowRes;
@@ -64,7 +65,7 @@ export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
     o = vec4( c, 1.0 );
   }`;
 // Temporal resolve of the world (the viewmodel is drawn later). Alpha of the input is reactivity: soldiers and particles lean on the current frame.
-export const TEMPORAL = /* glsl */`
+export const TEMPORAL = /* glsl */`${DITHER} 
   uniform sampler2D tColor, tDepth, tPrev, tWorld; uniform mat4 reproj; uniform vec2 res, jitter; uniform float blend;
   vec3 enc( vec3 c ) { c /= 1.0 + max( c.r, max( c.g, c.b ) ); return vec3( dot( c, vec3( 0.25, 0.5, 0.25 ) ), c.r * 0.5 - c.b * 0.5, dot( c, vec3( -0.25, 0.5, -0.25 ) ) ); }
   vec3 dec( vec3 y ) { vec3 c = max( vec3( y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z ), 0.0 ); return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
@@ -77,10 +78,11 @@ export const TEMPORAL = /* glsl */`
     now /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ); vec2 uv = vUv + on / res; vec4 h = reproj * vec4( uv * 2.0 - 1.0, zn * 2.0 - 1.0, 1.0 ); vec2 vel = uv - jitter - ( h.xy / h.w * 0.5 + 0.5 ), u = vUv - vel;
     float px = length( vel * res ), a = max( blend, mix( 0.07, 0.6, clamp( react, 0.0, 1.0 ) ) ); if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
     if ( a < 1.0 ) { vec3 g = past( u ), e = sd * mix( 1.7, 1.1, clamp( px * 0.25, 0.0, 1.0 ) ) + 1e-4, lo = max( mn, m1 - e ), up = min( mx, m1 + e ), ce = 0.5 * ( lo + up ), ex = 0.5 * ( up - lo ) + 1e-4, dv = g - ce, r = abs( dv / ex ); g = ce + dv / max( 1.0, max( r.x, max( r.y, r.z ) ) ); now = mix( g, now, a ); }
-    o = vec4( dec( now ), 1.0 );
+    o = vec4( dith( dec( now ) ), 1.0 );
   }`;
 // Hands the finished world to the viewmodel pass; at speed its borders smear away from the vanishing point, weapon untouched.
-export const COPY = /* glsl */`uniform sampler2D t; uniform vec4 rush; void main() { vec3 c = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ).rgb; if ( rush.z > 0.0 ) { vec2 d = vUv - rush.xy; float r = length( d ), k = rush.z * smoothstep( 0.12, 0.65, r ); if ( k > 0.002 ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); for ( int i = 1; i < 6; i ++ ) c += textureLod( t, vUv - d * k * ( float( i ) - n ) / 5.0, 0.0 ).rgb; c /= 6.0; } } o = vec4( c, 1.0 ); }`;
+// Half a step of noise before the small float formats of the low tier (6 mantissa bits, 5 in blue), so dark gradients do not band.
+export const COPY = /* glsl */`${DITHER} uniform sampler2D t; uniform vec4 rush; void main() { vec3 c = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ).rgb; if ( rush.z > 0.0 ) { vec2 d = vUv - rush.xy; float r = length( d ), k = rush.z * smoothstep( 0.12, 0.65, r ); if ( k > 0.002 ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); for ( int i = 1; i < 6; i ++ ) c += textureLod( t, vUv - d * k * ( float( i ) - n ) / 5.0, 0.0 ).rgb; c /= 6.0; } } o = vec4( dith( c ), 1.0 ); }`;
 export const HISTORY = `${DEPTH} uniform sampler2D tColor; void main() { o = vec4( min( textureLod( tColor, vUv, 0.0 ).rgb, vec3( 60.0 ) ), min( viewZ( vUv ), 900.0 ) ); }`;
 // Lens pass: viewmodel contact shading, near-field defocus of the weapon while aiming, camera motion blur of the world.
 export const LENS = /* glsl */`${DEPTH}
@@ -120,7 +122,7 @@ export const GRADE = /* glsl */`
     vec2 r = uv - 0.5; float r2 = dot( r, r ); vec2 ca = r * r2 * ( aberration + 0.012 * hurt ); vec3 c;
     c.r = textureLod( t, uv - ca, 0.0 ).r; c.g = textureLod( t, uv, 0.0 ).g; c.b = textureLod( t, uv + ca, 0.0 ).b;
     vec3 b = textureLod( bloom, uv, 0.0 ).rgb; c = mix( c, b, bloomAmt );
-    float ex = textureLod( tExp, vec2( 0.5 ), 0.0 ).r; c *= ex * ( 1.0 - vignette * smoothstep( 0.12, 0.62, r2 * 1.15 ) );
+    float ex = textureLod( tExp, vec2( 0.5 ), 0.0 ).r; c *= mix( vec3( 1.0 ), vec3( 0.84, 0.98, 1.24 ), night ); c *= ex * ( 1.0 - vignette * smoothstep( 0.12, 0.62, r2 * 1.15 ) );
     float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 );
     c = agx( c );
     // look: contrast through the midtones with a readable toe, cool shadows against warm highlights, full saturation returned to the midtones
@@ -130,7 +132,7 @@ export const GRADE = /* glsl */`
     c = clamp( agxOut( c ), 0.0, 1.0 );
     if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), clamp( h * 0.86 + pulse * 0.25 + dead * 0.3, 0.0, 0.96 ) ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), h * 0.45 ); // drained, harder contrast, vision closing in: no colour cast
       c *= 1.0 - edge * clamp( h * 0.72 + pulse * 0.4, 0.0, 0.85 ); c *= 1.0 - dead * 0.55; }
-    c += flash * vec3( 1.0, 0.96, 0.9 ) * ( 1.0 - c ); o = vec4( c, 1.0 );
+    c += flash * vec3( 1.0, 0.96, 0.9 ) * ( 1.0 - c ); o = vec4( c + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0, 1.0 );
   }`;
 export const OUTPUT = /* glsl */`
   uniform sampler2D t; uniform vec2 src, dst; uniform float sharpen, grain, seed;
