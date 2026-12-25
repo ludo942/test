@@ -1,0 +1,14 @@
+// Runs in the page. Walks a capsule probe along nav routes, following the real floor, and reports where a route meets a solid or a drop.
+export const routes = () => {
+  const g = __game, { THREE, nav, level, physics } = g, V = (x, y, z) => new THREE.Vector3(x, y, z), pts = [...level.playerSpawns.map((s) => s.position), ...level.enemySpawns, ...level.zones], pairs = [], cp = level.coverPoints, bad = {}; let n = 0, hitRoutes = 0;
+  for (let i = 0; i < pts.length; i++) for (let j = 0; j < i; j++) pairs.push([pts[i], pts[j]]); for (let i = 0; i < 160; i++) pairs.push([cp[(i * 37) % cp.length].position, cp[(i * 101 + 13) % cp.length].position]);
+  const floor = (x, y, z) => { const h = physics.raycast(V(x, y + 1.1, z), V(0, -1, 0), 2.6, 1); return h ? h.point.y : null; };
+  for (const [a, b] of pairs) { const p = nav.path(a, b); n++; let hit = 0; for (let k = 1; k < p.length; k++) { const l = p[k].distanceTo(p[k - 1]), m = Math.ceil(l / .3); let q = null; for (let i = 0; i <= m; i++) { const s = p[k - 1].clone().lerp(p[k], i / Math.max(1, m)), y = floor(s.x, s.y, s.z), c = V(s.x, y ?? s.y, s.z); let why = y === null ? 'hole' : ''; if (q && !why) { if (Math.abs(c.y - q.y) > .55) why = 'drop'; const A = q.clone(), B = c.clone(); A.y += .8; B.y += .8; const L = A.distanceTo(B); if (L > .02) { const h = physics.raycast(A, B.sub(A).normalize(), L, 1); if (h && !why) why = 'solid'; } } if (why) { const key = `${why} ${[c.x, c.y, c.z].map((v) => v.toFixed(0)).join(',')}`; bad[key] = (bad[key] || 0) + 1; hit = 1; } q = c; } } hitRoutes += hit; }
+  return { n, hitRoutes, where: Object.entries(bad).sort((a, b) => b[1] - a[1]).slice(0, 24) };
+};
+// Drops the player beside every loose prop, from eight sides, and checks there is a way out.
+export const wedges = () => {
+  const g = __game, { THREE, level, player } = g, V = (x, y, z) => new THREE.Vector3(x, y, z), out = []; let n = 0; g.ui.hideMenu(); player.invulnerable = true;
+  for (const p of level.dynamics.props) { const h = p.home; if (h.y > 1.6) continue; for (let a = 0; a < 8; a++) { level.dynamics.reset(); const x = h.x + Math.cos(a * .785) * .74, z = h.z + Math.sin(a * .785) * .74, y = h.y - (p.t.name === 'cone' ? .35 : p.t.name === 'crate' ? .27 : .44); player.teleport(V(x, y + .06, z), 0); g.steps(4); const s = player.position.clone(); if (s.distanceTo(V(x, y, z)) > .5) continue; n++; let best = 0; for (let k = 0; k < 6 && best < 1; k++) { player.teleport(s, k * 1.047); g.input.set('forward', true); g.steps(32); g.input.set('jump', true); g.steps(4); g.input.set('jump', false); g.steps(16); g.input.set('forward', false); best = Math.max(best, Math.hypot(player.position.x - s.x, player.position.z - s.z)); } if (best < 1) out.push([p.t.name, ...h.toArray().map((v) => +v.toFixed(1)), a]); } }
+  level.dynamics.reset(); return { n, out };
+};
