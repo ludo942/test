@@ -2,7 +2,7 @@
 from kit import *
 from scipy.spatial import cKDTree
 
-MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic', 'eye']
+MATS = ['camo', 'camo2', 'plain', 'cordura', 'webbing', 'knit', 'leather', 'rubber', 'glove', 'packcloth', 'skin', 'lens', 'shell', 'velcro', 'patch', 'gun', 'poly', 'polyt', 'polymag', 'steel', 'glass', 'brass', 'olive', 'chem', 'elastic', 'lace', 'foam', 'bungee', 'plastic', 'eye', 'denim', 'accent', 'solew']
 DENS = {'gun': 1.25, 'gunmag': .9, 'helmet': 1.25, 'goggles': 1.5, 'mask': 1.4, 'visor': 1.4, 'glasses': 1.5, 'cap': 1.3, 'balaclava': 1.3, 'face': 2.2, 'eyes': 2.4, 'gaiter': 1.1, 'platefront': 1.05, 'admin': 1.3, 'plateback': .8, 'pants': .82, 'shirt': .92, 'pack': .75, 'LeftSole': .7, 'RightSole': .7, 'packfront': .85}
 def weights(p):
     o, w = p['lo'], p['w']; a = co(o); n = len(a); M = np.zeros((n, len(ALL)), np.float32)

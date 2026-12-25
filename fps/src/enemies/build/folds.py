@@ -33,7 +33,7 @@ def slim(n, a, f=()):
     return a
 def tag(o, h, panel):
     for n, x in (('fold', h), ('panel', panel)): o.data.attributes.new(n, 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(x, np.float32))
-def trousers(o, seed, pads=True):
+def trousers(o, seed, pads=True, blouse=1.):
     a = co(o).astype(float); n = normals(o); h = np.zeros(len(a)); panel = np.zeros(len(a)); tot = np.zeros(len(a))
     for sd, sg in (('Left', 1), ('Right', -1)):
         s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = a[:, 0] * sg > 0; phi = phi * sg; D = Folds(a, seed + (sg > 0)); q = D.many   # phi: 0 front, + outside, pi back
@@ -44,7 +44,7 @@ def trousers(o, seed, pads=True):
         drape = fbm(a * [1, 1, .6], 9, 3, seed + 4) * .0065 * ss(L - .02, L - .08, s) * np.where(np.exp(-((s - L1) / .085) ** 4) > .4, .3, 1); arc = np.maximum(r, .03)
         g = groove((np.abs(phi) - 1.62) * arc, .002) * (s > .0) + groove((s - L1 * .30 - .25 * phi * r), .0013) * (np.cos(phi) < -.3)   # side seams and seat yoke
         g += .0012 * ss(.0, .003, .055 - np.abs(wrap(phi)) * arc) * (np.abs(s - L1) < .125) if not pads else 0
-        bl = L - .088; bn = 1 + .32 * (fbm(a, 26, 2, seed + 7) - .5) * 2; g += .017 * bn * np.exp(-((s - bl) / .036) ** 2) - .005 * np.exp(-((s - L + .034) / .013) ** 2)   # bloused over the boot top
+        bl = L - .088; bn = 1 + .32 * (fbm(a, 26, 2, seed + 7) - .5) * 2; g += (.017 if blouse else .005) * bn * np.exp(-((s - bl) / .036) ** 2) - (.005 if blouse else -.006) * np.exp(-((s - L + .034) / (.013 if blouse else .03)) ** 2)   # bloused over the boot top
         h = np.where(m, (D.h * mask + drape), h); tot = np.where(m, D.h * mask + drape + g, tot); panel = np.where(m, 1 + (sg > 0) + 2 * (np.abs(phi) > 1.62), panel)
     tot += groove(a[:, 0], .0018) * (a[:, 2] > H('LeftUpLeg')[2] - .06)
     setco(o, a + n * tot[:, None]); tag(o, h, panel); return o
