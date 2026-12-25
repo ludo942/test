@@ -100,6 +100,8 @@ function animerHeros(h, etat, v, dt, t) {
   h.bras[0].rotation.set(P[3], 0, P[5]); h.bras[1].rotation.set(P[4], 0, P[6]);
   h.av[0].rotation.x = P[7]; h.av[1].rotation.x = P[8];
   h.cuisse[0].rotation.x = P[9]; h.cuisse[1].rotation.x = P[10]; h.tibia[0].rotation.x = P[11] + cq * 5; h.tibia[1].rotation.x = P[12] + cq * 5; h.cuisse[0].rotation.x -= cq * 2.6; h.cuisse[1].rotation.x -= cq * 2.6;
+  // pieds posés sur le relief : le bassin descend, le genou du côté haut se plie
+  { const f = h.sols && etat === 'repos' ? h.sols : null, k = 1 - Math.exp(-dt * 12), z = h.pied || (h.pied = [0, 0]), bas = f ? Math.min(f[0], f[1], 0) : 0; h.creux = (h.creux || 0) + (bas - (h.creux || 0)) * k; h.corps.position.y += h.creux; for (let i = 0; i < 2; i++) { z[i] += ((f ? f[i] - bas : 0) - z[i]) * k; if (z[i] > .004) { const g = 2 * Math.acos(Math.max(.4, 1 - z[i] / .86)); h.tibia[i].rotation.x += g; h.cuisse[i].rotation.x -= g / 2; } } }
   h.tete.rotation.x = P[13]; 
   h.visage.souffle.set(c * .9 * a, a * 2, (etat === 'chute' ? -5 : 0) - a * 3.2 + s * .8 * a);
   h.clin -= dt; if (h.clin < -.16) h.clin = 2 + Math.random() * 3; h.visage.cligne(h.clin < 0 ? Math.sin(Math.min(1, -h.clin / .16) * Math.PI) : 0);

@@ -12,7 +12,7 @@ const Son = {
       const b = this.b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       // vent dans les feuilles, puis grondement de la boule
-      this.vent = this.boucle(700, .03); this.gronde = this.boucle(110, 0); this.fil = this.boucle(2400, 0);
+      this.vent = this.boucle(700, .03); this.gronde = this.boucle(110, 0); this.fil = this.boucle(2400, 0); this.averse = this.boucle(3400, 0);
       this.n = 0; setInterval(() => this.musique(), 240);
     } catch (e) { this.c = null; }
   },
@@ -37,6 +37,7 @@ const Son = {
   clic() { this.bruit(900, .06, .3); this.note(160, .12, .2, 'square', 90); }, plouf() { this.bruit(900, .6, .4, 'bandpass'); }, dard() { this.bruit(3200, .09, .06, 'highpass'); },
   tyro(v) { if (this.fil) this.fil.gain.value = v * .22; },
   rugit(k = 1) { this.note(150, 1.1 * k + .2, .3, 'sawtooth', 52); this.note(97, 1.3 * k + .2, .34, 'sawtooth', 38); this.bruit(420, 1.2 * k + .2, .6); this.bruit(1500, .7 * k, .14, 'bandpass'); },
+  tonnerre() { this.bruit(190, 2.6, .55); this.bruit(70, 3.4, .8); this.note(48, 2.4, .3, 'sine', 26); },
   impact() { this.note(70, 1.6, .5, 'sine', 30); this.bruit(130, 1.4, .7); },
   accord(f, d, v) { for (const k of f) { this.note(k, d, v, 'triangle', k); this.note(k * 1.004, d, v * .6, 'sawtooth', k * 1.004); } },
   tension: 0, dedans: 0, joue: false,
