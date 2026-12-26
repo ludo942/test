@@ -27,7 +27,7 @@ export function sandbags(b, x, z, ry, { len = 3, rows = 5, curve = 0, y = 0, cov
     for (let r = 0; r < rows; r++) { const top = r >= rows - 2, L = len - r * .07; if (r % 2 && !top) { const n = Math.round(L / .3 / Z0); for (let i = 0; i < n; i++) bag(-L / 2 + (i + .5) * L / n, r, b.rng.range(-.03, .03), PI / 2); continue; }
       const n = Math.round(L / .5 / Z0) - (r % 2), p = (L - (r % 2 ? .5 * Z0 : 0)) / n; for (const q of top ? [0] : [-1, 1]) for (let i = 0; i < n; i++) { if (r === rows - 1 && (i === 0 || i === n - 1) && b.rng() < .5) continue; bag(-p * n / 2 + (i + .5) * p + b.rng.range(-.02, .02), r, q * .152 * Z0 + b.rng.range(-.015, .015), b.rng() < .5 ? PI : 0, q * .05); } }
     if (len > 2.6) { bag(len / 2 + .16, 0, .24, .9); if (Z0 !== 1) { b.rng(); b.rng(); } else b.at(len / 2 - .35, .02, .42, .3, () => b.add(surfPrim(6, 3, (u, v) => { const a = u * PI, r = v * .4; return [Math.cos(a) * r, .05 * (1 - v) ** 2, Math.sin(a) * r * .6]; }, { w: .8, h: .4 }), 'dirt', null, { detail: true })); }
-    const h = rows * P + .02; b.shadowBox(len - .1, h - .06, .44, [0, 0, 0]); if (curve) for (const s of [-1, 1]) b.solid(len / 2, h, .5, s * len / 4, 0, curve * .3, { ry: -s * curve * 1.1 / len * 2, surf: 'dirt', cover }); else b.solid(len, h, .54, 0, 0, 0, { surf: 'dirt', cover });
+    b.blob(0, 0, curve * .3, len + .5, 1.1 + curve * .8, .75); const h = rows * P + .02; b.shadowBox(len - .1, h - .06, .44, [0, 0, 0]); if (curve) for (const s of [-1, 1]) b.solid(len / 2, h, .5, s * len / 4, 0, curve * .3, { ry: -s * curve * 1.1 / len * 2, surf: 'dirt', cover }); else b.solid(len, h, .54, 0, 0, 0, { surf: 'dirt', cover });
   });
 }
 export function pallet(b, x, y, z, ry = 0, o = {}) {

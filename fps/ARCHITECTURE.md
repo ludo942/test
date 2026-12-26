@@ -63,6 +63,7 @@ Street detail between ankle and arm's reach (shop doors, handles, letter boxes, 
 ### Scanned surfaces and rooms (Paris page)
 - `public/assets/textures/*.webp` holds seven sets composed from CC0 scans (`src/materials/build/scans.py SRC OUT [names]`, sources in CREDITS.md): road, setts, slab, ashlar, bark, cast, burlap. `NAME_c` is colour; `NAME_d` is grey, slopes x and y above, roughness, occlusion and height below. `SETS[..].scan` in `src/materials/manifest.js` binds them. They load only when the map is `paris` (the chase included); `?scans=0` falls back to the painted sets.
 - `src/world/kit/rooms.js` draws residential, office and foyer rooms behind lit window panes; `pane(b, cell, p, off)` in `kit/haussmann.js` picks the room.
+- Paris vehicles are the `PARK` list in `src/world/maps/paris.js`; `src/world/kit/sight.js` keeps only the instances in view (houses in `MASS` hide them). `level.blobs` is filled by `Builder.blob(x, y, z, w, l, dark, ry)` inside the props.
 - `archPrim` and `stripPrim` (`kit/haussmann.js`) use `{ uv: 'keep' }`, so stone joints follow the arch or the moulding.
 
 ## Render: moods, lamps and the chase

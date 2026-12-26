@@ -150,7 +150,7 @@ export const ARC = { pitch: 3.4, pier: .7, spring: 3.1, H: 5.4, d: .85 };
 export function arcade(b, K, z, k0, k1, { walk = 3.6, lampEvery = 2 } = {}) {
   const { pitch: p, pier, spring, H, d } = ARC, r = (p - pier) / 2, zb = z + d + walk, low = lowDetail(), AS = low ? 16 : 26;
   b.at(0, 0, z, PI, () => { // local +Z looks at the street (north), local x is mirrored
-    for (let k = k0; k <= k1; k++) {
+    for (let k = k0; k <= k1; k++) b.cast(() => {
       const X = -k * p; b.add(holePrim(p, H, r * 2, 0, spring, d, r, 1, AS, false), 'limestone', b.xf([X, 0, 0], {}), { uv: 'world' }); b.noShadow(() => b.add(archPrim(r, r, spring, .4, .03, d, AS), 'limestone', b.xf([X, 0, 0], {}), { uv: 'keep' })); b.noShadow(() => b.at(X, 0, -d, PI, () => b.add(holePrim(p, H, r * 2, 0, spring, .01, r, 1, AS, false), 'limestone', null, { uv: 'world' })));
       b.box('limestone', [.36, .62, d + .16], [X, spring + r - .06, -d / 2], { uv: 'world', c: .03 }); // keystone
       const px = X + p / 2; for (const [y, h, e, t] of [[0, .5, .06, .62], [spring - .2, .07, .03, 1], [spring - .13, .08, .06, 1], [spring - .05, .06, .09, 1]]) { const old = b.tone; if (t < 1) b.tone = [t, t * .97, t * .92]; b.box('limestone', [pier + e * 2, h, d + e * 2], [px, y, -d / 2], { uv: 'world', c: .025 }); b.tone = old; }
@@ -160,7 +160,7 @@ export function arcade(b, K, z, k0, k1, { walk = 3.6, lampEvery = 2 } = {}) {
       const hz = walk / 2, C = spring + r + .28, rib = .5; b.noShadow(() => b.plane('limestone', p, walk, [X, C, -d - hz], { rx: PI / 2, uv: 'world' })); b.at(px, 0, -d - hz, PI / 2, () => { const E = C - spring + .12, g = holePrim(walk, C, walk - .5, 0, spring - .35, rib, E, 1, AS, false); b.noShadow(() => b.add(archPrim(walk / 2 - .25, E, spring - .35, .2, .02, rib, AS), 'limestone', b.xf([0, 0, rib / 2], {}), { uv: 'keep' })); for (const [z, y] of [[rib / 2, 0], [rib / 2, PI]]) b.at(0, 0, y ? -z : z, y, () => b.add(y ? holePrim(walk, C, walk - .5, 0, spring - .35, .01, E, 1, AS, false) : g, 'limestone', null, { uv: 'world' })); });
       for (const q of [0, 1]) b.at(X, 0, -d - (q ? walk : 0), q ? 0 : PI, () => b.add(stripPrim(p, [[0, C - .22], [.05, C - .2], [.07, C - .1], [.16, C - .03], [.16, C]]), 'limestone', null, { uv: 'world' }));
       if (k % lampEvery === 0) { K.lantern(b, X, 3.35, -d - hz, spring + r + .28 - 3.97); K.lamp([X, 3.55, -d - hz], 0xffbe7c, 9, 9, 'lantern', b); }
-    }
+    }, () => { const X = -k * p; b.caster(holePrim(p, H, r * 2, 0, spring, d, r, 1, 6), new THREE.Matrix4().copy(b.mat).multiply(b.xf([X, 0, 0], {}))); b.shadowBox(p, .2, .1, [X, H - .2, -d - walk]); });
     const L = (k1 - k0 + 1) * p, cx = -(k0 + k1) / 2 * p; b.solid(L, .4, walk + .4, cx, H - .2, -d - walk / 2, { nav: false });
     b.add(stripPrim(L, [[0, H - .3], [.14, H - .26], [.24, H - .06], [.24, H + .04], [0, H + .06]]), 'limestone', b.xf([cx, 0, 0], {}), { uv: 'world' });
   });
