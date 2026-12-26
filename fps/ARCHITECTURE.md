@@ -20,7 +20,7 @@ Surfaces: `concrete metal wood dirt water glass flesh`.
 Events: `weapon:fire{weapon,origin,direction,muzzle,end,ads,ammo}` `weapon:reload{weapon,duration,empty}` `weapon:dry` `weapon:equip` `bullet:impact{point,normal,surface,direction,object,body}` `enemy:hit{enemy,amount,part,point,direction}` `enemy:death` `enemy:fire{enemy,origin,end,hit}` `player:damage{amount,from,health}` `player:death` `player:spawn` `player:jump` `player:land{speed}` `player:footstep{surface,sprinting}` `grenade:throw{origin,velocity}` `explosion{point,radius}` `match:wave{wave}` `match:end` `load:step{name}` `load:done` `input:lock`.
 
 Rules: add to a contract, never rename or remove. World generation uses `makeRng`, not `Math.random`. No allocation in per-frame hot paths. `node tools/smoke.mjs` must pass. `node tools/shot.mjs <shot>` renders named situations from `src/core/shots.js`.
-Quality levels: `ctx.settings.quality` = low | medium | high | ultra. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
+Quality levels: `ctx.settings.quality` = low | medium | high | ultra. On low, `ctx.pipeline.rich` may add a richer phone picture (src/render/rich.js): `rich.on` is live, `rich.textures` is fixed at launch; scene and triangles stay those of low. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
 
 ## Picture notes for other modules
 
@@ -53,6 +53,12 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - `town.along(first, count, SEG, kindAt, place)` fills both sides of the road for `count` slots from slot `first`: `kindAt(i)` returns the section name (`tunnel` gets nothing, `street` gets joined-up stone fronts at x = +-17.8), `place(s, x, y, ry)` returns the Matrix4 at distance s. Call it whenever the window of road moves; the choice of building depends on the slot only, so nothing pops.
 - By hand: `town.begin(); town.put(kind, matrix, seed); town.end()`. Kinds (`OUTSKIRTS`): `dalle` `tour` (1970s, balconies), `brique` `angle` (brick, mansard), `verre` `bureaux` (glass offices, whole floors lit), `pignon` (blind gables with an invented painted advertisement), `rue` (24 m street front). `town.info[kind] = { w, d, h, tris, lit }`. The front faces +Z, the back is plain.
 - Vertex alpha carries the sodium light of the road on the lowest storeys; it needs no lamp.
+
+## Paris on the low tier
+- `src/world/assets/vis-paris.bin` removes triangles no reachable eye can see and hides whole meshes per 6 m zone (`level.visibility`). After ANY change to Paris geometry run `node src/world/tools/visibility.mjs paris` (about 10 minutes); a stale file is ignored, the map is drawn whole and the audit fails on `visibility set matches the map`. `?vis=0` switches it off.
+- Shadows come from plain stand-ins: `b.cast(draw, stand)` with `src/world/kit/casters.js`.
+
+Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
 
 ## Render: moods, lamps and the chase
 

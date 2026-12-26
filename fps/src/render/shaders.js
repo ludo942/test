@@ -129,7 +129,7 @@ export const GRADE = /* glsl */`
     float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = pow( max( c, 0.0 ), vec3( mix( mix( 1.26, 1.10, night ), mix( 1.5, 1.38, night ), smoothstep( 0.0, 0.36, y ) ) ) ) * 1.2; y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( y ), c, mix( 1.34, 1.26, night ) );
     c *= mix( vec3( 0.93, 1.0, 1.075 ), vec3( 1.035, 1.0, 0.945 ), smoothstep( 0.05, 0.62, y ) );
     c *= mix( vec3( 1.0 ), mix( vec3( 0.90, 0.98, 1.12 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.04, 0.45, y ) ), night ); c += night * vec3( 0.004, 0.007, 0.014 );
-    c = clamp( agxOut( c ), 0.0, 1.0 ); { float m = max( c.r, max( c.g, c.b ) ); c *= m * ( 1.0 + toe ) / ( m + toe + 1e-4 ); } // deepens blacks along a curve that never clips
+    c = clamp( agxOut( c ), 0.0, 1.0 ); { float m = max( c.r, max( c.g, c.b ) ); c *= m / ( m + toe * exp( -m * m * 39.0 ) + 1e-4 ); } // deepens blacks along a curve that never clips and is gone by the midtones
     if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), clamp( h * 0.86 + pulse * 0.25 + dead * 0.3, 0.0, 0.96 ) ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), h * 0.45 ); // drained, harder contrast, vision closing in: no colour cast
       c *= 1.0 - edge * clamp( h * 0.72 + pulse * 0.4, 0.0, 0.85 ); c *= 1.0 - dead * 0.55; }
     o = vec4( c + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0, 1.0 );
@@ -142,7 +142,7 @@ export const OUTPUT = /* glsl */`
   void main() {
     vec2 e = 1.0 / src; vec3 c = src.x + 0.5 < dst.x ? cr( vUv ) : textureLod( t, vUv, 0.0 ).rgb;
     vec3 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ).rgb, s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ).rgb, w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ).rgb, g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ).rgb;
-    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), 0.0, 1.0 );
+    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), max( mn - 0.05, 0.0 ), min( mx + 0.05, 1.0 ) );
     vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
     o = vec4( c, 1.0 );
   }`;

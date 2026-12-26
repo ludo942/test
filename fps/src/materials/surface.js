@@ -54,7 +54,7 @@ BtS btFetch(vec2 uv, vec2 dx, vec2 dy, float fade){
   a = textureGrad(btA, q, qx, qy); b = textureGrad(btN, q, qx, qy);
 #endif
   s.a = a; s.n = btUnpack(b.xy, btS.y); s.r = b.z; s.ao = b.w;
-#ifndef BT_LOW
+#if !defined(BT_LOW) || defined(BT_NEAR)
   if (fade > 0.) { vec2 e = uv * btD.x; float m = textureGrad(btDetail, e, dx * btD.x, dy * btD.x).r - .5; s.a.rgb *= 1. + m * btD.z * fade * 1.6; s.r += m * btD.z * fade * .3; s.n.xy += (textureGrad(btDetailN, e, dx * btD.x, dy * btD.x).xy * 2. - 1.) * btD.y * fade; }
 #endif
   return s;

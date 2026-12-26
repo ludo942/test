@@ -14,9 +14,9 @@ import { buildGallery } from './gallery.js';
 //   color      paint/plastic/tarp colour       wet    0..1 puddle cover for up-facing parts     groundY  height grime starts from (null = none)
 //   any other manifest number (grime, grimeH, streak, macro, damp, wear, detailN, normal), and side
 export async function createMaterials(ctx) {
-  const { renderer } = ctx, q = ctx.settings?.quality || 'high', low = q === 'low';
-  const scale = +(ctx.params?.get('tex') || { low: .25, medium: .5, high: 1, ultra: 1 }[q] || 1);
-  const baker = createBaker(renderer, { scale, anisotropy: Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy()) });
+  const { renderer } = ctx, q = ctx.settings?.quality || 'high', low = q === 'low', near = low && !!ctx.pipeline?.rich?.textures; // near: phones that can carry finer sets and the close-up layer
+  const scale = +(ctx.params?.get('tex') || { low: near ? .375 : .25, medium: .5, high: 1, ultra: 1 }[q] || 1);
+  const baker = createBaker(renderer, { scale, anisotropy: Math.min(near ? 4 : low ? 2 : 8, renderer.capabilities.getMaxAnisotropy()) });
   const cache = new Map(), sets = new Map(), decals = new Map(), decalMats = new Map(), scans = new Map(), t0 = performance.now();
   const wetness = { value: 1 }, time = { get value() { return ctx.time || 0; } };
 
@@ -30,7 +30,7 @@ export async function createMaterials(ctx) {
 
   const V4 = (a, b, c, d) => ({ value: new THREE.Vector4(a, b, c, d) });
   function surface(name, d, set, o, defines, uvScale) {
-    const m = new THREE.MeshStandardMaterial({ name, side: o.side ?? THREE.FrontSide }), nz = tex('noise'), dt = low ? nz : tex(d.detail); m.defines = { ...m.defines, ...defines }; if (low) m.defines.BT_LOW = '';
+    const m = new THREE.MeshStandardMaterial({ name, side: o.side ?? THREE.FrontSide }), nz = tex('noise'), dt = low && !near ? nz : tex(d.detail); m.defines = { ...m.defines, ...defines }; if (low) { m.defines.BT_LOW = ''; if (near) m.defines.BT_NEAR = ''; }
     const u = m.userData.uniforms = {
       btA: { value: set.a }, btN: { value: set.n }, btNoise: { value: nz.a }, btNoiseN: { value: nz.n }, btDetail: { value: dt.a }, btDetailN: { value: dt.n }, btTint: { value: new THREE.Color(o.color ?? d.color ?? 0xffffff) }, btAnchor: { value: o.local ? 0 : 1 },
       btS: V4(uvScale, d.normal, ...(d.cell || (Array.isArray(d.stoch) && !o.flat ? d.stoch : [0, 0]))), btD: V4(1 / d.detailTile, d.detailN, d.detailA, d.wet || 0), btG: V4(o.groundY === null ? 0 : d.grime, d.damp, d.macro, d.streak), btX: V4(d.grimeH, d.wear, o.groundY ?? 0, o.rotate ? 1 : 0), btWetness: wetness, btTime: time };

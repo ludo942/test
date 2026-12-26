@@ -41,6 +41,8 @@ export const AMBIENT_GLSL = /* glsl */`
     for ( int i = 0; i < 2; i ++ ) { if ( float( i ) >= btCount.z ) break; vec4 o = btRows[ 0 ], x = btRows[ 1 ], r = btRows[ 2 + i * 2 ], c = btRows[ 3 + i * 2 ]; vec3 e = p - o.xyz; float t = dot( e.xz, x.xy ) - x.z, u = dot( e.xz, vec2( x.y, -x.x ) ) - r.x, k = floor( t / o.w );
       for ( int j = 0; j < 2; j ++ ) { float z = ( k + float( j ) ) * o.w - t; vec3 l = vec3( x.x * z - x.y * u, r.y - e.y, x.y * z + x.x * u ); float d2 = dot( l, l ); s += c.rgb * ( btFall( d2, r.z, 0.6 ) * max( 0.0, dot( n, l ) * inversesqrt( d2 + 1e-4 ) * 0.92 + 0.08 ) ); } }
     return s; }
+  float btHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+  float btGrain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( btHash( i ), btHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( btHash( i + vec2( 0.0, 1.0 ) ), btHash( i + 1.0 ), f.x ), f.y ); }
   float btSkyVis( vec4 sky, vec3 n ) { return clamp( 0.5 * sky.w + dot( sky.xyz, n ), 0.0, 1.0 ) + ( 0.5 - 0.5 * n.y ) * sky.w; }
 `;
 
@@ -137,8 +139,12 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
-    #ifdef BT_MOVING
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * 24.0; totalEmissiveRadiance += vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+    #ifdef BT_MOVING // far bodies in unlit places are lifted above their background; in front of lamp-lit walls they stay dark. Half way would hide them.
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); float dk = 0.0, fr = 0.0;
+        #ifdef BT_BODY
+          dk = 1.0 - smoothstep( 0.10, 0.20, max( btBounce.r, btBounce.g ) ); fr = smoothstep( 5.0, 17.0, length( vViewPosition ) );
+        #endif
+        iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * ( 24.0 + 150.0 * dk * fr ); totalEmissiveRadiance += ( 1.0 + 0.8 * dk * fr ) * vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
@@ -146,8 +152,11 @@ swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
     iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness ) * ( 1.0 - 0.7 * btNight.x );
     if ( btNight.z > 0.0 && btN.y > 0.45 ) { // lamps smeared toward the eye by wet ground
-      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness * ( 1.0 - 0.38 * smoothstep( 0.05, 0.4, btSky.w ) ), sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
-      for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; sum += btStreak[ i * 2 + 1 ].rgb * ( exp( -x * x - y * y ) * smoothstep( 0.0, 0.35, dot( l.xz, Rw.xz ) ) / ( ( d2 + 6.0 ) * w * sy ) ); } // the last step drops the mirror ghost beyond the lamp
+      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness * ( 1.0 - 0.38 * smoothstep( 0.05, 0.4, btSky.w ) ), sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg, gr = btGrain( btPos.xz * 5.0 ) * 0.45 + btGrain( btPos.zx * 21.0 ) * 0.55;
+      for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; vec4 c = btStreak[ i * 2 + 1 ];
+        // A headlight sits low: its smear starts at the bumper, where the lamp climbs above the mirror angle, and frays toward the eye over the grain of the road.
+        if ( c.w > 0.0 ) { x = x * 1.25 + ( gr - 0.5 ) * 0.9; y *= y > 0.0 ? 0.25 : 0.85; float k = exp( -x * x - y * y ) * smoothstep( 0.0, 0.35, dot( l.xz, Rw.xz ) ) / ( ( d2 + 6.0 ) * w * sy ) * ( 0.40 + 1.2 * smoothstep( 0.32, 0.72, gr ) ); sum += c.rgb * k / ( 1.0 + c.w * k ); continue; }
+        sum += c.rgb * ( exp( -x * x - y * y ) * smoothstep( 0.0, 0.35, dot( l.xz, Rw.xz ) ) / ( ( d2 + 6.0 ) * w * sy ) ); } // the last step drops the mirror ghost beyond the lamp
       iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.45, 0.8, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
     #ifdef BT_SSR
       if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {

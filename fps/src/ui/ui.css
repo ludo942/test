@@ -243,3 +243,7 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 @media (max-aspect-ratio:3/4){.touching .gun{bottom:26.5rem;left:36%}#ui .t-swap,#ui.riding .t-swap{left:1.6rem;bottom:27.6rem}.touching .say{bottom:37rem;width:46rem}#ui .t-interact{left:auto;right:1.6rem;bottom:35.4rem}#ui .t-stick{left:8.4rem}.touching .banner{top:15rem}.touching .medal{top:23rem}.touching .pts{margin-top:calc(-50vh + 29rem)}#ui .t-pause,#ui .t-streak1,#ui .t-streak2,#ui .t-swap,#ui.riding .t-swap{width:5.8rem;height:5.8rem}#ui .t-streak2{left:8.2rem}#ui .t-detonate,#ui.riding .t-detonate{padding:.9rem 1.7rem 2.7rem}#ui .mute{left:auto;right:3rem}}
 /* five entries on the title: the description sits beside the list on short screens */
 @media (max-height:520px){.title .desc{left:27rem!important;top:19.6rem!important}}
+
+/* settings: on squarish screens the help text goes under the rows; held upright, the tabs become a line above them */
+@media (max-aspect-ratio:3/2){.rows{right:4.6rem}.settings aside{right:4.6rem;left:19.6rem;top:auto;bottom:4.6rem;width:auto}}
+@media (max-aspect-ratio:3/4){.settings nav{width:auto;right:3rem;left:3rem;grid-auto-flow:column;justify-content:start}#ui .settings nav button{font-size:2rem;padding:.8rem 1.1rem}.rows{left:3rem;right:3rem;top:17rem}.row{font-size:1.9rem;min-height:5.4rem}.settings aside{left:3rem;right:3rem;bottom:15rem}.settings aside h3{font-size:2.2rem!important}.settings aside p{font-size:1.8rem}}

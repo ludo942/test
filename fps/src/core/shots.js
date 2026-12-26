@@ -119,6 +119,6 @@ export function installShots(ctx) {
   });
   ctx.shots = S;
   // Leaves menus, applies a named shot (or "x,y,z,yaw,pitch"), steps and renders. Options: { settle, hud, viewmodel }
-  ctx.shot = (name, o = {}) => { ctx.chase?.stop(); ctx.match.mode = 'holdout'; ctx.match.phase = 'live'; ctx.ui.hideMenu(); ctx.enemies.clear(); ctx.match.state = 'shot'; ctx.input.down.clear(); if (S[name]) S[name](); else pose(...name.split(',').map(Number)); if (o.hud === false) ctx.ui.setHudVisible(false); if (o.viewmodel === false) ctx.weapons.viewmodel.root.visible = false; steps(o.settle ?? 8); ctx.render(); };
+  ctx.shot = (name, o = {}) => { ctx.chase?.stop(); ctx.match.mode = 'holdout'; ctx.match.phase = 'live'; ctx.ui.hideMenu(); ctx.enemies.clear(); ctx.match.state = 'shot'; ctx.input.down.clear(); if (S[name]) S[name](); else { const at = name.split(',').map(Number); if (at.length < 3 || at.some((v) => !Number.isFinite(v))) throw new Error(`unknown shot ${name}`); pose(...at); } if (o.hud === false) ctx.ui.setHudVisible(false); if (o.viewmodel === false) ctx.weapons.viewmodel.root.visible = false; steps(o.settle ?? 8); ctx.render(); };
   ctx.steps = steps;
 }
