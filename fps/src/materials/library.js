@@ -13,6 +13,7 @@ import { buildGallery } from './gallery.js';
 //   rotate     turn the texture 90 degrees     scale  multiplies the tile size     flat  (containers) no baked corrugation, for modelled panels
 //   color      paint/plastic/tarp colour       wet    0..1 puddle cover for up-facing parts     groundY  height grime starts from (null = none)
 //   any other manifest number (grime, grimeH, streak, macro, damp, wear, detailN, normal), and side
+const AT_GLANCE = /^(asphalt|paving|setts|limestone|concrete|brick|plaster)/; // roads and fronts, seen edge-on: worth 4 samples on every tier
 export async function createMaterials(ctx) {
   const { renderer } = ctx, q = ctx.settings?.quality || 'high', low = q === 'low', near = low && !!ctx.pipeline?.rich?.textures; // near: phones that can carry finer sets and the close-up layer
   const scale = +(ctx.params?.get('tex') || { low: near ? .375 : .25, medium: .5, high: 1, ultra: 1 }[q] || 1);
@@ -24,7 +25,7 @@ export async function createMaterials(ctx) {
   await Promise.all(Object.entries(SETS).filter(([, s]) => s.scan).map(async ([n, s]) => { try { const [albedo, normal, arm, height] = await Promise.all([load(s.scan.albedo, true), load(s.scan.normal), load(s.scan.arm), s.scan.height && load(s.scan.height)]); scans.set(n, { albedo, normal, arm, height }); } catch (e) { console.info(`textures for ${n} unavailable, using generated set`); } }));
   await baker.precompile(COMMON.filter((n) => !scans.has(n) && !(low && LOW_SKIP.has(n))));
 
-  const tex = (n) => { if (!sets.has(n)) { const s = scans.get(n); let rt; if (s) { rt = baker.pack(s, { useHeight: SETS[n].kind === 'mineral', tint: SETS[n].scan.tint }); for (const t of Object.values(s)) t?.dispose(); } else rt = baker.bake(n); sets.set(n, { a: rt.textures[0], n: rt.textures[1], rt, tile: s ? SETS[n].scan.tile : RECIPES[n].tile }); } return sets.get(n); };
+  const tex = (n) => { if (!sets.has(n)) { const s = scans.get(n); let rt; if (s) { rt = baker.pack(s, { useHeight: SETS[n].kind === 'mineral', tint: SETS[n].scan.tint }); for (const t of Object.values(s)) t?.dispose(); } else rt = baker.bake(n, { aniso: AT_GLANCE.test(n) ? 4 : 0 }); sets.set(n, { a: rt.textures[0], n: rt.textures[1], rt, tile: s ? SETS[n].scan.tile : RECIPES[n].tile }); } return sets.get(n); };
   const decalTex = (n) => { if (!decals.has(n)) { const [recipe, w, h, art] = DECALS[n], [pw, ph] = pixels(w, h); let src = null; if (art) { src = new THREE.CanvasTexture(drawMask(n)); src.generateMipmaps = true; src.minFilter = THREE.LinearMipmapLinearFilter; src.anisotropy = 4; } const rt = baker.bake(recipe, { src, size: [pw, ph, w, h] }); src?.dispose(); decals.set(n, { a: rt.textures[0], n: rt.textures[1], rt, w, h }); } return decals.get(n); };
   tex('noise');
 
