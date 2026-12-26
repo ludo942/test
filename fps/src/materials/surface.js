@@ -54,7 +54,9 @@ BtS btFetch(vec2 uv, vec2 dx, vec2 dy, float fade){
   a = textureGrad(btA, q, qx, qy); b = textureGrad(btN, q, qx, qy);
 #endif
   s.a = a; s.n = btUnpack(b.xy, btS.y); s.r = b.z; s.ao = b.w;
-#if !defined(BT_LOW) || defined(BT_NEAR)
+#ifdef BT_FINE
+  if (fade > 0.) { vec2 e = uv.yx * btD.x; vec4 f = textureGrad(btDetailN, e, dx.yx * btD.x, dy.yx * btD.x); float m = f.z - .75; s.a.rgb *= 1. + m * btD.z * fade * 2.; s.r += m * btD.z * fade * .5; s.n.xy += (f.yx * 2. - 1.) * btD.y * fade; }
+#elif !defined(BT_LOW) || defined(BT_NEAR)
   if (fade > 0.) { vec2 e = uv * btD.x; float m = textureGrad(btDetail, e, dx * btD.x, dy * btD.x).r - .5; s.a.rgb *= 1. + m * btD.z * fade * 1.6; s.r += m * btD.z * fade * .3; s.n.xy += (textureGrad(btDetailN, e, dx * btD.x, dy * btD.x).xy * 2. - 1.) * btD.y * fade; }
 #endif
   return s;
@@ -123,14 +125,22 @@ float btRough = bt.r, btMetal = 0., btAo = bt.ao; vec3 btCol = bt.a.rgb;
   }
   if (up > .5) { float d = smoothstep(.45, .8, n1.r * .6 + n0.g * .5) * btG.x * .55; btCol = mix(btCol, vec3(.13, .108, .082), d * .5 * keep); btRough = mix(btRough, .9, d * .6); btMetal *= 1. - d * .5; }
   float dm = btWetness * btG.y * (up > .3 ? smoothstep(.30, .72, n0.r + (n1.g - .5) * .35) : (1. - smoothstep(.0, .9, w.y - btX.z + (n1.r - .5) * .9)) * vert * .8 * step(-.5, w.y - btX.z));
+  #ifdef BT_ROAD
+  // sealed cracks: smooth bitumen lines that wander where two noise fields cross their middle value
+  { vec4 q = texture2D(btNoise, w.xz * .037 + .13), q2 = texture2D(btNoise, w.xz * .41); float ln = abs(q.g + (q2.r - .5) * .05 - .5), lw = max(fwidth(ln), .0016), tar = (1. - smoothstep(.0016, .0016 + lw, ln)) * smoothstep(.40, .50, q.r); btCol = mix(btCol, vec3(.012), tar * .85); btRough = mix(btRough, .52, tar); btNv = normalize(mix(btNv, btN0, tar)); }
+  #endif
   #ifdef BT_WET
   if (up > .6) {
-    float bs = texture2D(btNoise, w.xz * .017 + .21).r * .62 + texture2D(btNoise, w.xz * .063).g * .30 + n1.r * .08; float dp = (bs - (1. - btD.w)) * 2.6 + (.42 - bt.a.a) * .16; dp *= smoothstep(.0, .25, btWetness);
+    float bs = texture2D(btNoise, w.xz * .017 + .21).r * .62 + texture2D(btNoise, w.xz * .063).g * .30 + n1.r * .08; float dp = (bs - (1. - btD.w)) * 2.6 + (.42 - bt.a.a) * .16;
+    #ifdef BT_FINE
+    dp += (texture2D(btNoise, w.xz * .47).b - .5) * .30 + (.5 - bt.a.a) * .34;
+    #endif
+    dp *= smoothstep(.0, .25, btWetness);
     float fw = clamp(fwidth(dp), .004, .25), pud = smoothstep(-fw * .5, fw * .5 + .004, dp - .02), soak = smoothstep(-.42, .0, dp + (n1.b - .5) * .12); dm = max(dm, soak);
     btCol *= mix(1., .42, dm); btRough = mix(btRough, .34 + .3 * btRough * btRough, dm * .85);
     float deep = smoothstep(.0, .3, dp); btCol *= mix(1., mix(.75, .35, deep), pud); btCol = mix(btCol, vec3(.030, .026, .020), pud * deep * .55);
     vec2 rp = (texture2D(btNoiseN, w.xz * .35 + btTime * vec2(.013, .008)).xy + texture2D(btNoiseN, w.zx * .22 - btTime * vec2(.007, .011)).xy - 1.) * .05;
-    vec3 fl = normalize(btN0 + (viewMatrix * vec4(rp.x, 0., rp.y, 0.)).xyz); btNv = normalize(mix(btNv, fl, max(pud, soak * .25))); btRough = mix(btRough, .045, pud); btAo = mix(btAo, 1., pud); btMetal *= 1. - pud;
+    vec3 fl = normalize(btN0 + (viewMatrix * vec4(rp.x, 0., rp.y, 0.)).xyz); btNv = normalize(mix(btNv, fl, max(pud, soak * .25))); btRough = mix(btRough, .08, pud); btAo = mix(btAo, 1., pud); btMetal *= 1. - pud;
   } else
   #endif
   { btCol *= mix(1., .55, dm * (1. - btMetal)); btRough = mix(btRough, btRough * .62, dm); }

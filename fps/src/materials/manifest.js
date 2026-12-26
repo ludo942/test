@@ -1,13 +1,13 @@
-// name -> texture set + shading parameters. To swap in scanned textures, put files under public/assets/textures and add
-//   scan: { albedo: 'x_albedo.jpg', normal: 'x_normal.jpg' (OpenGL Y+), arm: 'x_arm.jpg' (AO, roughness, metalness), height?: 'x_h.jpg', tile: metres }
-// to a SETS entry. They are packed into the same two GPU textures at load, so nothing else changes.
+// name -> texture set + shading parameters. `scan: { file, tile, res, low }` swaps the generated set for public/assets/textures/<file>_c.webp and _d.webp
+// (written by build/scans.py from CC0 scans); res and low are the largest texture side on the high and low tier. Paris only: the port keeps its generated sets.
+// They are packed into the same two GPU textures at load, so nothing else changes; a file that fails to load leaves the generated set (`alt`, or the set's own recipe).
 // stoch: true blends two offset copies so the tile never shows; stoch: [u,v] keeps offsets on a grid of that many steps per tile (ribs, treads).
 // cell: [u,v] shuffles whole panels, for sets made of a regular panel grid.
 //   kind: what tex0.alpha means. mineral = height, metal = metalness, paint = paint amount (tinted by `color`, rgb = untinted rust and dirt over it), tint = unused, rgb is multiplied by `color`, glass/decal = coverage.
 export const SETS = {
   concrete: { kind: 'mineral' }, concrete_wall: { kind: 'mineral' }, concrete_barrier: { kind: 'mineral' }, asphalt: { kind: 'mineral' },
-  limestone: { kind: 'mineral' }, setts: { kind: 'mineral' }, paving: { kind: 'mineral' }, tile: { kind: 'mineral' }, brick: { kind: 'mineral' }, plaster: { kind: 'mineral' }, dirt: { kind: 'mineral' }, gravel: { kind: 'mineral' }, wood: { kind: 'mineral' }, pallet_wood: { kind: 'mineral' },
-  container: { kind: 'paint' }, painted: { kind: 'paint' }, rubber: { kind: 'tint' }, plastic: { kind: 'paint' }, tarp: { kind: 'paint' }, sandbag: { kind: 'tint' }, rope: { kind: 'tint' },
+  limestone: { kind: 'mineral', scan: { file: 'ashlar', tile: 4, res: 1536, low: 1024 } }, setts: { kind: 'mineral', scan: { file: 'setts', aniso: 4, tile: 2, res: 1024, low: 1024 } }, paving: { kind: 'mineral', scan: { file: 'slab', aniso: 4, tile: 3, res: 1024, low: 1024 } }, road: { kind: 'mineral', alt: 'asphalt', scan: { file: 'road', aniso: 4, tile: 3, res: 1024, low: 1024 } }, bark: { kind: 'mineral', alt: 'wood', scan: { file: 'bark', tile: 1.5, res: 1024, low: 512 } }, tile: { kind: 'mineral' }, brick: { kind: 'mineral' }, plaster: { kind: 'mineral' }, dirt: { kind: 'mineral' }, gravel: { kind: 'mineral' }, wood: { kind: 'mineral' }, pallet_wood: { kind: 'mineral' },
+  container: { kind: 'paint' }, painted: { kind: 'paint' }, rubber: { kind: 'tint' }, plastic: { kind: 'paint' }, tarp: { kind: 'paint' }, sandbag: { kind: 'tint', scan: { file: 'burlap', tile: .27, res: 512, low: 512 } }, rope: { kind: 'tint' },
   corrugated_metal: { kind: 'metal' }, metal: { kind: 'metal' }, metal_dark: { kind: 'metal' }, metal_floor: { kind: 'metal' }, rust: { kind: 'metal' },
   glass: { kind: 'glass' }, glass_broken: { kind: 'glass' },
 };
@@ -36,9 +36,10 @@ export const MATERIALS = {
   sandbag: { ...soft, set: 'sandbag', color: 0xffffff, surface: 'dirt', grime: .5, grimeH: .4 }, rope: { ...soft, set: 'rope', color: 0xffffff },
   glass: { ...soft, set: 'glass', glass: true, detailN: 0, detailA: 0, grime: 0, streak: 0, macro: 0, damp: 0, surface: 'glass' }, glass_broken: { ...soft, set: 'glass_broken', glass: true, detailN: 0, detailA: 0, grime: 0, streak: 0, macro: 0, damp: 0, surface: 'glass' },
   // Paris
+  road: { ...base, set: 'road', macro: .4, wet: .3, damp: .9, detailN: .7 },
   limestone: { ...base, set: 'limestone', streak: .5, detailN: .4, macro: .28 }, setts: { ...base, set: 'setts', wet: .34, damp: .9, detailN: .4, macro: .3 },
   paving: { ...base, set: 'paving', wet: .36, damp: .9, detailN: .4 }, tile: { ...base, set: 'tile', streak: .25, detailN: 0, macro: .15, grimeH: .3 },
-  zinc: painted(0x6d7983, { streak: .5 }), iron_black: satin(0x101214), iron_green: satin(0x0e2f24), bronze: satin(0x3a3827, { streak: .7 }), terracotta: satin(0x7d3f26), marble: satin(0xaaa391, { streak: .5 }), bark: satin(0x4c463a), wall_white: satin(0xb4ac9a), wall_cream: satin(0x9c8960), shutter_grey: satin(0x8b9092),
+  zinc: painted(0x6d7983, { streak: .5 }), iron_black: satin(0x101214), iron_green: satin(0x0e2f24), bronze: satin(0x3a3827, { streak: .7 }), terracotta: satin(0x7d3f26), marble: satin(0xaaa391, { streak: .5 }), bark: { ...base, set: 'bark', surface: 'wood', macro: .3, streak: .35, grime: .8, grimeH: 1.1, damp: .4, detailN: .3 }, wall_white: satin(0xb4ac9a), wall_cream: satin(0x9c8960), shutter_grey: satin(0x8b9092),
   shop_green: satin(0x14342a), shop_red: satin(0x4a1016), shop_blue: satin(0x122a44), shop_black: satin(0x17181b), shop_cream: satin(0xa99a78), car_paint: lacquer(0x2b2f34), car_white: lacquer(0xa9aaa6), car_yellow: lacquer(0x9a6a10), car_red: lacquer(0x5a1015), car_blue: lacquer(0x142c48), car_green: lacquer(0x15362c), car_black: lacquer(0x111215), car_olive: lacquer(0x2f3428),
   awning_red: { ...soft, set: 'tarp', color: 0x6b1218, detailN: .2, streak: .2 }, awning_green: { ...soft, set: 'tarp', color: 0x16402f, detailN: .2, streak: .2 }, awning_cream: { ...soft, set: 'tarp', color: 0xa8987a, detailN: .2, streak: .2 },
   water: { water: true, surface: 'water' },
