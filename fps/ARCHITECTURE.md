@@ -60,6 +60,12 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 
 Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
 
+### Scanned surfaces and rooms (Paris page)
+- `public/assets/textures/*.webp` holds seven sets composed from CC0 scans (`src/materials/build/scans.py SRC OUT [names]`, sources in CREDITS.md): road, setts, slab, ashlar, bark, cast, burlap. `NAME_c` is colour; `NAME_d` is grey, slopes x and y above, roughness, occlusion and height below. `SETS[..].scan` in `src/materials/manifest.js` binds them. They load only when the map is `paris` (the chase included); `?scans=0` falls back to the painted sets.
+- `src/world/kit/rooms.js` draws residential, office and foyer rooms behind lit window panes; `pane(b, cell, p, off)` in `kit/haussmann.js` picks the room.
+- Paris vehicles are the `PARK` list in `src/world/maps/paris.js`; `src/world/kit/sight.js` keeps only the instances in view (houses in `MASS` hide them). `level.blobs` is filled by `Builder.blob(x, y, z, w, l, dark, ry)` inside the props.
+- `archPrim` and `stripPrim` (`kit/haussmann.js`) use `{ uv: 'keep' }`, so stone joints follow the arch or the moulding.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.
@@ -92,6 +98,16 @@ Street detail between ankle and arm's reach (shop doors, handles, letter boxes, 
 
 ## Arsenal and vehicle damage
 Plan, ownership and contract: `docs/ARSENAL.md`.
+
+### Parked vehicles (published, for the world)
+`import { parked, PARKED } from './vehicles/parked.js'` → `parked(ctx, [{ kind, x, y, z, yaw, color }])` returns `{ root, update(), dispose() }`; add `root` to the scene, call `update()` once per frame (it only works four times a second), call it after `ctx.carModels` is loaded (it is, before `createLevel`). Origin on the road under the middle, nose along -Z before `yaw`; `color` is optional.
+| kind | L x W x H, metres | triangles | 
+|---|---|---|
+| `hatch` | 3.95 x 1.76 x 1.53 | 9.4k for the 2 nearest within 16 m, otherwise 1.6k; glass 416 |
+| `van` | 5.31 x 2.02 x 2.25 | 6.0k, glass 256 |
+| `moped` | 1.84 x 0.70 x 1.29 | 2.7k, stands upright |
+At most 8 draw calls for any number of them, two texture sets shared with the chase. It draws only: solids, cover and contact shadow stay with the map (`carSolid`, `A.ground`). `PARKED[kind]` holds the sizes.
+Baked models: `src/vehicles/build` (cars, bike, street), `src/chase/build` (companion, van interior); the scripts name their inputs. `ctx.carModels` is filled once by `loadChaseModels`.
 
 ### ctx.vehicles (published)
 `src/vehicles/index.js`, exactly the contract of `docs/ARSENAL.md`, plus: `ctx.vehicles.release(anchor)`; `blast` also takes `kind` (gives `by` in `chase:wreck`); `ctx.weapons.explode(point, { ..., kind, direct })` calls `blast` once by itself, so callers never do. `car.motion` ('drive', 'loose', 'spin', 'roll', 'wreck') is how it moves, `car.state` its health. `anchor.velocity` is in m/s from the last step. Numbers: `node tools/vehicles.mjs`.
