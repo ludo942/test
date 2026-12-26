@@ -45,7 +45,8 @@ export function carTrim(b, s, kind, hit) {
 function armour(b, s, { down, front, side, strip, nose, half, flat }) {
   const K = 'plastic_black', M = 'metal', D = 'metal_dark', zP = -s.L / 2 - .01, p = front(0, .5), z = p ? p.z : zP, roof = s.roof;
   b.box(D, [.62, .16, .03], [0, .45, z - .012], flat); for (const y of [.48, .58]) b.cyl(M, .016, .5, [0, y, z - .036], { axis: 'x', seg: 8, c: 0 }); b.box(K, [.1, .08, .02], [0, .49, z - .04], flat); b.beam('rust', [0, .53, z - .05], [.02, .42, z - .08], .022, .03, flat);
-  for (const q of half) { b.beam('rust', [q * .46, .47, z], [q * .46, .47, z - .09], .035, .05, flat); b.beam('rust', [q * .46, .47, z - .09], [q * .46, .56, z - .08], .035, .03, flat); for (const x of [.4, .58, .8]) for (const y of [.43, .62]) b.cyl(M, .014, .014, [q * x, y, z - .005], { axis: 'z', seg: 6, c: 0 }); }
+  b.beam('rust', [.46, .47, z], [.46, .47, z - .09], .035, .05, flat); b.beam('rust', [.46, .47, z - .09], [.46, .56, z - .08], .035, .03, flat);                      // one recovery hook: the plate takes the other side
+  for (const q of half) { for (const x of [.4, .58, .8]) for (const y of [.43, .62]) b.cyl(M, .014, .014, [q * x, y, z - .005], { axis: 'z', seg: 6, c: 0 }); }
   for (let i = 0; i < 6; i++) strip(D, .014, .03, 1, (t) => front(-.5 + t, .72 + i * .042));
   for (const q of half) for (let i = 0; i < 4; i++) { const h = down(q * .36, -1.95 + i * .13); if (h) b.box(K, [.3, .012, .035], [h.x, h.y - .004, h.z], { c: 0, rx: .3 }); }
   for (let i = 0; i < 4; i++) { const x = -.42 + i * .28, h = down(x, s.cab[1] + .05); if (h) { b.box(K, [.17, .13, .08], [x, h.y + .03, h.z - .02], flat); disc(b, M, .05, .012, x, h.y + .095, h.z - .064); } }
