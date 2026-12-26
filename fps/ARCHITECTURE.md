@@ -20,7 +20,7 @@ Surfaces: `concrete metal wood dirt water glass flesh`.
 Events: `weapon:fire{weapon,origin,direction,muzzle,end,ads,ammo}` `weapon:reload{weapon,duration,empty}` `weapon:dry` `weapon:equip` `bullet:impact{point,normal,surface,direction,object,body}` `enemy:hit{enemy,amount,part,point,direction}` `enemy:death` `enemy:fire{enemy,origin,end,hit}` `player:damage{amount,from,health}` `player:death` `player:spawn` `player:jump` `player:land{speed}` `player:footstep{surface,sprinting}` `grenade:throw{origin,velocity}` `explosion{point,radius}` `match:wave{wave}` `match:end` `load:step{name}` `load:done` `input:lock`.
 
 Rules: add to a contract, never rename or remove. World generation uses `makeRng`, not `Math.random`. No allocation in per-frame hot paths. `node tools/smoke.mjs` must pass. `node tools/shot.mjs <shot>` renders named situations from `src/core/shots.js`.
-Quality levels: `ctx.settings.quality` = low | medium | high | ultra. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
+Quality levels: `ctx.settings.quality` = low | medium | high | ultra. On low, `ctx.pipeline.rich` may add a richer phone picture (src/render/rich.js): `rich.on` is live, `rich.textures` is fixed at launch; scene and triangles stay those of low. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
 
 ## Picture notes for other modules
 
@@ -40,7 +40,7 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Extra events: `player:stance{stance}` `player:slide{active,speed}` `player:mantle{vault,height,duration}` `player:footstep{surface,gait,foot,loudness,sprinting,point}` `player:land{speed,height,surface,damage}` `weapon:lower` `weapon:reloadStage{stage}` `weapon:reloadCancel{committed}` `weapon:reloadEnd` `weapon:firemode{mode}` `weapon:melee{duration}` `melee:hit` `melee:impact` `grenade:pin{fuse}` `grenade:bounce{point,speed,surface}`; `grenade:throw` also has `object body fuse`, `bullet:impact` also has `exit energy weapon`.
 
 ## Opening chase
-`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original.
+`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original. `trim.js` lays small parts and number plates on the pursuers by casting rays at the finished shell; `clutter.js` fills the hold and is merged into the cabin mesh. A car has `out` (bit 0 left, bit 1 right headlamp shot out), `glow` (share of light per headlamp) and part 4, the front bumper.
 - `road.js` path and pooled segments; `cars.js` driving, damage zones, crashes; `van.js`, `mate.js` the van and the companion (Sarcelle); `sound.js`; `index.js` director, gunmen, scripted jolts (`CUES`, by distance), handover.
 - `ctx.chase`: `active` `state` `beat` (= checkpoint 0..2) `progress` `left` (m) `tunnel` 0..1 `van` `mount` `marks` (living gunmen, with `aim`) `cars.list` `stats`; `start(checkpoint)` `skip()` `stop()` `raycast(o,d,max)`.
 - `ctx.player.mount` = `{ position, velocity, yaw, roll, pitch, limit }`, set with `player.mountOn(m)`, cleared by `teleport()`.

@@ -3,7 +3,7 @@ import { prefersTouch } from './touch.js';
 import { WEAPONS } from '../weapons/defs.js';
 // Single source for user settings. Stored under blacktide.settings, mirrored into ctx.settings, applied live.
 const KEY = 'blacktide.settings';
-export const DEFAULTS = { touchInit: false, quality: 'high', renderScale: 1, fov: 97, sensitivity: 1, adsSensitivity: 1, invertY: false, adsToggle: false, crouchToggle: false, autoSprint: false, motionBlur: true, dynamicResolution: true, volume: .8, sfxVolume: 1, musicVolume: .7, crosshair: 'lines', crosshairColor: 'foam', palette: 'default', reducedMotion: false, hudScale: 1, language: 'en', mode: 'holdout', difficulty: 'regular', primary: 'kestrel', secondary: 'marten', tactical: 'c4', slowmo: true, muted: false };
+export const DEFAULTS = { touchInit: false, quality: 'high', renderScale: 1, fov: 97, sensitivity: 1, adsSensitivity: 1, invertY: false, adsToggle: false, crouchToggle: false, autoSprint: false, phoneDetail: 'auto', motionBlur: true, dynamicResolution: true, volume: .8, sfxVolume: 1, musicVolume: .7, crosshair: 'lines', crosshairColor: 'foam', palette: 'default', reducedMotion: false, hudScale: 1, language: 'en', mode: 'holdout', difficulty: 'regular', primary: 'kestrel', secondary: 'marten', tactical: 'c4', slowmo: true, muted: false };
 // Slot two takes a sidearm or a launcher; everything else is a primary.
 export const isSecondary = (d) => !!d?.launcher || /sidearm|pistol/i.test(d?.class || '');
 export const PALETTES = {
@@ -26,6 +26,7 @@ export function createSettings(ctx) {
   const root = document.documentElement; let basePR = 0, applied = s.quality;
   const apply = {
     quality() { ctx.pipeline?.setQuality?.(s.quality); },
+    phoneDetail() { ctx.pipeline?.rich?.choose(); },
     renderScale() { const r = ctx.renderer; if (!r) return; if (ctx.pipeline.setScale) return ctx.pipeline.setScale(s.renderScale); basePR ||= r.getPixelRatio(); const v = basePR * s.renderScale; if (Math.abs(r.getPixelRatio() - v) > .001) { r.setPixelRatio(v); ctx.pipeline.resize(innerWidth, innerHeight); } },
     fov() { ctx.baseFov = 2 * Math.atan(Math.tan(s.fov * Math.PI / 360) * 9 / 16) * 180 / Math.PI; },
     volume() { const a = ctx.audio; if (!a) return; a.setVolume(s.volume); if (a.setBusVolume) { for (const b of ['weapon', 'enemy', 'world', 'foley', 'amb', 'self']) a.setBusVolume(b, s.sfxVolume); a.setBusVolume('music', s.musicVolume); } apply.muted(); },
