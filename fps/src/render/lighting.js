@@ -44,7 +44,7 @@ export async function createLighting(ctx) {
   const inv = new THREE.Quaternion(), m = new THREE.Matrix4(); await stored; const eye = new THREE.Vector3(); let baked = false, scanned = 0;
   const clock = { get value() { return ctx.time || 0; } };
   // Lit see-through surfaces (glass, decals, tarps) must not count as particles in the temporal mask, so they leave alpha alone; skinned bodies do count.
-  const mark = (o, x) => { if (!x?.isMeshStandardMaterial) return; if (o.isSkinnedMesh && !x.defines?.BT_MOVING) { x.defines = { ...x.defines, BT_MOVING: '' }; x.needsUpdate = true; } if (!x.transparent) return; if (x.blending === NormalBlending) { x.blending = CustomBlending; x.blendSrc = x.premultipliedAlpha ? OneFactor : SrcAlphaFactor; x.blendDst = OneMinusSrcAlphaFactor; } else if (x.blending !== CustomBlending) return; x.blendSrcAlpha = ZeroFactor; x.blendDstAlpha = OneFactor; };
+  const mark = (o, x) => { if (!x?.isMeshStandardMaterial) return; if (o.isSkinnedMesh && !x.defines?.BT_MOVING) { x.defines = { ...x.defines, BT_MOVING: '', BT_BODY: '' }; x.needsUpdate = true; } if (!x.transparent) return; if (x.blending === NormalBlending) { x.blending = CustomBlending; x.blendSrc = x.premultipliedAlpha ? OneFactor : SrcAlphaFactor; x.blendDst = OneMinusSrcAlphaFactor; } else if (x.blending !== CustomBlending) return; x.blendSrcAlpha = ZeroFactor; x.blendDstAlpha = OneFactor; };
   const scan = () => { shadeSurroundings(scene, clock); scene.traverse((o) => { if (!o.isMesh) return; if (o.userData.moving) moving(o); for (const x of Array.isArray(o.material) ? o.material : [o.material]) mark(o, x), reflective(x); }); };
   // null outside the night: the dusk volume keeps its two slabs
   const lampList = () => (MOODS[mood].night ? lamps.list : null);
@@ -72,7 +72,7 @@ export async function createLighting(ctx) {
     },
     // Runs between the world pass (fresh sun cascades) and the viewmodel pass.
     beforeView() {
-      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.tier.soft ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
+      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.quality !== 'low' ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
       su.sunMap.value = map.depthTexture; su.casc.value.copy(sun.shadow.getMatrix(0)); su.m.value.copy(ctx.camera.matrixWorld).multiply(c.matrixWorld).multiply(m.copy(c.projectionMatrix).invert());
     } };
   const first = () => { baked = true; seenLamps = ctx.level?.lamps; seenId = ctx.level?.id; api.setMood(forced ?? ctx.level?.mood ?? 'dusk'); lamps.set(ctx.level?.lamps); scan(); const n = bakeName(ctx.level?.id, mood); if (files[n]) api.rebake(false); else fetchBake(n).then(() => api.rebake(false)); };

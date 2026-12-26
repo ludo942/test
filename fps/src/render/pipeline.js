@@ -4,9 +4,11 @@ import { history, shared } from './patch.js';
 import { pass, blit, target } from './fullscreen.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import * as G from './shaders.js';
+import { createRich } from './rich.js';
 
 export const TIERS = {
-  low:    { scale: .75, minScale: .35, restScale: .5, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4 },
+  low:    { scale: .75, minScale: .35, restScale: .5, msaa: 0, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .8 },
+  rich:   { scale: .9, minScale: .75, msaa: 0, shadow: 1536, soft: 1, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: [1, 4], aoPower: 1.8, fogSteps: 8, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .7 }, // low plus screen work, see rich.js
   medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, plan: [1, 2, 1, 2, 1, 2, 1, 4], ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, taps: 24, smaa: true, bloom: 5 },
   high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, plan: [1, 2, 1, 2, 1, 4], ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
   ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
@@ -40,7 +42,7 @@ export async function createPipeline(ctx) {
     history.btHistory.value = rt.hist.texture; history.btHistorySize.value.set(ew, eh, 0, Math.log2(eh) - 3); smaa?.setSize(w, h); age = 0;
   };
   const compile = () => {
-    if (mats) for (const m of Object.values(mats)) m.dispose(); const T = (v = null) => ({ value: v }), ao = tier.ao ?? [1, 2], c = { value: cam }, vc = { value: vcam }, L = {};
+    if (mats) for (const m of Object.values(mats)) m.dispose(); const T = (v = null) => ({ value: v }), ao = tier.ao ?? TIERS.rich.ao, c = { value: cam }, vc = { value: vcam }, L = {};
     mats = {
       ao: pass(G.AO, { tDepth: T(), cam: c, res: T(V2()), radius: T(.8), power: T(1.25), maxDepth: T(120) }, { SLICES: ao[0], STEPS: ao[1] }),
       vao: pass(G.AO, { tDepth: T(), cam: vc, res: T(V2()), radius: T(.045), power: T(1.5), maxDepth: T(3) }, { SLICES: 2, STEPS: 4 }),
@@ -58,7 +60,8 @@ export async function createPipeline(ctx) {
     };
     if (tier.smaa) { smaa ??= new SMAAPass(); smaa.setSize(Math.max(w, 1), Math.max(h, 1)); }
   };
-  const setQuality = (name) => { if (!TIERS[name]) name = 'high'; if (name === q) return; q = name; tier = TIERS[q]; scale = tier.scale; shared.btSun.value[3] = tier.soft; compile(); if (W > 1) allocate(); };
+  const pick = () => (q === 'low' && rich.on ? TIERS.rich : TIERS[q]), swap = () => { const t = pick(); if (t === tier) return; tier = t; scale = t.scale; shared.btSun.value[3] = t.soft; if (W > 1) allocate(); }, rich = createRich(ctx, { phone, apply: () => swap() }); // same programs either way: only targets change
+  const setQuality = (name) => { if (!TIERS[name] || name === 'rich') name = 'high'; if (name === q) return; q = name; tier = pick(); scale = tier.scale; shared.btSun.value[3] = tier.soft; compile(); if (W > 1) allocate(); };
   setQuality(ctx.settings.quality);
 
   // A magnified optic shows the world through a depth-only disc in the viewmodel: that disc stays sharp, everything around it goes soft.
@@ -88,7 +91,7 @@ export async function createPipeline(ctx) {
     renderer.setRenderTarget(rt.world); renderer.clear(); renderer.render(ctx.scene, ctx.camera); m4.multiplyMatrices(P, ctx.camera.matrixWorldInverse).invert(); P.copy(keepP); ctx.camera.projectionMatrixInverse.copy(keepI); shared.btCover.value.fill(1);
     const L = ctx.lighting, map = L.sun.shadow.map?.depthTexture ?? null; for (let i = 0; i < 3; i++) casc[i].copy(L.sun.shadow.getMatrix(i)); const D = rt.world.depthTexture, m = mats;
     // the AO target always carries linear depth because fog upsampling is guided by it
-    m.ao.uniforms.tDepth.value = D; m.ao.uniforms.res.value.set(rt.aw, rt.ah); m.ao.uniforms.maxDepth.value = tier.ao ? 120 : 0; blit(renderer, m.ao, rt.ao);
+    m.ao.uniforms.tDepth.value = D; m.ao.uniforms.res.value.set(rt.aw, rt.ah); m.ao.uniforms.power.value = tier.aoPower ?? 1.25; m.ao.uniforms.maxDepth.value = tier.ao ? 120 : 0; blit(renderer, m.ao, rt.ao);
     if (tier.ao) { blur(m.blurA, rt.ao, rt.ao2, rt.ao, rt.aw, rt.ah); }
     const f = m.fog.uniforms; f.tDepth.value = D; f.camWorld.value.copy(ctx.camera.matrixWorld); f.sunMap.value = map; f.sunDir.value.copy(L.sunDirection); f.sunColor.value.copy(L.sun.color).multiplyScalar(L.sun.intensity * api.fog.sun); f.fog.value.set(api.fog.density, 1 / api.fog.height, 110, api.fog.anisotropy); f.indoor.value = api.fog.indoor; f.ambient.value.copy(api.fog.ambient); blit(renderer, m.fog, rt.fog); blur(m.blurF, rt.fog, rt.fog2, rt.ao, rt.aw, rt.ah);
     const c = m.comp.uniforms; c.tDepth.value = D; c.tColor.value = rt.world.texture; c.tAO.value = rt.ao.texture; c.tFog.value = rt.fog.texture; c.on.value.set(tier.ao ? 1 : 0, api.fog.density > 0 ? 1 : 0, 0, 0); c.camWorld.value.copy(ctx.camera.matrixWorld); c.sunMap.value = map; c.lowRes.value.set(rt.aw, rt.ah);
@@ -99,7 +102,7 @@ export async function createPipeline(ctx) {
 
   const api = { renderer, converge: 4, grade: { ev: [1.18, .42, .8, 6.5], bloom: .055, vignette: .42, night: 0, toe: 0 },
     // How the static world slides past a camera that stands still (road treadmill), m/s. Keeps temporal accumulation honest.
-    worldVelocity: new THREE.Vector3(), rush: { x: .5, y: .5, amount: 0 }, setQuality, get quality() { return q; }, get tier() { return tier; }, get scale() { return scale; }, get gpuMs() { return timer.ms; }, effects: fx,
+    worldVelocity: new THREE.Vector3(), rush: { x: .5, y: .5, amount: 0 }, setQuality, get quality() { return q; }, get tier() { return tier; }, rich, get scale() { return scale; }, get gpuMs() { return timer.ms; }, effects: fx,
     // Tunable at runtime. dof distances are metres in front of the eye: fully soft at near, sharp from focus on.
     dof: { near: .07, focus: .16, size: 15, amount: 1 }, fog: { density: .0018, height: 13, sun: .5, indoor: 8, anisotropy: .72, ambient: new THREE.Color(.26, .30, .37) },
     // A flash is a lift of exposure (.42 = half a stop at most), gone in a quarter of a second. It never adds light to black.
@@ -108,8 +111,8 @@ export async function createPipeline(ctx) {
     addHeatShimmer(p, radius = 1, strength = 1, life = 1) { let e = heat[0]; for (const x of heat) if (x.s <= 0) { e = x; break; } else if (!x.hold && x.life < e.life) e = x; e.p.copy(p); e.r = radius; e.s = strength; e.life = e.max = life || 1; e.hold = !life; return { stop() { e.hold = false; } }; },
     resize(x, y) { renderer.setSize(x, y, false); renderer.getDrawingBufferSize(V); if (V.x === W && V.y === H && rt) return; W = V.x; H = V.y; allocate(); },
     render(dt = 1 / 60) {
-      if (ctx.settings.quality !== q) { if (TIERS[ctx.settings.quality]) setQuality(ctx.settings.quality); else ctx.settings.quality = q; }
-      adapt(); timer.begin(); renderer.info.reset(); const { camera, viewCamera, lighting, player } = ctx, m = mats, shadow = lighting.sun.shadow; time += dt; seed = ctx.headless ? .37 : (seed + .618) % 1; shadow.setSize(tier.shadow); shadow.plan = tier.plan; step = dt;
+      if (ctx.settings.quality !== q) { if (TIERS[ctx.settings.quality] && ctx.settings.quality !== 'rich') setQuality(ctx.settings.quality); else ctx.settings.quality = q; }
+      rich.frame(scale > tier.scale - .01); adapt(); timer.begin(); renderer.info.reset(); const { camera, viewCamera, lighting, player } = ctx, m = mats, shadow = lighting.sun.shadow; time += dt; seed = ctx.headless ? .37 : (seed + .618) % 1; shadow.setSize(tier.shadow); shadow.plan = tier.plan; step = dt;
       camera.updateMatrixWorld(); vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); pos.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(dir); linear(cam, camera); linear(vcam, viewCamera);
       const cut = snap > 0 || pos.distanceToSquared(prevPos) > 4 || dir.dot(prevDir) < .8; if (cut) { snap = Math.max(snap, 1); shadow.invalidate(); age = 0; }
       if (cut) { history.btHistorySize.value.z = 0; for (let i = ctx.headless ? api.converge : tier.ssr ? 1 : 0; i > 0; i--) worldPass(); renderer.info.reset(); } // seed reflections and anti-aliasing after a teleport
@@ -127,12 +130,12 @@ export async function createPipeline(ctx) {
       for (let i = 0; i < heat.length; i++) { const x = heat[i], o = heatU[i]; o.w = 0; if (x.s <= 0) continue; if (!x.hold) { x.life -= dt; if (x.life <= 0) { x.s = 0; continue; } } tmp.set(x.p.x, x.p.y, x.p.z, 1).applyMatrix4(vp); if (tmp.w > .3) o.set(tmp.x / tmp.w * .5 + .5, tmp.y / tmp.w * .5 + .5, x.r / (tmp.w * 2 * cam.w), x.s * (x.hold ? 1 : x.life / x.max) * Math.min(1, 14 / tmp.w)); }
       const g = m.grade.uniforms; g.t.value = src.texture; g.bloom.value = rt.up[0].texture; g.tExp.value = exposureRt[flip].texture; g.res.value.set(w, h); g.time.value = time; g.night.value = api.grade.night; g.bloomAmt.value = api.grade.bloom; g.vignette.value = api.grade.vignette; g.hurt.value = fx.hurt * (.88 + .12 * Math.sin(time * 6.5)); g.pulse.value = fx.pulse; g.dead.value = fx.dead; g.flash.value = Math.min(.42, fx.flash); g.toe.value = api.grade.toe; blit(renderer, m.grade, rt.ldr);
       let last = rt.ldr; if (q === 'low' && ctx.settings.taa !== false) last = rt.ldr; else if (tier.smaa) { smaa.renderToScreen = false; smaa.render(renderer, rt.aa, rt.ldr); last = rt.aa; } else { m.fxaa.uniforms.tDiffuse.value = last.texture; m.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); blit(renderer, m.fxaa, rt.aa); last = rt.aa; }
-      const o = m.out.uniforms; o.t.value = last.texture; o.src.value.set(w, h); o.dst.value.set(W, H); o.sharpen.value = ctx.settings.sharpening ?? .55; o.grain.value = ctx.settings.filmGrain ?? .02; o.seed.value = seed; blit(renderer, m.out, null);
+      const o = m.out.uniforms; o.t.value = last.texture; o.src.value.set(w, h); o.dst.value.set(W, H); o.sharpen.value = ctx.settings.sharpening ?? tier.sharpen ?? .55; o.grain.value = ctx.settings.filmGrain ?? .02; o.seed.value = seed; blit(renderer, m.out, null);
       prevVP.copy(vp); prevPos.copy(pos); prevDir.copy(dir); if (snap > 0) snap--; timer.end();
     },
     // Compiles every program the match can need while the loading screen is still up. `begin` lets the driver work in parallel; `finish` draws once with nothing culled so depth variants and textures are resident too.
     warm: { begin() { ctx.lighting.refreshReflections(); renderer.setRenderTarget(rt.world); renderer.compile(ctx.scene, ctx.camera); renderer.setRenderTarget(rt.view); renderer.compile(ctx.viewScene, ctx.viewCamera); renderer.setRenderTarget(null); },
-      finish() { const back = []; for (const s of [ctx.scene, ctx.viewScene]) s.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints)) { o.frustumCulled = false; back.push(o); } }); try { snap = 2; api.render(1 / 60); if (rt.lens) { blit(renderer, mats.lens, rt.lens); blit(renderer, mats.defocus, rt.scene); } } finally { for (const o of back) o.frustumCulled = true; } snap = 2; } },
+      finish() { const back = []; for (const s of [ctx.scene, ctx.viewScene]) s.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints)) { o.frustumCulled = false; back.push(o); } }); try { snap = 2; api.render(1 / 60); if (rt.lens) { blit(renderer, mats.lens, rt.lens); blit(renderer, mats.defocus, rt.scene); } if (q === 'low') blur(mats.blurA, rt.ao, rt.fog2, rt.ao, rt.aw, rt.ah); } finally { for (const o of back) o.frustumCulled = true; } snap = 2; } },
     readExposure() { const b = new Uint16Array(4); renderer.readRenderTargetPixels(exposureRt[flip], 0, 0, 1, 1, b); return THREE.DataUtils.fromHalfFloat(b[0]); },
     dispose() { freeTargets(); for (const x of Object.values(mats)) x.dispose(); for (const x of exposureRt) x.dispose(); smaa?.dispose(); black.dispose(); renderer.dispose(); } };
   const V = new THREE.Vector2(), warm = ctx.params?.has('warm') || !ctx.headless;
