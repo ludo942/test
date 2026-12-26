@@ -9,26 +9,26 @@ const X = .94, Y0 = .76, TOP = 2.5, Z0 = -.8, Z1 = 2.93, HATCH = [.5, 1.6, 1.38,
 const LAMP = 150, FLASH = .16, FADE = 15, CASES = 10, HOLES = 6, HOLE_EVERY = 14;                       // strength of the lamps and of a shot, how fast a flash dies, rolling cases, bullet holes and seconds between them
 const STEEL = 0x34383b, DARK = 0x0f1113, WEB = 0x3a3324, BRASS = 0x8a6630;
 const HOLE_AT = [[1, 1.88, 2.38], [-1, 2.2, 2.02], [1, 1.62, 1.92], [-1, 1.7, 2.45], [-1, 1.95, 1.85], [1, 2.24, 2.12]];   // side, height, distance along the hold
-const ARCH = [1.6, 2.32, .625], DEEP = .34, SHINE = .8;                 // wheel arches: from, to, inner side. DEEP: how dark the far end gets. SHINE: share of the surroundings that the fit-out reflects
+const ARCH = [1.6, 2.32, .625], DEEP = .34, SHINE = .8, REST = .30, SWEEP = .3, BETWEEN = .3;                 // wheel arches: from, to, inner side. DEEP: how dark the far end gets. SHINE: share of the surroundings that the fit-out reflects. REST, SWEEP: how much it keeps of the standing light and of a passing lamp, BETWEEN: what is left of that lamp until the next one; the pursuers outside must stay brighter
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a);
 
-export const CABIN = { uToVan: { value: new THREE.Matrix4() }, uLampAt: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLampHue: { value: new THREE.Color(1, .6, .3) }, uMuzzle: { value: new THREE.Vector4() } };
-const GLSL = `uniform mat4 uToVan; uniform vec4 uLampAt[2]; uniform vec3 uLampHue; uniform vec4 uMuzzle;
+export const CABIN = { uToVan: { value: new THREE.Matrix4() }, uLampAt: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLampHue: { value: new THREE.Color(1, .6, .3) }, uMuzzle: { value: new THREE.Vector4() }, uPass: { value: 0 } };
+const GLSL = `uniform mat4 uToVan; uniform vec4 uLampAt[2]; uniform vec3 uLampHue; uniform vec4 uMuzzle; uniform float uPass;
 float cBox(vec2 h, vec4 r, float s) { return smoothstep(r.x - s, r.x + s, h.x) * (1. - smoothstep(r.y - s, r.y + s, h.x)) * smoothstep(r.z - s, r.z + s, h.y) * (1. - smoothstep(r.w - s, r.w + s, h.y)); }
-vec3 cabinLight(vec3 p, vec3 n) {
+vec3 cabinLight(vec3 p, vec3 n, float k) {
   vec3 c = vec3(0.); for (int i = 0; i < 2; i++) { vec3 d = uLampAt[i].xyz - p; float r = length(d); d /= r; float nl = dot(n, d); if (nl <= 0. || uLampAt[i].w <= 0.) continue; float w = step(2.9, p.z);
     if (d.z > .03) { float t = (2.95 - p.z) / d.z; vec3 h = p + d * t; w = max(w, cBox(h.xy, vec4(-.95, .95, .74, 2.46), .03 + .02 * t)); }
     if (abs(d.x) > .03) { float t = (sign(d.x) * 1.05 - p.x) / d.x; vec3 h = p + d * t; if (t > 0.) w = max(w, cBox(h.zy, vec4(.56, 1.54, 1.43, 1.97), .02 + .015 * t)); }
-    c += uLampHue * uLampAt[i].w * nl * w / (r * r); }
+    c += uLampHue * uLampAt[i].w * nl * w / (r * r); } c *= k;
   if (uMuzzle.w > .001) { vec3 d = uMuzzle.xyz - p; float q = dot(d, d); c += vec3(1., .6, .28) * uMuzzle.w * (.2 + .8 * max(0., dot(n, d) / sqrt(q))) / (.12 + q); } return c; }
 `;
-// deep: how dark the far end of the hold gets for this material (1 leaves it alone)
-export function cabinLight(m, deep = 1) {
+// deep: how dark the far end of the hold gets for this material (1 leaves it alone). rest: share it keeps of the light that is always there. sweep: share of a passing street lamp, which fades away from the doorway.
+export function cabinLight(m, deep = 1, rest = 1, sweep = 1) {
   const prev = m.onBeforeCompile, was = m.customProgramCacheKey.call(m);
   m.onBeforeCompile = function (s, r) {
     prev.call(this, s, r); Object.assign(s.uniforms, CABIN); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}`)
-      .replace('#include <opaque_fragment>', `{ vec3 cp = (uToVan * vec4(-vViewPosition, 1.)).xyz, cn = normalize(mat3(uToVan) * normal); outgoingLight *= mix(${deep.toFixed(2)}, 1., smoothstep(.4, 2.9, cp.z)); outgoingLight += diffuseColor.rgb * cabinLight(cp, cn); }\n#include <opaque_fragment>`);
-  }; m.customProgramCacheKey = () => `${was}|cabin${deep}`; return m;
+      .replace('#include <opaque_fragment>', `{ vec3 cp = (uToVan * vec4(-vViewPosition, 1.)).xyz, cn = normalize(mat3(uToVan) * normal); outgoingLight *= ${rest.toFixed(2)} * mix(${deep.toFixed(2)}, 1., smoothstep(.4, 2.9, cp.z)); outgoingLight += diffuseColor.rgb * ${sweep < 1 ? `cabinLight(cp, cn, ${sweep.toFixed(2)} * mix(.3, 1., smoothstep(1.7, 2.8, cp.z)) * mix(${BETWEEN}, 1., uPass))` : 'cabinLight(cp, cn, 1.)'}; }\n#include <opaque_fragment>`);
+  }; m.customProgramCacheKey = () => `${was}|cabin${deep},${rest},${sweep}`; return m;
 }
 
 const files = import.meta.glob('./assets/hold*.{bin,webp}', { query: '?url', import: 'default', eager: true });
@@ -76,9 +76,9 @@ if (kd < 5) diffuseColor.rgb *= 1. - .5 * smoothstep(2.2, 2.5, vIn.y) * step(.5,
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rgh;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mtl;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (kd == 7) { totalEmissiveRadiance += diffuseColor.rgb * 1.1; } if (kd == 6) totalEmissiveRadiance += diffuseColor.rgb * uSun.y * .5; if (kd == 5) { diffuseColor.rgb = vec3(0.); totalEmissiveRadiance += vec3(.55, .62, .8) * uSun.x + vec3(1., .62, .3) * uSun.y * 3.; }');
   };
-  mat.customProgramCacheKey = () => 'cabin'; cabinLight(mat, DEEP);
+  mat.customProgramCacheKey = () => 'cabin'; cabinLight(mat, DEEP, REST, SWEEP);
   const mesh = new THREE.Mesh(geo, mat); mesh.name = 'cabin';
-  const { geometry: hg, map, normalMap, orm } = ctx.carModels.hold, hm = cabinLight(new THREE.MeshStandardMaterial({ name: 'hold', map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: SHINE }), DEEP), hold = new THREE.Mesh(hg, hm); hold.name = 'hold';
+  const { geometry: hg, map, normalMap, orm } = ctx.carModels.hold, hm = cabinLight(new THREE.MeshStandardMaterial({ name: 'hold', map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: SHINE }), DEEP, REST, SWEEP), hold = new THREE.Mesh(hg, hm); hold.name = 'hold';
   // soft things, premultiplied: colour adds light, alpha takes it away
   const P = [], A = [], C = [], I = [], quad = (pts, uv, k) => { const b = P.length / 3; pts.forEach((p, i) => { P.push(...p); A.push(...uv[i]); C.push(...k); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }, UV = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const shade = (x, z, w, l, k) => quad([[x - w, Y0 + .008, z - l], [x - w, Y0 + .008, z + l], [x + w, Y0 + .008, z + l], [x + w, Y0 + .008, z - l]], UV, [0, k]);
@@ -103,7 +103,7 @@ if (kd < 5) diffuseColor.rgb *= 1. - .5 * smoothstep(2.2, 2.5, vIn.y) * step(.5,
     // van: pose and motion; row: the two lamp rows in use; phase: metres to the first lamp behind the van
     update(dt, van, rows, phase, gap, gain) {
       inv.copy(van.mat).invert(); CABIN.uToVan.value.multiplyMatrices(inv, ctx.camera.matrixWorld); const m = CABIN.uMuzzle.value; m.w *= Math.exp(-FADE * dt); if (m.w < .002) m.w = 0; let sun = 0;
-      for (let i = 0; i < 2; i++) { const z = phase + i * gap, w = rows[0], L = CABIN.uLampAt.value[i]; L.set(w.at - van.x, w.y - .1, z, LAMP * w.intensity / 230 * gain * (i ? 1 : 1)); sun = Math.max(sun, Math.max(0, 1 - Math.abs(z - 4) / 7)); } u.uSun.value.set(.5, sun * gain);
+      for (let i = 0; i < 2; i++) { const z = phase + i * gap, w = rows[0], L = CABIN.uLampAt.value[i]; L.set(w.at - van.x, w.y - .1, z, LAMP * w.intensity / 230 * gain * (i ? 1 : 1)); sun = Math.max(sun, Math.max(0, 1 - Math.abs(z - 4) / 7)); } u.uSun.value.set(.5, sun * gain); CABIN.uPass.value = sun * sun * (3 - 2 * sun);
       const ax = -van.wr * 3 - van.roll * 9.8 - van.vx * .4, az = van.pitch * 9.8; for (const [k, v, t] of [['a', 'va', clamp(-van.roll * 1.2 - van.wr * .5, -.6, .6)], ['b', 'vb', clamp(van.pitch * 2 + van.wh * .06, -.4, .4)]]) { strap[v] += ((t - strap[k]) * 24 - strap[v] * 1.3) * dt; strap[k] = clamp(strap[k] + strap[v] * dt, -.7, .7); } u.uStrap.value.set(strap.a, strap.b);
       cases.forEach((c, i) => { if (c.z < -5) return; const across = Math.cos(c.yaw), e = Math.exp(-(1.1 + 2 * Math.abs(across)) * dt); c.vx = (c.vx + ax * dt * .7) * e; c.vz = (c.vz + (az + rnd(-.5, .5)) * dt) * e; c.x += c.vx * dt; c.z += c.vz * dt; const side = c.z > ARCH[0] && c.z < ARCH[1] ? ARCH[2] : .88; if (Math.abs(c.x) > side) { c.x = Math.sign(c.x) * side; c.vx *= -.35; } if (c.z > 1.7 && c.x < CROWD) { c.x = CROWD; c.vx = Math.abs(c.vx) * .3; } if (c.z < .5) { c.z = .5; c.vz *= -.3; } c.roll += (c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw)) * dt / .0065; c.yaw += (c.vx - c.vz) * dt * 1.4; if (c.z > 3) c.z = -9; u.uCase.value[i].set(c.x, c.z, c.yaw, c.roll); });
       for (let i = 0; i < CASES; i++) if (cases[i].z < -5) u.uCase.value[i].y = -9;
