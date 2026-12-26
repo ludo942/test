@@ -56,6 +56,7 @@ export function createSky(renderer) {
       void main() { vec3 d = normalize( vDir ), c = skyColor( vec3( d.x, max( d.y, 0.0 ), d.z ) ); float m = dot( d, sunDir );
         if ( night > 0.5 ) { float r = acos( clamp( m, -1.0, 1.0 ) ) / 0.017; vec3 mx = normalize( cross( vec3( 0.0, 1.0, 0.0 ), sunDir ) ), my = cross( sunDir, mx ); vec2 q = vec2( dot( d, mx ), dot( d, my ) ) / 0.017; float sea = 0.72 + 0.28 * sin( q.x * 3.1 + 1.0 ) * sin( q.y * 2.7 + q.x * 1.3 ); c += disc * smoothstep( 1.0, 0.93, r ) * vec3( 1.7, 1.75, 1.8 ) * sea; } else c += disc * sunTint * ( 900.0 * smoothstep( 0.99996, 0.999975, m ) + 3.0 * pow( max( m, 0.0 ), 1800.0 ) );
         float g = smoothstep( 0.0, -0.05, d.y ); o = vec4( mix( min( c, vec3( 900.0 ) ), mix( c, ground, disc > 0.5 ? 0.0 : 1.0 ), g ), 1.0 ); }` });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), material); mesh.frustumCulled = false; mesh.renderOrder = 1000; mesh.name = 'sky';
+  // turned off the axes: with a straight box, a level camera at exactly 45 degrees has its corners on w = 0 and the sky lands in front of the world
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2).rotateX(.37).rotateY(.2137).rotateZ(.119), material); mesh.frustumCulled = false; mesh.renderOrder = 1000; mesh.name = 'sky';
   return { mesh, uniforms, sunColor, lut };
 }
