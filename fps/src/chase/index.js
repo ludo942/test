@@ -3,7 +3,8 @@ import { createKit } from '../world/common.js';
 import { createRoad, inTunnel, kindAt, BEATS, START, STOP, SEG, RAMP } from './road.js';
 import { createCars, KINDS } from './cars.js';
 import { buildVan, VAN } from './van.js';
-import { createMate } from './mate.js';
+import { createMate, loadMate } from './mate.js';
+import { loadVehicles } from '../vehicles/models.js';
 import { createChaseSound } from './sound.js';
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
@@ -18,6 +19,7 @@ const PLAN = [
   { list: ['suv', 'moto', 'hatch', 'moto', 'sedan', 'moto'], want: (k) => k < .16 ? 1 : k < .6 ? 2 : 3, every: 4.6 },
 ];
 
+export async function loadChaseModels(ctx) { const [cars, mate] = await Promise.all([loadVehicles(ctx, [...Object.keys(KINDS), 'street']), loadMate(ctx)]); cars.mate = mate; return cars; }
 export function createChase(ctx) {
   const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], hidden = new Set(), tokens = 0, bossDone = false, tick = 0;
   const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, freeAt = 0, bump = null, crashed = false, limp = 0;
@@ -49,7 +51,7 @@ export function createChase(ctx) {
     stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
     // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
-    dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); api.loaded = false; road = cars = body = null; },
+    dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); for (const k in ctx.carModels) { const m = ctx.carModels[k], q = m.material || m; for (const n of ['map', 'normalMap', 'aoMap', 'orm']) q[n]?.dispose?.(); } api.loaded = false; road = cars = body = null; },
   };
 
   function drive(dt) {
