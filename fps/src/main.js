@@ -15,7 +15,7 @@ import { createAudio } from './audio/index.js';
 import { createUI } from './ui/index.js';
 import { createMatch } from './game/match.js';
 import { createCinematics } from './cinematics/index.js';
-import { createChase } from './chase/index.js';
+import { createChase, loadChaseModels } from './chase/index.js';
 import { createVehicles } from './vehicles/index.js';
 
 const params = new URLSearchParams(location.search);
@@ -40,7 +40,7 @@ async function boot() {
   ctx.physics = await createPhysics();                await step('materials');
   ctx.materials = await createMaterials(ctx);         await step('lighting');
   ctx.lighting = await createLighting(ctx);           await step('world');
-  ctx.level = await createLevel(ctx);                 ctx.physics.world.step(); await step('navigation');
+  ctx.carModels = await loadChaseModels(ctx); ctx.level = await createLevel(ctx);                 ctx.physics.world.step(); await step('navigation');
   ctx.nav = await createNav(ctx);                     await step('audio');
   ctx.audio = await createAudio(ctx);                 await step('effects');
   ctx.fx = await createFx(ctx);                       await step('player');
