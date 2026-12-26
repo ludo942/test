@@ -3,6 +3,7 @@ import { CascadedSun } from './sun.js';
 import { createSky } from './sky.js';
 import { MOODS } from './mood.js';
 import { createLamps } from './lamps.js';
+import { createGround } from './ground.js';
 import { createMotion } from './motion.js';
 import { bakeAmbient, applyAmbient, loadAmbient, sampleAmbient } from './ambient.js';
 import { blit, pass, target } from './fullscreen.js';
@@ -50,8 +51,8 @@ export async function createLighting(ctx) {
   const lampList = () => (MOODS[mood].night ? lamps.list : null);
   const movers = new Map(), moving = (o) => { const one = (m) => { if (!m?.isMeshStandardMaterial || m.defines?.BT_MOVING !== undefined) return m; let c = movers.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.defines = { ...m.defines, BT_MOVING: '' }; movers.set(m, c); } return c; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); };
   const reflective = (x) => { if (x?.userData && (x.userData.reflective || (x.userData.reflective !== false && /asphalt|puddle|water|wet|ground|tarmac/i.test(x.name)))) enableReflections(x); };
-  const lamps = createLamps(ctx), motion = createMotion(ctx), night = shared.btNight.value, chase = { speed: 0, spray: 0, ground: 0, tunnel: 0, velocity: new THREE.Vector3() }; let mood = 'dusk', seenLamps = null, seenId = null;
-  const api = { lamps, moods: MOODS, chase, get mood() { return mood; }, sun, sunDirection: dir, viewSun: vsun, sky: sky.mesh, skyUniforms: sky.uniforms, sunColor, environment: env.texture, viewRim: 2.2, viewFill: 1.8, viewEnv: 1.35,
+  const lamps = createLamps(ctx), motion = createMotion(ctx), blobs = createGround(ctx), night = shared.btNight.value, chase = { speed: 0, spray: 0, ground: 0, tunnel: 0, velocity: new THREE.Vector3() }; let mood = 'dusk', seenLamps = null, seenId = null;
+  const api = { lamps, blobs, moods: MOODS, chase, get mood() { return mood; }, sun, sunDirection: dir, viewSun: vsun, sky: sky.mesh, skyUniforms: sky.uniforms, sunColor, environment: env.texture, viewRim: 2.2, viewFill: 1.8, viewEnv: 1.35,
     // Call after large static geometry changes; costs a few hundred milliseconds.
     rebake(force = true) { const b = ctx.level?.bounds ?? new THREE.Box3(new THREE.Vector3(-50, 0, -40), new THREE.Vector3(50, 20, 40)); sun.shadow.bounds.copy(b).expandByScalar(2); sun.shadow.bounds.max.y = Math.max(b.max.y, 22); sun.shadow.invalidate(); api.ambient = (!force && applyAmbient(ctx, files[bakeName(ctx.level?.id, mood)]?.data, lampList())) || bakeAmbient(ctx, sun, b, ctx.settings.quality === 'low' && !force ? 12 : undefined, lampList(), force || ctx.settings.quality !== 'low'); },
     // Switches sky, key light, fog, exposure and grade at once. Call mapChanged() instead when the level itself was replaced.
@@ -59,7 +60,7 @@ export async function createLighting(ctx) {
       const u = sky.uniforms; u.sunDir.value = dir; u.sunTint.value.copy(sunColor); u.night.value = m.night; u.ground.value.setRGB(...(m.night ? [.022, .020, .022] : [.17, .145, .12])); const e = capture(name); scene.environment = viewScene.environment = e.texture; api.environment = e.texture;
       const p = ctx.pipeline, { ambient, ...f } = m.fog; Object.assign(p.fog, f); p.fog.ambient.setRGB(...ambient); Object.assign(p.grade, { ev: m.ev, bloom: m.bloom, vignette: m.vignette, night: m.night, toe: m.toe }); night[0] = m.night; night[2] = m.streaks; shared.btCount.value[3] = m.rim; api.viewRim = m.view.rim; api.viewFill = m.view.fill; api.viewEnv = m.view.env; rim.color.setHex(m.view.rimColor); fill.color.setHex(m.view.fillColor); sun.shadow.invalidate(); p.snapExposure(); },
     // After ctx.level was swapped without a page reload: adopts its mood and lamps, rescans materials, loads its bake (or bakes live). Await it behind the fade.
-    async mapChanged() { const L = ctx.level; seenLamps = L?.lamps; seenId = L?.id; api.setMood(forced ?? L?.mood ?? 'dusk'); lamps.set(L?.lamps); scan(); await fetchBake(bakeName(L?.id, mood)); api.rebake(false); ctx.pipeline.snapExposure(); return api.ambient; },
+    async mapChanged() { const L = ctx.level; seenLamps = L?.lamps; seenId = L?.id; api.setMood(forced ?? L?.mood ?? 'dusk'); lamps.set(L?.lamps); blobs.set(L, lamps.list); scan(); await fetchBake(bakeName(L?.id, mood)); api.rebake(false); ctx.pipeline.snapExposure(); return api.ambient; },
     refreshReflections: scan,
     update() {
       if (!baked && ctx.ready) first(); else if (baked && ctx.level && (ctx.level.lamps !== seenLamps || ctx.level.id !== seenId || (forced ?? ctx.level.mood ?? 'dusk') !== mood)) api.mapChanged();
@@ -68,14 +69,14 @@ export async function createLighting(ctx) {
       const a = sampleAmbient(eye.setFromMatrixPosition(ctx.camera.matrixWorld)), k = 1 - Math.exp(-6 * (ctx.dt || 1 / 60)); openness += (Math.min(1, a[0] * 1.25) - openness) * k; bounce += (Math.min(1, (a[1] + a[2] + a[3]) * .5) - bounce) * k;
       rim.intensity = api.viewRim * (.12 + .88 * openness); fill.intensity = api.viewFill * (.15 * openness + bounce); fill.position.set(-dir.x, -.35, -dir.z).applyQuaternion(inv); viewScene.environmentIntensity = api.viewEnv;
       vsun.target.position.set(0, -.08, -.34); vsun.position.copy(dir).applyQuaternion(inv).multiplyScalar(2.5).add(vsun.target.position);
-      night[3] = 1 - chase.tunnel; lamps.update(ctx.dt || 1 / 60, MOODS[mood].night, ctx.settings.quality === 'low'); motion.update(ctx.dt || 0, chase); if (ctx.pipeline) { ctx.pipeline.worldVelocity.copy(chase.velocity); ctx.pipeline.rush.amount = ctx.settings.reducedMotion ? 0 : chase.speed; }
+      night[3] = 1 - chase.tunnel; lamps.update(ctx.dt || 1 / 60, MOODS[mood].night, ctx.settings.quality === 'low'); motion.update(ctx.dt || 0, chase); blobs.update(MOODS[mood].night * (1 - chase.tunnel)); if (ctx.pipeline) { ctx.pipeline.worldVelocity.copy(chase.velocity); ctx.pipeline.rush.amount = ctx.settings.reducedMotion ? 0 : chase.speed; }
     },
     // Runs between the world pass (fresh sun cascades) and the viewmodel pass.
     beforeView() {
       const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.quality !== 'low' ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
       su.sunMap.value = map.depthTexture; su.casc.value.copy(sun.shadow.getMatrix(0)); su.m.value.copy(ctx.camera.matrixWorld).multiply(c.matrixWorld).multiply(m.copy(c.projectionMatrix).invert());
     } };
-  const first = () => { baked = true; seenLamps = ctx.level?.lamps; seenId = ctx.level?.id; api.setMood(forced ?? ctx.level?.mood ?? 'dusk'); lamps.set(ctx.level?.lamps); scan(); const n = bakeName(ctx.level?.id, mood); if (files[n]) api.rebake(false); else fetchBake(n).then(() => api.rebake(false)); };
+  const first = () => { baked = true; seenLamps = ctx.level?.lamps; seenId = ctx.level?.id; api.setMood(forced ?? ctx.level?.mood ?? 'dusk'); lamps.set(ctx.level?.lamps); blobs.set(ctx.level, lamps.list); scan(); const n = bakeName(ctx.level?.id, mood); if (files[n]) api.rebake(false); else fetchBake(n).then(() => api.rebake(false)); };
   events.on('load:done', () => { if (!baked) first(); });
   return api;
 }

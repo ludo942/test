@@ -60,6 +60,12 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 
 Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
 
+### Scanned surfaces and rooms (Paris page)
+- `public/assets/textures/*.webp` holds seven sets composed from CC0 scans (`src/materials/build/scans.py SRC OUT [names]`, sources in CREDITS.md): road, setts, slab, ashlar, bark, cast, burlap. `NAME_c` is colour; `NAME_d` is grey, slopes x and y above, roughness, occlusion and height below. `SETS[..].scan` in `src/materials/manifest.js` binds them. They load only when the map is `paris` (the chase included); `?scans=0` falls back to the painted sets.
+- `src/world/kit/rooms.js` draws residential, office and foyer rooms behind lit window panes; `pane(b, cell, p, off)` in `kit/haussmann.js` picks the room.
+- Paris vehicles are the `PARK` list in `src/world/maps/paris.js`; `src/world/kit/sight.js` keeps only the instances in view (houses in `MASS` hide them). `level.blobs` is filled by `Builder.blob(x, y, z, w, l, dark, ry)` inside the props.
+- `archPrim` and `stripPrim` (`kit/haussmann.js`) use `{ uv: 'keep' }`, so stone joints follow the arch or the moulding.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.
@@ -69,6 +75,9 @@ Street detail between ankle and arm's reach (shop doors, handles, letter boxes, 
 - Endless lamps: `const r = ctx.lighting.lamps.setRhythm({ origin, axis, spacing, offset, rows: [{ x, y, color, intensity, range }] })`, at most two rows; move `r.offset` with the road and fade with `r.gain`; `setRhythm(null)` ends it.
 - `ctx.lighting.chase = { speed 0..1, spray 0..1, ground (road height), tunnel 0..1, velocity (Vector3) }`. `velocity` is how the static world slides past a still camera in m/s; it must be set on a treadmill, or temporal smoothing ghosts. Set everything back to 0 afterwards. `ctx.pipeline.rush.x/y` is the vanishing point of the edge smear in screen units.
 - `mesh.userData.moving = true` before `mapChanged()` marks rigid movers (cars): no temporal ghosting, and a night rim light. Skinned meshes have both already.
+- Soft contact shadows: give the level `blobs = [{ x, y, z, w, l, yaw, dark }]`, one entry per thing standing on the ground (each leg, tyre, bag heap, bin, crate). `y` is the height of the surface it stands on, `w` and `l` the full size of the dark patch in metres along local x and z (about 1.3 times the footprint; the edge fades by itself), `yaw` in radians, `dark` 0..0.92 (default 0.6; .8 under a tyre or a sill, .4 under something thin or raised). Everything is drawn in one call, together with the warm pools under street lamps, so use many small ones: up to 1300 per level, only those within 60 m show. Put them in when the level is built; the renderer notices a new `level.blobs` array by itself.
+- Contacts that move: `const c = ctx.lighting.blobs.add({ x, y, z, w, l, yaw, dark })`, change the fields in place, `c.remove()` at the end. 64 at once, soldiers on foot included (they already have theirs, as do the chase cars).
+- Street lamps (`kind` post, lantern or metro) light a warm pool on the ground below them without setup. Keep the paving under a lamp free of painted light.
 - Wet streaks need no setup: up-facing materials under open sky reflect the strongest lamps, tighter as roughness falls (asphalt .35 to .6 reads best).
 
 ## Seated soldiers

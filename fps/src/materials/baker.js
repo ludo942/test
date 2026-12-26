@@ -24,9 +24,10 @@ void main(){
   o0=vec4(c.rgb, useH>.5 ? clamp((c.a-hRange.x)/(hRange.y-hRange.x),0.,1.) : d.g);
   o1=vec4(n.xy*.5+.5, clamp(d.r,.03,1.), ao);
 }`;
-// Scanned files -> the same two textures.
-const PACK = `precision highp float; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D tA,tN,tR,tH; uniform float useH, hasH; uniform vec3 tintOut;
-void main(){ vec3 a=texture(tA,vUv).rgb, n=texture(tN,vUv).xyz, r=texture(tR,vUv).rgb; float h=hasH>.5?texture(tH,vUv).r:dot(a,vec3(.33)); o0=vec4(a/tintOut, useH>.5?h:r.b); o1=vec4(n.xy,max(r.g,.03),r.r); }`;
+// Scanned files -> the same two textures. tD: slope x | slope y above roughness | occlusion | height, see build/scans.py.
+const PACK = `precision highp float; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D tA,tD; uniform float useH; uniform vec2 px;
+float cell(vec2 o, vec2 s){ return texture(tD, o + clamp(vUv*s, px, s-px)).r; }
+void main(){ vec2 F=vec2(.5,2./3.), Q=vec2(.25,1./3.); o0=vec4(texture(tA,vUv).rgb, useH>.5?cell(vec2(.5,0.),Q):0.); o1=vec4(cell(vec2(0.,1./3.),F), cell(vec2(.5,1./3.),F), max(cell(vec2(0.),Q),.03), cell(vec2(.25,0.),Q)); }`;
 
 export function createBaker(renderer, { scale = 1, anisotropy = 8 } = {}) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
@@ -39,9 +40,9 @@ export function createBaker(renderer, { scale = 1, anisotropy = 8 } = {}) {
     const prev = renderer.getRenderTarget(), auto = renderer.autoClear, sh = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
     quad.material = mat; renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(prev); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = sh;
   };
-  const target = (w, h, clamp, linear) => {
+  const target = (w, h, clamp, linear, aniso = 0) => {
     const wrap = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-    const rt = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: false, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap, anisotropy });
+    const rt = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: false, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap, anisotropy: Math.max(anisotropy, Math.min(aniso, renderer.capabilities.getMaxAnisotropy())) });
     if (!linear) rt.textures[0].colorSpace = THREE.SRGBColorSpace; stats.bytes += w * h * 8 * 4 / 3; return rt;
   };
   const tmp = (w, h, clamp) => { const k = `${w}x${h}${clamp}`; if (!scratch.has(k)) { const wrap = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; scratch.set(k, new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: false, type: THREE.HalfFloatType, wrapS: wrap, wrapT: wrap, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); } return scratch.get(k); };
@@ -49,18 +50,17 @@ export function createBaker(renderer, { scale = 1, anisotropy = 8 } = {}) {
     stats,
     // KHR_parallel_shader_compile lets the driver build every recipe at once instead of one stall per set.
     async precompile(names) { if (!renderer.extensions.has('KHR_parallel_shader_compile')) return; const g = new THREE.Group(); for (const n of names) { const m = new THREE.Mesh(quad.geometry, recipeMat(n)); m.frustumCulled = false; g.add(m); } g.add(new THREE.Mesh(quad.geometry, pass2)); await renderer.compileAsync(g, cam); },
-    bake(name, { src = null, size = null } = {}) {
+    bake(name, { src = null, size = null, aniso = 0 } = {}) {
       const t0 = performance.now(), r = RECIPES[name], w = Math.max(64, Math.round((size?.[0] || r.res || 1024) * scale)), h = Math.max(64, Math.round((size?.[1] || r.res || 1024) * scale));
-      const m = recipeMat(name), a = tmp(w, h, !!r.clamp), rt = target(w, h, !!r.clamp, r.linear), mw = size?.[2] || r.tile, mh = size?.[3] || r.tile;
+      const m = recipeMat(name), a = tmp(w, h, !!r.clamp), rt = target(w, h, !!r.clamp, r.linear, aniso), mw = size?.[2] || r.tile, mh = size?.[3] || r.tile;
       m.uniforms.src.value = src; m.uniforms.aspect.value.set(mw, mh); draw(m, a);
       const u = pass2.uniforms; u.a0.value = a.textures[0]; u.a1.value = a.textures[1]; u.texel.value.set(1 / w, 1 / h); u.metres.value.set(mw / w, mh / h); u.aoK.value = r.ao ?? 1; u.useH.value = r.height ? 1 : 0; u.hRange.value.set(...(r.height || [0, 1])); draw(pass2, rt);
       stats.ms += performance.now() - t0; stats.sets++; return rt;
     },
-    // albedo/normal/arm are loaded textures (GL-convention normals, ARM = occlusion, roughness, metalness)
-    pack({ albedo, normal, arm, height }, { useHeight, tint = [1, 1, 1] }) {
-      packMat ||= mk(PACK, { tA: { value: null }, tN: { value: null }, tR: { value: null }, tH: { value: null }, useH: { value: 0 }, hasH: { value: 0 }, tintOut: { value: new THREE.Vector3(1, 1, 1) } });
-      const u = packMat.uniforms; u.tA.value = albedo; u.tN.value = normal; u.tR.value = arm; u.tH.value = height || albedo; u.hasH.value = height ? 1 : 0; u.useH.value = useHeight ? 1 : 0; u.tintOut.value.fromArray(tint);
-      const rt = target(albedo.image.width, albedo.image.height, false); draw(packMat, rt); return rt;
+    pack({ color, data }, { useHeight, res, aniso = 0 }) {
+      packMat ||= mk(PACK, { tA: { value: null }, tD: { value: null }, useH: { value: 0 }, px: { value: new THREE.Vector2() } });
+      const u = packMat.uniforms, n = Math.min(res, color.image.width); u.tA.value = color; u.tD.value = data; u.useH.value = useHeight ? 1 : 0; u.px.value.set(.5 / data.image.width, .5 / data.image.height);
+      const rt = target(n, n, false); if (aniso > anisotropy) for (const t of rt.textures) t.anisotropy = aniso; draw(packMat, rt); return rt;
     },
     releaseScratch() { for (const t of scratch.values()) t.dispose(); scratch.clear(); for (const m of mats.values()) m.dispose(); },
   };

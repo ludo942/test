@@ -118,11 +118,13 @@ function normals(g) { const n = g.n.fill(0), p = g.p; for (let k = 0; k < g.i.le
 
 export class Builder {
   constructor(seed = 1, { chunk = 25, alias = null, proxy = false } = {}) { // alias: low tier material table
-    this.alias = alias; this.proxy = proxy; this.hash = 0; this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.close = false; this.flat = false; this.tone = null; }
+    this.alias = alias; this.proxy = proxy; this.hash = 0; this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.blobs = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.close = false; this.flat = false; this.tone = null; }
   // Runs fn in a local frame. Rotation order is yaw, then pitch, then roll.
   at(x, y, z, ry, fn, rx = 0, rz = 0) { const old = this.mat; this.mat = old.clone().multiply(_m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s)); fn(this); this.mat = old; return this; }
   mirrorX(fn) { const old = this.mat; this.mat = old.clone().multiply(_m.makeScale(-1, 1, 1)); fn(this); this.mat = old; return this; }
   // small things that only matter within a few steps: on the low tier they go into meshes that are switched off further away
+  // Soft contact shadow under a prop, for level.blobs: centre on the ground, w along local x, l along local z.
+  blob(x, y, z, w, l, dark = .6, ry = 0) { const e = this.mat.elements, r = (v) => Math.round(v * 1e3) / 1e3; this.blobs.push({ x: r(e[0] * x + e[8] * z + e[12]), y: r(e[13] + y), z: r(e[2] * x + e[10] * z + e[14]), w: r(w), l: r(l), yaw: r(Math.atan2(e[8], e[10]) + ry), dark }); return this; }
   nearby(fn) { const o = this.close; this.close = true; fn(this); this.close = o; return this; }
   noShadow(fn) { const o = this.detail; this.detail = true; fn(this); this.detail = o; return this; }
   // o.uv: 'world' projects from world position (seamless across parts), 'keep' leaves the authored values, default offsets each part randomly. o.rot swaps U and V.
