@@ -89,8 +89,11 @@ def bark(n=1024):  # 1.5 m across, London plane: pale cream and olive plates whe
     old = hexl(0x655b4c) * l[..., None] ** 1.1; new = (hexl(0x86806c) * (1 - pal) + hexl(0xa39b86) * pal) * (l[..., None] ** .55); s['c'] = old * (1 - sh) + new * sh; e = blur(sh[..., 0], 1.2) * .004; gx, gy = grad(-e, 1.5 / n); k = 1 - .45 * sh[..., 0]; s['x'] = s['x'] * k + gx; s['y'] = s['y'] * k + gy
     s['r'] = np.clip(.86 - .10 * sh[..., 0] + .4 * (s['r'] - s['r'].mean()), .4, 1); save('bark', s, n)
 
-def burlap(n=512):  # 0.27 m
-    s = load('hessian_230', n); s['c'] = tone(s['c'], 0x8f7f63, .75, .6, 40); s['r'] = np.clip(.9 + .4 * (s['r'] - s['r'].mean()), .6, 1); save('burlap', s, n)
+def cast(n=1024):  # 2 m: shuttered concrete with tie holes, rust runs and honeycombing
+    s = load('concrete_wall_006', n); c = tone(s['c'], 0x928e85, .62, .45, 90); l = c.mean(-1, keepdims=True); s['c'] = c * (l / l.mean()) ** .35; s['c'] *= (hexl(0x928e85) / s['c'].mean((0, 1))); s['r'] = np.clip(.86 + .5 * (s['r'] - s['r'].mean()), .5, 1); save('cast', s, n, 78, 72)
 
-for f in (road, setts, ashlar, slab, bark, burlap):
+def burlap(n=512):  # 0.27 m
+    s = load('hessian_230', n); s['c'] = tone(s['c'], 0x877c68, .62, .6, 40); s['c'] *= (1 + .16 * noise(n, 40, 61) + .06 * noise(n, 9, 62))[..., None]; s['r'] = np.clip(.9 + .4 * (s['r'] - s['r'].mean()), .6, 1); save('burlap', s, n)
+
+for f in (road, setts, ashlar, slab, bark, cast, burlap):
     if want(f.__name__): f()

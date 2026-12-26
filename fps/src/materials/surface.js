@@ -132,8 +132,10 @@ float btRough = bt.r, btMetal = 0., btAo = bt.ao; vec3 btCol = bt.a.rgb;
   #ifdef BT_WET
   if (up > .6) {
     float bs = texture2D(btNoise, w.xz * .017 + .21).r * .62 + texture2D(btNoise, w.xz * .063).g * .30 + n1.r * .08; float dp = (bs - (1. - btD.w)) * 2.6 + (.42 - bt.a.a) * .16;
-    #ifdef BT_FINE
+    #ifdef BT_ROAD
     dp += (texture2D(btNoise, w.xz * .47).b - .5) * .30 + (.5 - bt.a.a) * .34;
+    #elif defined(BT_FINE)
+    dp += (texture2D(btNoise, w.xz * .47).b - .5) * .30;
     #endif
     dp *= smoothstep(.0, .25, btWetness);
     float fw = clamp(fwidth(dp), .004, .25), pud = smoothstep(-fw * .5, fw * .5 + .004, dp - .02), soak = smoothstep(-.42, .0, dp + (n1.b - .5) * .12); dm = max(dm, soak);

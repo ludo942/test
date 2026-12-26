@@ -5,7 +5,7 @@
 // cell: [u,v] shuffles whole panels, for sets made of a regular panel grid.
 //   kind: what tex0.alpha means. mineral = height, metal = metalness, paint = paint amount (tinted by `color`, rgb = untinted rust and dirt over it), tint = unused, rgb is multiplied by `color`, glass/decal = coverage.
 export const SETS = {
-  concrete: { kind: 'mineral' }, concrete_wall: { kind: 'mineral' }, concrete_barrier: { kind: 'mineral' }, asphalt: { kind: 'mineral' },
+  concrete: { kind: 'mineral' }, concrete_wall: { kind: 'mineral' }, concrete_barrier: { kind: 'mineral', scan: { file: 'cast', tile: 2, res: 1024, low: 512 } }, asphalt: { kind: 'mineral' },
   limestone: { kind: 'mineral', scan: { file: 'ashlar', tile: 4, res: 1536, low: 1024 } }, setts: { kind: 'mineral', scan: { file: 'setts', aniso: 4, tile: 2, res: 1024, low: 1024 } }, paving: { kind: 'mineral', scan: { file: 'slab', aniso: 4, tile: 3, res: 1024, low: 1024 } }, road: { kind: 'mineral', alt: 'asphalt', scan: { file: 'road', aniso: 4, tile: 3, res: 1024, low: 1024 } }, bark: { kind: 'mineral', alt: 'wood', scan: { file: 'bark', tile: 1.5, res: 1024, low: 512 } }, tile: { kind: 'mineral' }, brick: { kind: 'mineral' }, plaster: { kind: 'mineral' }, dirt: { kind: 'mineral' }, gravel: { kind: 'mineral' }, wood: { kind: 'mineral' }, pallet_wood: { kind: 'mineral' },
   container: { kind: 'paint' }, painted: { kind: 'paint' }, rubber: { kind: 'tint' }, plastic: { kind: 'paint' }, tarp: { kind: 'paint' }, sandbag: { kind: 'tint', scan: { file: 'burlap', tile: .27, res: 512, low: 512 } }, rope: { kind: 'tint' },
   corrugated_metal: { kind: 'metal' }, metal: { kind: 'metal' }, metal_dark: { kind: 'metal' }, metal_floor: { kind: 'metal' }, rust: { kind: 'metal' },
