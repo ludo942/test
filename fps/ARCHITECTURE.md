@@ -90,6 +90,16 @@ Street detail between ankle and arm's reach (shop doors, handles, letter boxes, 
 ## Arsenal and vehicle damage
 Plan, ownership and contract: `docs/ARSENAL.md`.
 
+### Parked vehicles (published, for the world)
+`import { parked, PARKED } from './vehicles/parked.js'` → `parked(ctx, [{ kind, x, y, z, yaw, color }])` returns `{ root, update(), dispose() }`; add `root` to the scene, call `update()` once per frame (it only works four times a second), call it after `ctx.carModels` is loaded (it is, before `createLevel`). Origin on the road under the middle, nose along -Z before `yaw`; `color` is optional.
+| kind | L x W x H, metres | triangles | 
+|---|---|---|
+| `hatch` | 3.95 x 1.76 x 1.53 | 9.4k for the 2 nearest within 16 m, otherwise 1.6k; glass 416 |
+| `van` | 5.31 x 2.02 x 2.25 | 6.0k, glass 256 |
+| `moped` | 1.84 x 0.70 x 1.29 | 2.7k, stands upright |
+At most 8 draw calls for any number of them, two texture sets shared with the chase. It draws only: solids, cover and contact shadow stay with the map (`carSolid`, `A.ground`). `PARKED[kind]` holds the sizes.
+Baked models: `src/vehicles/build` (cars, bike, street), `src/chase/build` (companion, van interior); the scripts name their inputs. `ctx.carModels` is filled once by `loadChaseModels`.
+
 ### ctx.vehicles (published)
 `src/vehicles/index.js`, exactly the contract of `docs/ARSENAL.md`, plus: `ctx.vehicles.release(anchor)`; `blast` also takes `kind` (gives `by` in `chase:wreck`); `ctx.weapons.explode(point, { ..., kind, direct })` calls `blast` once by itself, so callers never do. `car.motion` ('drive', 'loose', 'spin', 'roll', 'wreck') is how it moves, `car.state` its health. `anchor.velocity` is in m/s from the last step. Numbers: `node tools/vehicles.mjs`.
 
