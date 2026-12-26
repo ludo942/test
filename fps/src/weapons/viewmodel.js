@@ -17,7 +17,7 @@ const MOD = import.meta.glob('./models/{marten,swift,heron,pelican}.js', { eager
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'viewmodel'; ctx.viewScene.add(root); root.add(rig);
-  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' ? 512 : 1024), guns = {}, inv = new Matrix4();
+  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' && !ctx.pipeline.rich.textures ? 512 : 1024), guns = {}, inv = new Matrix4();
   const empty = buildVolume([new THREE.BoxGeometry(.004, .004, .004).translate(0, 50, 0)]);
   const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };

@@ -72,7 +72,7 @@ export async function createLighting(ctx) {
     },
     // Runs between the world pass (fresh sun cascades) and the viewmodel pass.
     beforeView() {
-      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.tier.soft ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
+      const map = sun.shadow.map; stamp.visible = !!map; if (!map) return; const due = vsun.shadow.needsUpdate = (ctx.pipeline.quality !== 'low' ? sun.shadow.mask !== 1 : sun.shadow.mask === 2 || sun.shadow.mask === 7) || !vsun.shadow.map; if (!due) return; vsun.updateMatrixWorld(); vsun.target.updateMatrixWorld(); vsun.shadow.updateMatrices(vsun); const c = vsun.shadow.camera;
       su.sunMap.value = map.depthTexture; su.casc.value.copy(sun.shadow.getMatrix(0)); su.m.value.copy(ctx.camera.matrixWorld).multiply(c.matrixWorld).multiply(m.copy(c.projectionMatrix).invert());
     } };
   const first = () => { baked = true; seenLamps = ctx.level?.lamps; seenId = ctx.level?.id; api.setMood(forced ?? ctx.level?.mood ?? 'dusk'); lamps.set(ctx.level?.lamps); scan(); const n = bakeName(ctx.level?.id, mood); if (files[n]) api.rebake(false); else fetchBake(n).then(() => api.rebake(false)); };
