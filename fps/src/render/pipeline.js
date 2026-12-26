@@ -25,7 +25,7 @@ export async function createPipeline(ctx) {
   // Packed float halves the bandwidth of colour-only targets on the low tier.
   const packed = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }, canPack = renderer.extensions.has('EXT_color_buffer_float');
   const black = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); black.needsUpdate = true;
-  let q = null, tier = null, scale = 1, ceil = 1, boost = 0, W = 1, H = 1, w = 0, h = 0, rt = null, mats = null, smaa = null, flip = 0, snap = 3, seed = 0, time = 0, age = 0, frames = 0, sightScan = 0;
+  let q = null, tier = null, scale = 1, ceil = 1, boost = 0, climbed = 0, falls = 0, W = 1, H = 1, w = 0, h = 0, rt = null, mats = null, smaa = null, flip = 0, snap = 3, seed = 0, time = 0, age = 0, frames = 0, sightScan = 0;
   const cam = new THREE.Vector4(), vcam = new THREE.Vector4(), reproj = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), vp = new THREE.Matrix4(), ivp = new THREE.Matrix4(), prevPos = new THREE.Vector3(), prevDir = new THREE.Vector3(), pos = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector4();
   const jit = new THREE.Vector2(), keepP = new THREE.Matrix4(), keepI = new THREE.Matrix4(), m4 = new THREE.Matrix4(), lastVP = new THREE.Matrix4(); const slide = new THREE.Matrix4(); let side = 0, sights = [], step = 1 / 60; const carrier = new THREE.Matrix4(); let rode = false, seenAt = 0;
   const casc = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()], IDENTITY = shared.btWorld.value.slice(), V2 = (x = 1, y = 1) => new THREE.Vector2(x, y);
@@ -61,8 +61,8 @@ export async function createPipeline(ctx) {
     };
     if (tier.smaa) { smaa ??= new SMAAPass(); smaa.setSize(Math.max(w, 1), Math.max(h, 1)); }
   };
-  const pick = () => (q === 'low' && rich.on ? TIERS.rich : TIERS[q]), swap = () => { const t = pick(); if (t === tier) return; tier = t; scale = t.scale; ceil = t.top ?? t.scale; shared.btSun.value[3] = t.soft; if (W > 1) allocate(); }, rich = createRich(ctx, { phone, apply: () => swap() }); // same programs either way: only targets change
-  const setQuality = (name) => { if (!TIERS[name] || name === 'rich') name = 'high'; if (name === q) return; q = name; tier = pick(); scale = tier.scale; ceil = tier.top ?? tier.scale; shared.btSun.value[3] = tier.soft; compile(); if (W > 1) allocate(); };
+  const pick = () => (q === 'low' && rich.on ? TIERS.rich : TIERS[q]), swap = () => { const t = pick(); if (t === tier) return; tier = t; scale = t.scale; ceil = t.top ?? t.scale; climbed = falls = 0; shared.btSun.value[3] = t.soft; if (W > 1) allocate(); }, rich = createRich(ctx, { phone, apply: () => swap() }); // same programs either way: only targets change
+  const setQuality = (name) => { if (!TIERS[name] || name === 'rich') name = 'high'; if (name === q) return; q = name; tier = pick(); scale = tier.scale; ceil = tier.top ?? tier.scale; boost = climbed = falls = 0; shared.btSun.value[3] = tier.soft; compile(); if (W > 1) allocate(); };
   setQuality(ctx.settings.quality);
 
   // A magnified optic shows the world through a depth-only disc in the viewmodel: that disc stays sharp, everything around it goes soft.
@@ -79,9 +79,10 @@ export async function createPipeline(ctx) {
     avg = avg ? avg * .85 + frame * .15 : frame; const timed = gpu > 0, load = (timed ? gpu : avg) / goal, over = timed ? load > .95 : avg > goal * 1.25, under = timed ? load < .68 : avg < goal * 1.08; slow = over ? slow + 1 : Math.max(0, slow - 2); fast = under ? fast + 1 : 0;
     if (slow > (load > 1.5 ? 6 : 14)) {
       if (boost > 0) { boost = -1; rescale(scale, 12); return; } if (scale > tier.scale + .01) { ceil = scale - .05; rescale(ceil, 12); return; } // a lift above the starting point did not hold: one attempt per session
+      if (climbed === scale && ++falls > 1 && scale > tier.minScale + .06) { falls = 0; ceil = scale - .05; rescale(ceil, 12); return; } // two climbs to here did not hold: settle just below instead of seesawing
       if (scale > (avg < 34 && tier.restScale || tier.minScale) + .01) { if (!from) { from = avg; fromScale = scale; } const s = scale * Math.sqrt(.85 / load); rescale(Math.max(avg < 34 && tier.restScale || 0, Math.min(scale - .05, timed ? s : Math.max(s, scale - .15))), 12); }
       else if (!timed && from && avg > from * .88) { rescale((fromScale + scale) / 2, 900); from = 0; } else { slow = 0; from = 0; }
-    } else if (fast > (timed ? 150 : 400)) { from = 0; if (scale < ceil - .01) rescale(scale + (timed && load < .45 ? .15 : .05), 90); else if (tier.lift && !boost && scale > tier.scale + .01) { boost = 1; rescale(scale, 90); } } };
+    } else if (fast > (timed ? 150 : 400)) { from = 0; if (scale < ceil - .01) { rescale(scale + (timed && load < .45 ? .15 : .05), 90); climbed = scale; } else if (tier.lift && !boost && scale > tier.scale + .01) { boost = 1; rescale(scale, 90); } } };
 
   const ev = ctx.events;
   ev.on('player:damage', (e) => { fx.pulse = Math.min(1, fx.pulse + .35 + (e.amount || 0) * .015); }); ev.on('player:spawn', () => { fx.pulse = fx.dead = 0; snap = 2; });
