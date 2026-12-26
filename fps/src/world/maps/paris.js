@@ -7,6 +7,7 @@ import { makeRng } from '../../core/rng.js';
 import { createWindows, facades, facade, arcade, stripPrim, win, rail, holePrim, FL, ARC } from '../kit/haussmann.js';
 import * as S from '../kit/street.js';
 import { car, CARS } from '../kit/cars.js';
+import { detailArt } from '../kit/detail.js';
 import * as CF from '../kit/cafe.js';
 import * as CAST from '../kit/casters.js';
 import { applyVisibility, loadVisibility, visMeshes } from '../visibility.js';
@@ -25,7 +26,7 @@ const SIGNS = ['MAISON ORVELLE', 'LIBRAIRIE TASSEL', 'BOULANGERIE VIREVAL', 'CHA
 function art({ c, R, reg, txt, wear }) {
   const serif = (s, x, y, size, col, max) => { c.fillStyle = col; c.font = `bold ${size}px Georgia, "Liberation Serif", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '3px'; c.fillText(s, x, y, max); c.letterSpacing = '0px'; };
   SIGNS.forEach((s, i) => reg('sg' + i, 2, .36, 420, 72, (w, h) => { serif(s, w / 2 + 1, h * .55 + 2, h * .62, 'rgba(0,0,0,.6)', w * .94); serif(s, w / 2, h * .55, h * .62, '#e2c377', w * .94); }));
-  CF.cafeArt({ c, R, reg, wear });
+  CF.cafeArt({ c, R, reg, wear }); detailArt({ c, R, reg, txt });
   reg('sgcafe', 4, .5, 640, 78, (w, h) => { serif('CAFÉ LE CORMORAN', w / 2, h * .56, h * .74, '#f0d48c', w * .96); });
   [['bast', 'PLACE DE LA', 'BASTILLE', '4'], ['riv', 'RUE DE', 'RIVOLI', '4'], ['sant', 'RUE', 'SAINT-ANTOINE', '4'], ['court', 'PASSAGE', 'DES TONNELIERS', '4']].forEach(([n, a, b, q]) => reg('st_' + n, .95, .55, 230, 134, (w, h) => { c.fillStyle = '#0d3b27'; c.fillRect(0, 0, w, h); c.fillStyle = '#10296b'; c.fillRect(9, 9, w - 18, h - 18); c.strokeStyle = 'rgba(240,240,232,.85)'; c.lineWidth = 2; c.strokeRect(11, 11, w - 22, h - 22); txt(q + 'e Arrt', w / 2, h * .2, h * .13, '#f1efe4', { weight: 'normal' }); txt(a, w / 2, h * .43, h * .2, '#f1efe4', { max: w * .8 }); txt(b, w / 2, h * .7, h * .29, '#f1efe4', { max: w * .84 }); }));
   reg('metro', 2.3, .5, 420, 92, (w, h) => { c.fillStyle = '#d9b45c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1d4a35'; c.lineWidth = 7; c.strokeRect(3, 3, w - 6, h - 6); c.save(); c.translate(w / 2, h * .56); c.scale(1.3, 1); serif('MÉTRO', 0, 0, h * .72, '#1d4a35', w * .7); c.restore(); });
@@ -193,7 +194,7 @@ function curvedFront(b, K, pts) {
     for (const [y, h, z] of [[0, .4, .02], [5.6, 1, .35], [9.1, 1, .2], [12.6, 1, .2], [16.1, 1, .2], [19.6, 1.5, .5]]) b.box('marble', [ext, h, .8], [0, y, z - .4], { uv: 'world', c: .03 }); b.solid(L, 21, .6, 0, 0, -.8, { cover: true }); b.solid(L, .4, .5, 0, 0, -.25); b.box('metal_dark', [L, 21, .3], [0, 0, -1.2], { c: 0 }); b.box('metal_dark', [ext, .3, 8], [0, 20.9, -4.4], { c: 0 }); if (i < 3) K.lamp([0, 3.4, 1.6], 0xfff0dc, 16, 12, 'foyer', b); }); }
 }
 function dress(b, K) {
-  const A = K.A, P = (x, z, ry, o) => b.cast(() => S.lampPost(b, K, x, z, ry, o), () => b.at(x, 0, z, ry, () => CAST.post(b, o?.h, o?.twin ?? true)));
+  const A = K.A, P = (x, z, ry, o) => (A.ground(b, 'wet' + (Math.abs(x * 7 + z | 0) & 1), x + .5, z + (z > 26 ? .2 : -.2), x, { y: .001, w: 5, h: 3.4 }), b.cast(() => S.lampPost(b, K, x, z, ry, o), () => b.at(x, 0, z, ry, () => CAST.post(b, o?.h, o?.twin ?? true))));
   b.cast(() => S.column(b, K, SQ.x, SQ.z), () => b.at(SQ.x, 0, SQ.z, 0, () => CAST.column(b)));
   // lamps: ring, streets
   for (const a of [.62, 1.12, 2.02, 2.52, 3.62, 4.22, 5.2, 5.8]) P(SQ.x + Math.cos(a) * 20.4, SQ.z + Math.sin(a) * 20.4, -a); for (const [x, z] of [[-5.2, 5.2], [5.2, -1], [-6.2, 16.2], [7.6, 16.2], [-13.4, 28.2], [4.9, 28.2], [-38, 16.2], [-28.4, 16.2], [-17.6, 16.2], [18.4, 16.2], [30, 16.2], [-34, -21], [30.4, -21], [-34, -31.2], [32, -31.2]]) P(x, z, Math.abs(z) > 14 ? 0 : HP, Math.abs(z) > 14 && z < 0 ? { color: 0xdfe6ff, power: 22 } : z > 14 ? { color: x % 4 > 1 ? 0xffc88c : 0xffe0b8 } : {}); for (const [x, z] of [[-41.8, 2], [-47.4, -12], [33.7, 4], [39.4, -8]]) P(x, z, 0, { twin: false, h: 3.7, color: 0xff9a44, power: 24 });
