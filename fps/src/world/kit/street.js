@@ -85,7 +85,7 @@ export function cementTile(low) {
 // Steam-bent cafe chair, sitter facing -Z... the back stands at +Z before the call turns it.
 export function bentwood(b) {
   const W = 'wood', low = lowDetail(), hoop = (r, h, t, m = low ? 6 : 10) => b.tube(W, Array.from({ length: m + 1 }, (_, i) => { const a = i / m * PI; return [-Math.cos(a) * r, .45 + Math.sin(a) ** .7 * h, -.17 - Math.sin(a) ** .7 * h * .2]; }), t, { seg: 6 });
-  b.lathe('cm_seat', [[.2, .44], [.205, .455], [.19, .472], [0, .462]], [0, 0, 0], { seg: low ? 12 : 20, exact: true }); hoop(.185, .46, .015); hoop(.105, .34, .011); for (const q of [-1, 1]) { b.tube(W, [[q * .15, .45, .12], [q * .175, 0, .19]], .016, { seg: 6 }); b.tube(W, [[q * .16, .45, -.14], [q * .18, 0, -.24]], .016, { seg: 6 }); } if (!low) b.tube(W, Array.from({ length: 17 }, (_, i) => [Math.cos(i * PI / 8) * .155, .24, Math.sin(i * PI / 8) * .16 - .015]), .008, { seg: 5 }); b.solid(.4, .46, .4, 0, 0, 0, { surf: 'wood' });
+  b.lathe('cm_seat', [[.2, .44], [.205, .455], [.19, .472], [0, .462]], [0, 0, 0], { seg: low ? 18 : 28, exact: true }); hoop(.185, .46, .015); hoop(.105, .34, .011); for (const q of [-1, 1]) { b.tube(W, [[q * .15, .45, .12], [q * .175, 0, .19]], .016, { seg: 6 }); b.tube(W, [[q * .16, .45, -.14], [q * .18, 0, -.24]], .016, { seg: 6 }); } if (!low) b.tube(W, Array.from({ length: 17 }, (_, i) => [Math.cos(i * PI / 8) * .155, .24, Math.sin(i * PI / 8) * .16 - .015]), .008, { seg: 5 }); b.solid(.4, .46, .4, 0, 0, 0, { surf: 'wood' });
 }
 // Parked city scooter leaning on its stand; front toward -Z.
 export function scooter(b, x, z, ry, paint = 'car_blue', y = 0) {
