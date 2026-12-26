@@ -1,135 +1,155 @@
-# M5 REVIEW: van chase and Paris on foot, phone low tier (judged from images only)
+# M6 REVIEW: soldiers on foot, van chase, Paris at night, phone layout (judged from images only)
 
-## 1. Blind table (written before any other file was opened)
-| Pair | Better | Sure | LEFT | RIGHT | Why |
-|---|---|---|---|---|---|
-| 1 | RIGHT | 95 % | 5.0 | 8.0 | Left: flat van walls, clay ally, jagged gun rim. Right: real foliage, rutted ground, layered metal. |
-| 2 | RIGHT | 97 % | 5.0 | 8.5 | Right: dense armoured vehicle with dirt and contact shadow. Left: toy cars, empty walls. |
-| 3 | LEFT | 70 % | 7.0 | 5.5 | Left is murky but dense, with convincing effects. Right is cleaner and more readable, materials plain. |
-| 4 | LEFT | 55 % | 6.0 | 5.5 | Right is spoiled by damage overlay, blur and compression. Left is well lit but simple. Near coin-flip. |
-| 5 | RIGHT | 92 % | 5.5 | 8.5 | Left: bare room, plain walls. Right: scanned rock, snow, conifers, painted crates. |
-| 6 | RIGHT | 65 % | 5.5 | 7.0 | Left: good composition, flat facades. Right: effects, crowd, density. |
+Coordinates are pixels x1-x2,y1-y2 in the named frame (860x484, `sq_*` 800x730). Kinds: (a) model, (b) texture, (c) light or image processing, (d) code or layout.
+Causes marked "probable" are inferred from the picture. No source was read, and the answer key was not opened.
 
-Not truly blind: the recurring rifle and HUD gave the small project away in all six pairs (pairs 1-2 left, 3 right, 4-6 left).
-From that reading: **1 win of 6 (pair 4), and it is against a damage-blurred frame.** Small project mean 5.4, commercial mean 7.4. Not checked against the answer file.
+## 1. Blind table (each line written before the next pair was opened)
+| Pair | Better | Sure | LEFT | RIGHT | Why | Small game, recognised by |
+|---|---|---|---|---|---|---|
+| 1 | LEFT | 97 % | 9.0 | 5.5 | Left: haze, muzzle light on bodies, layered cloth and gear. Right: flat-blue mannequin, plain wall blocks. | Right: HUD, soldier's jeans |
+| 2 | LEFT | 62 % | 7.0 | 6.5 | Left: clear warm/cold street with the column as focus. Right: murky and cluttered, but richer effects and creatures. | Left: HUD, uniform lit windows |
+| 3 | LEFT | 80 % | 7.5 | 6.5 | Left: ground scatter, filtered sun, dense mech. Right: strong staging, but painted-looking props and a waxy ally. | Right: HUD, ally |
+| 4 | LEFT | 88 % | 8.0 | 6.0 | Left: vehicle has weight and contact shadow, camouflage reads. Right: wreck is folded cards behind a badge. | Right: HUD, wreck |
+| 5 | RIGHT | 70 % | 6.5 | 7.5 | Left: arches and lanterns are lovely, shop window is cardboard shapes. Right: rock, snow, ice, foliage. | Left: HUD, shop window |
+| 6 | RIGHT | 58 % | 6.0 | 6.5 | Left: near-death red blur, hard to read. Right: legible place and wet street, soldiers are pale cut-outs. | Right: HUD |
 
-## 2. Scores (/10, against current console shooters)
-| Frame | Score | | Frame | Score |
-|---|---|---|---|---|
-| chase_open | 5.5 | | bastille | 5.5 |
-| chase_suv | 5.5 | | rivoli | 5.5 |
-| chase_c4_bend | 5.5 | | arcade | 6.0 |
-| sq_start | 4.5 | | cafe | 5.5 |
-| sq_fire | 4.0 | | crossing | 6.0 |
-| sq_launcher | 5.5 | | arrival | 5.5 |
-| sq_street | 5.5 | | courtyard | 5.0 |
+**Not truly blind: the HUD and rifle gave the small game away in 6 of 6.** By that reading it wins 2 of 6 (pairs 2 and 6). Both opponents are poor moments: a murky, cluttered crowd and a red damage overlay. Neither win is above 62 % sure. Small game mean 6.3, commercial mean 7.4. Last review: 5.4 against 7.4, 1 win of 6. Pairs differ between reviews, so treat that as a direction, not a measurement.
 
-**Mean 5.4.** The M4 mean of 5.2 came from other frames, mostly high quality, so the two are not directly comparable. As a phone game this is about 6.5.
+## 2. Full frames (/10, against current console shooters)
+| Frame | Score | Main reason |
+|---|---|---|
+| foe_close | 5.0 | Proportions are fine at about 150 px. Surface is flat blue, he looks away, rifle hangs unread at his belt. |
+| foe_aim | 5.0 | Aiming intent reads from the arms only; the weapon cannot be made out. |
+| foe_cover | 5.0 | Best pose (left man), but kneeling in the open. The right man dissolves into white scribble. |
+| foe_run | 5.0 | Strides are believable. Middle man is an outline drawing. |
+| foe_group | 5.0 | Four men, one readable silhouette (the runner). |
+| foe_dead | 4.0 | One plausible body, one heap of scraps. |
+| combat | 5.5 | Good sight model and brass. The flash covers the target and the men are blurred. |
+| chase_open | 6.5 | Dense van, clear staging. |
+| chase_moto | 6.5 | Bikes read at once. Riders are noise. |
+| chase_suv | 6.5 | Weak-point marker is clear. |
+| chase_tunnel | 6.5 | Strongest light in the chase. Drums float like props. |
+| chase_wreck | 5.0 | The payoff moment is the weakest chase frame. |
+| arcade | 6.5 | Great vault, bad shop window. |
+| arrival | 6.0 | Good square, frosted ground. |
+| bastille | 6.0 | Office floors now convincing, ground is not. |
+| cafe | 6.0 | Bar and tiles good, ceiling and tables bare. |
+| courtyard | 6.0 | Lamp and arch hold it together. The rest is repeated wall. |
+| crossing | 7.0 | Best frame in the set: depth, column, ironwork, wet asphalt. |
+| rivoli | 6.5 | Real leaves and posters, blank white van. |
+| sq_start | 6.0 | Clear, but buttons cover the rifle. |
+| sq_fire | 6.0 | Large fire button and ammo clear. |
+| sq_launcher | 6.0 | Good launcher, buttons over it. |
+| sq_c4 | 5.5 | Car close-up has a shaped front; windscreen is mush. |
+| sq_street | 6.0 | Best cobbles. Five buttons on or beside the weapon. |
+| sq_menu | 5.0 | Handsome title, but two texts printed on each other. |
+| sq_pause | 5.0 | Same overlap. |
 
-## 3. The 14 defects of M4
-| # | M4 defect | Now | What the frames show |
+**Mean 5.7** (26 frames). On-foot soldier frames alone: **4.9**. Chase: **6.2**. Paris without soldiers: **6.3**. Phone captures: **5.6**.
+The previous mean was 5.4, from a set without soldiers and without menus. The common subjects have clearly risen; the soldiers and menus pull the average down.
+
+### The soldiers in detail
+- **Anatomy:** acceptable. Head, trunk and leg lengths are right (foe_close 400-495,205-475). Feet too small and too pale. Forearms are smooth tubes (foe_aim 290-335,250-280).
+- **Pose:** the runner (foe_group 355-415,235-290) and the kneeling man (foe_cover 250-355,250-385) read at once. foe_close is a relaxed stand with his head turned away at a few metres from the player.
+- **Cloth:** jeans have a few folds, one saturated blue, no seams, dirt or wet hem. The jacket is a smooth grey-blue shell.
+- **Gear:** the vest has pouches and depth, but it is the same grey-blue as the jacket. Red cap and armband are the only quick identifiers, and they work.
+- **Weapon:** see defect 2.
+- **Distance:** at 60-90 px the plain man in jeans survives; the camouflaged one breaks up.
+- **Corpses:** see defect 8.
+
+## 3. The 12 defects of the last review
+| # | Old defect | Now | Based on |
 |---|---|---|---|
-| 1 | Milky veil | Looks fixed in calm frames | Rifle blacks are back at 1-4/255 in chase_open and chase_suv. No explosion or wreck frame supplied, which is where the veil was worst. |
-| 2 | Clay fireball | Cannot judge | No explosion in the set. |
-| 3 | Chalk cracks on windscreens | Cannot confirm | No white asterisks visible, but the windscreens are 30-50 px of grey-green mush. |
-| 4 | Identical towers | Better | Slab with balconies, brick block with mansard, glass office, painted gable. Glass is still saturated flat blue. |
-| 5 | Companion smeared | Better | No blur, headset, pack, straps. Still smooth clay. See 6. |
-| 6 | Headlight reflections as stickers | Better | Longer, ragged, taper out. Still two identical streaks with a dry gap. See 12. |
-| 7 | Halo leaves the lamp | Looks fixed | Glow sits on the lens in every chase frame. |
-| 8 | Damage does not deform | Mostly cannot judge; one part unchanged | The two-tone car remains: chase_c4_bend 460-480,170-225 and sq_fire 260-280,425-475, grey side on a red car. No bent panel visible. |
-| 9 | Launcher is a grey pipe | Better, nearly fixed | Olive tube, yellow band, stencils, coloured warhead. State after firing not shown. |
-| 10 | Detonator is a toy | Looks fixed | Hinged orange guard, red button, green LED, stitched glove. Thumb rests beside the button, not on it. |
-| 11 | Van is a shoebox | Better | Ribs, rivets, plywood, cable, bullet holes with light shafts. Large flat fields remain. See 4. |
-| 12 | Phone panel fights the weapon | Half fixed | Ammo is now clear at bottom centre. Buttons still sit on the warhead and tube (sq_launcher 560-660,480-700; sq_street 575-705,480-620). |
-| 13 | Dirty phone image | Partly better | Van and ally no longer smear. World still soft, gun edge stair-stepped. See 1. |
-| 14 | Cafe and Rivoli lack grounding | Better | Bottle labels, shelf light, window reflections, coats, menus, bark flakes, posters. Weight and wear still missing. |
+| 1 | Renderer smears detail, jagged gun | **Unchanged** | crossing 480-620,60-290: facade still brushed. foe_close 470-600,290-370: rail and rim still stair-stepped. The orange launcher band is cleaner (sq_launcher 505-530,440-490), but bright cross-shaped specks sit on the gun rim (sq_fire 450-610,425-490). |
+| 2 | Facades are flat cards | Better | bastille 510-830,60-260: mullions, desks, ceiling strips. rivoli 0-300,80-260: courses and mouldings. Lit panes still blank (crossing 670-715,130-190). |
+| 3 | Pursuing cars are toys | Better | sq_c4 270-478,385-550: shaped bonnet, grille, bumper, mirrors, plate, one paint colour. Windscreen and people still noise (sq_c4 300-420,392-440). |
+| 4 | Van interior empty | **Fixed** | chase_open 38-100,225-385 extinguisher with bands, label and hose; 632-728,125-235 chipped first-aid box; 775-860,190-330 laid rope; pressed panels 0-125,80-300. |
+| 5 | Ground is blurred paint | Better | crossing 200-480,340-484: grain, wet patches, leaves. sq_street 180-560,350-730: real cobble pattern. Bastille still smooth and frosted (bastille 130-470,370-484). |
+| 6 | Companion is clay | Better | chase_wreck 110-245,185-484: pack, straps, belt pouches, ribbed helmet. Sleeve still a smooth balloon, face a black hole, hand and rifle one lump. |
+| 7 | Objects do not sit in light | Better | arrival 295-375,365-380 and sq_street 410-530,335-350: barriers now throw shadow. Soldiers do not (defect 3). |
+| 8 | Parked vehicles fail up close | Better | sq_street 530-690,240-305: yellow car has tyres, glass, trim. rivoli 295-405,262-312: the van is still one white slab. No old close view of an open red car to compare. |
+| 9 | Cover and monument are primitives | Better | sq_street 0-410,355-535: blunt bags with sag and tone changes. bastille 360-460,210-310: moulding, garland, relief. |
+| 10 | Trees are painted paper | Better | rivoli 180-600,10-150: separate twigs and leaves with sky between. Far trees still brown lumps on pale sticks (crossing 380-560,190-270). |
+| 11 | Cafe and arcade empty, visible polygons | Better | arcade 340-520,90-290: arches smooth. cafe: curtains, stocked bar, poster. Shop window worse than the vault beside it (arcade 625-810,60-484). |
+| 12 | Streaks and rubble stuck on | Better | chase_open 395-475,305-480: streak starts under the bumper, breaks up in the grain. Still two equal white columns in chase_suv 380-460,305-480. Rubble small and brown (chase_suv 270-330,300-360). |
 
-Tally: 3 look fixed (1 with a caveat, 7, 10), 8 better (4, 5, 6, 9, 11, 12, 13, 14), 1 unchanged where visible (8), 2 cannot be judged (2, 3).
+**Tally: 1 fixed, 10 better, 1 unchanged, 0 worse.**
 
-## 4. The 12 defects that cost the most, ranked
-Kinds: (a) denser or scanned-looking model, (b) better textures, (c) lighting or image processing, (d) code or layout.
-Coordinates are pixels in the named frame. Triangle figures are proposed targets; current counts cannot be read from an image.
+## 4. The 10 defects that cost the most NOW
 
-**1. The renderer throws away the detail already there. (c)**
-- Where: every frame. Gun: sq_start 440-520,420-470; crossing 660-740,400-450; sq_launcher 480-560,430-480. World: sq_start 345-435,370-450; sq_fire whole scene.
-- Wrong: two images glued together. The world is soft and low-resolution; the gun on top has hard 2-px stair-steps, black rims, and a cyan sharpening fringe beside the orange warhead band. Tower windows and car faces dissolve at the distance where you aim.
-- Fix: draw gun and hands with 4x MSAA, or resolve them with SMAA/FXAA before sharpening; clamp sharpening to the local min/max of the 4 neighbours so it cannot ring; never sharpen across the gun mask. Render scale floor 0.85 of screen size; pay for it by switching off grain and half the bloom chain. Mipmaps plus anisotropy 4 on road, paving and facades.
-- Caveat: these captures are 800x730 and 860x400. Confirm on the real phone at its real pixel ratio.
+**1. Soldiers are drawn with a pale scribbled outline. (c)**
+- Where: foe_cover 560-605,230-325 and 495-530,250-300; foe_run 410-465,230-330; foe_group 445-475,240-320; foe_aim 500-548,225-300; foe_close 400-495,235-345.
+- Wrong: every strap, pouch and sleeve edge carries a broken light-grey line one or two pixels wide. Up close it looks like frost. Beyond a few metres the lines join and the man becomes a wire drawing. It is the first thing seen on every soldier, and the scenery does not have it.
+- Fix: probable causes are an edge light that is too strong, and sharpening that amplifies it. Test with each off. Then limit edge light to the outer silhouette, lamp side only, at about a third of today's strength, fading to zero by 15 m. Turn it off for gear. Smooth the normals across pouch edges. Clamp the sharpening to the neighbours' range. At distance use a simpler body: pouches merged, gear painted into the texture, fewer than 3k triangles.
 
-**2. Building facades are flat cards. (b)**
-- Where: bastille 0-340,130-510 and 520-800,160-500; arrival 40-360,150-470 and 450-800,120-460; courtyard 230-800,30-530; crossing 0-240,0-490; rivoli 0-230,0-450.
-- Wrong: 40-60 % of each Paris frame. One beige, faint joints, no chipped edges, no soot under sills, no drainpipes. Windows are flat navy or flat orange; nobody lives there. The modern block in bastille is worst: plain blue, pale and yellow rectangles with no frames, floor slabs or interiors.
-- Fix: one shared 2048 facade trim sheet (colour + normal + roughness/AO): cut stone with 3-4 mm joints, cornice, sill, shutter, zinc, stone soot. Vertex-colour grime: dark under each sill and on the lowest 1.5 m. Lit windows from an 8-cell interior atlas with a parallax shader (lamp, bookcase, curtain, half blind, silhouette). Modern block: mullions, spandrels, slab edges, ceiling strips. One instanced batch each for drainpipes, vents and shutters: +3-5 draw calls, +15-25k triangles.
+**2. The enemy's weapon cannot be read, so neither can the threat. (a)**
+- Where: foe_aim 270-335,235-275; foe_cover 240-325,262-292; foe_close 455-500,290-345; foe_run 385-425,235-260.
+- Wrong: in foe_aim and foe_cover you see a stretched arm and a hand, with a dark smudge where the rifle should be. In foe_close the gun hangs at the belt, half merged with the vest. No stock at the shoulder, no cheek on the stock, no clear barrel line. Only foe_run 310-335,265-280 shows a barrel.
+- Fix: one enemy rifle of 2-3k triangles with an exaggerated outline: long barrel, curved magazine, visible stock. Two tones, warm wood or tan furniture against dark steel, lighter than the vest. Lock both hands to the grips and the stock to the shoulder in every armed pose. Head turned to the player when alert. Make it 10-15 % larger than real beyond 20 m.
 
-**3. The pursuing cars are toys. (a)**
-- Where: chase_open 405-465,205-250 and 485-535,200-232; chase_c4_bend 472-550,170-230; chase_suv 385-450,190-250; sq_fire 258-352,418-480.
-- Wrong: the thing you stare at all mission. Featureless hood, one-piece bumper, no grille depth, no door gaps, white disc lamps, windscreen as noise with unreadable occupants, and a grey side on a red body.
-- Fix: one dense hatchback, one SUV and one bike at 10-14k triangles near, 3k beyond 40 m; max 3 near at once. Real panel gaps, grille cavity, mirrors, wipers, arches with dark gaps, lamps with reflector and lens. One 1024 atlas each with baked AO, dust on the lower third and scratches. Same paint colour on every panel. Two occupants of 1.5k triangles with a clear head and gun outline and a faint dash light.
+**3. Soldiers do not stand on the street or in its light. (c)**
+- Where: foe_aim 322-380,385-430; foe_close 395-425,445-478; foe_cover 275-360,340-385; foe_run 285-300,300-325.
+- Wrong: no dark contact under any boot. The pale boot has the same colour as the lit paving, so the leg ends in nothing. Jeans stay the same cold blue whether the man stands in a gold lamp pool or in the dark. They look pasted on.
+- Fix: one instanced soft oval under each foot plus one longer body blob pointing away from the nearest lamp: 1 draw call. Dark boots with a thin wet highlight. Darken and dirty the trouser hem. Sample a small warm/cool light table by position and tint the body with it, with darker legs than chest. Drop jeans saturation by about 40 %.
 
-**4. The van interior is an empty frame around the action. (a)**
-- Where: chase_open 0-185,0-400 and 600-860,0-400; chase_suv 0-200,0-400; sq_fire 560-800,60-440; chase_c4_bend 570-860,0-400.
-- Wrong: around 40 % of every chase frame, closest to the eye, with the least detail. Left wall flat khaki, right wall flat navy. The rope is four smooth brown rings with a box stuck on it. The first-aid box is a bare block with a green stripe. The red cylinder at 92-135,345-400 says nothing.
-- Fix: 12-15k triangles for the whole interior in 2 draw calls: pressed panels with a normal map, wheel-arch box, cargo track, seat belt, straps, real twisted rope with lay and frayed end, metal cabinet with hinges, latch, label and chips, extinguisher with valve, hose and label. One 2048 atlas with baked AO, dents, rust at rivets, boot scuffs. Keep the bullet holes.
+**4. Firing hides the man you are shooting at. (c)**
+- Where: combat 385-477,215-285 (flash in the sight), 555-622,270-385 (cartridge), 335-362,250-330 (blurred soldier).
+- Wrong: an orange flame fills the lower half of the sight window. The cartridge is larger than the soldiers. The men outside the sight are as blurred as the houses, and neither shows a hit reaction or enough contrast to aim at. The flash throws little visible light on the gun or the walls.
+- Fix: when aiming, keep the flash below the lower third of the window, 1 frame, 40 % smaller, with a short warm light on the gun and near paving. Cartridges half the size, thrown right, leaving the view in 0.2 s, with motion blur. Keep soldiers out of the background blur, or limit the blur to the gun and the frame edge. Add dust or cloth puff on hits.
 
-**5. Ground surfaces are blurred paint. (b)**
-- Where: crossing 0-460,500-730; bastille 0-480,540-730; arcade 60-480,430-730; courtyard 0-480,540-730; arrival 160-480,560-700.
-- Wrong: crossing asphalt is a cloudy grey smear without aggregate, patches or gutter. Bastille is a blue sheet with ruler-straight markings and one white streak. Arcade slabs have the same smooth finish. Cobbles are tidy printed scales without height or dirt in the joints.
-- Fix: three 1024 scanned-look sets (asphalt, setts, limestone slab) with normal and roughness, plus one 512 fine-detail normal repeated every 0.5 m within 6 m. A low-frequency mask for puddles, tyre polish and oil. One decal atlas in a single instanced call: cracks, tar seams, manhole, drain, gum, worn paint, cigarette ends, leaf drifts at kerbs. Break the bastille streak with puddle and grain roughness.
+**5. The world is brushed over; the gun is saw-toothed. (c)**
+- Where: crossing 380-640,60-340; foe_run 280-330,225-325; chase_moto 285-400,140-200; gun edges chase_open 460-600,285-345 and foe_close 610-720,265-345.
+- Wrong: leaves, windows, faces and riders turn into short paint strokes with hard borders, as if a paint filter ran over them. The gun on top has black stair-steps. This hides detail that was paid for. Only the 860x484 frames are used here; the test-machine softness in `sq_*` is not counted.
+- Fix: replace the edge-seeking upscaler or sharpener by plain bilinear plus a mild clamped sharpen, and compare. World at 0.85 of screen or more. FXAA or SMAA before sharpening, 4x multisampling on the gun pass only. Mipmaps and anisotropy 4. Check on the real phone.
 
-**6. The companion is a clay figure. (a)**
-- Where: chase_open 185-285,175-400; chase_suv 200-285,165-400; sq_start 0-130,310-730.
-- Wrong: always on screen in the chase. Head, sleeve, gloves and trousers read as one smooth material. The face is a blank slope, the upper arm a sausage, legs fade into blue. His rifle disappears into his hand.
-- Fix: one 12-15k model with a scanned-look 1024 set: cloth folds at elbow and knee, webbing with thickness, ribbed helmet cover, ear cup, jaw and balaclava seam, full rifle outline. Cool rim light along the left contour, warm road light on the right arm, dark contact patch under each boot.
+**6. Menu text is printed on menu text. (d)**
+- Where: sq_menu 110-296,353-382 ("Le périphérique, la nuit..." over "Commandes"); sq_pause 110-180,326-350 ("Retour au combat" over "Quitter la partie").
+- Wrong: both are unreadable, on the first screen a player sees and on every pause. No visual upgrade survives that first impression.
+- Fix: put the hint line in the normal flow under the list, or fix it below the ruler at 16 px distance. Test with 5 and 6 entries at 800x730 and in landscape. An hour of work at most, so do it first.
 
-**7. Objects do not sit in the light. (c)**
-- Where: bastille 75-290,535-600; cafe 30-370,500-730; crossing 365-460,480-515; rivoli 0-210,455-730; courtyard whole wall; sq_street 180-640,340-480.
-- Wrong: even blue fill flattens everything. Sandbags end on a clean straight line, table legs leave almost no shadow, the fallen scooter hovers. Lamps are bright globes but the ground under them stays barely lit; the courtyard lamp lights the arch and little else.
-- Fix: bake AO to vertex colours for static props and building bases. One instanced soft blob decal under every leg, tyre, bag and bin (1 draw call). Cut sky fill about 30 %. Additive warm pool decal, 4-5 m wide, under each lamp, matching wall gradient in the lightmap or vertex colour. No new real-time light needed.
+**7. The wreck is folded black cards. (a)**
+- Where: chase_wreck 440-475,122-180, 560-615,112-150, 455-505,170-215 (sheets); 500-555,190-270 (body).
+- Wrong: large flat dark rectangles hang in the sky without thickness, bend or motion. The car behind them is an upright dark box; nose, roof or wheels cannot be told apart. No fire, smoke, sparks or dust. The badge covers it as well (345-510,165-210).
+- Fix: keep the real car shell and crush it: 2 damaged versions at 6k triangles with bent bonnet, open door, broken glass, visible wheels. Replace sheets with 6-8 small curved parts under 60 cm, spinning and gone in 1 s. One smoke sheet, one spark burst, tyre marks, a warm flash on the road. Move the badge up to the kill list or delay it by 1.5 s.
 
-**8. Parked vehicles fail up close. (a)**
-- Where: rivoli 0-210,455-690 and 195-362,400-472; sq_street 532-690,240-305; crossing 290-345,445-475 and 365-460,480-515.
-- Wrong: the red car opens onto pale blue boxes for seats, with no glass, no seals, a white smear for a wheel and almost no reflection on the paint. The van is one white slab. The white moped in crossing is a kit of cylinders.
-- Fix: reuse the hatchback of item 3 with 4 colours and baked dirt, instanced. Tinted glass at 60-70 % darkness with one small reflection cubemap hides the interior. Seat backs with headrests, dashboard, door seals, plate, wheels with tyre wall and disc. One moped at 4k and one van at 6k triangles, only two texture sets in total.
+**8. Bodies on the ground are scraps. (a)**
+- Where: foe_dead 470-548,262-298 and 245-392,275-322.
+- Wrong: the right body is a pile of grey-white flakes without head, limb or weapon. The left one reads as a man, but he lies stiff in two flat straight legs, outlined in white crumbs, with no shadow and no dropped rifle.
+- Fix: 3 authored final poses, one leg bent, one arm under the body, head on the ground. Settle to the ground plane, then swap to one merged mesh. Fix the outline first (defect 1). Add a soft dark patch, a dropped rifle beside the hand and a dull wet stain that does not shine. Limit to 6 bodies.
 
-**9. Cover and monument look like primitives. (a)**
-- Where: arrival 0-340,590-730 and 205-310,505-570; sq_street 0-350,360-515 and 215-315,287-345; bastille 185-480,325-540; crossing 0-130,490-565.
-- Wrong: sandbags are pointed flat leaves with knife edges and no weave, seam or sag, and they fill the foreground. Concrete blocks are plain boxes. The column plinth is bare with one flat relief and a wire garland; the drum is stretched masonry.
-- Fix: 3 sculpted bag shapes of 350-500 triangles, blunt tied ends, burlap 512 set, sagging under load, instanced (30-40 bags about 15k). Concrete block with chamfer, lifting slots, chips, rust stain. Plinth: real mouldings, swag, bronze lion relief with normal map, lettering, green copper streaks.
+**9. The companion and the vehicle crews are still modelling clay. (a)**
+- Where: chase_wreck 175-250,185-275; chase_open 180-250,210-320; crews chase_moto 355-398,240-290 and 520-565,245-300; chase_open 400-475,250-275.
+- Wrong: he is always on screen. The sleeve is a smooth balloon with brown smears, the head a black hole between ear cups, the hand and rifle one beige lump. Riders and passengers are speckled heaps with a red dot.
+- Fix: keep the good pack and belt. New upper body only: 4-5k triangles with real elbow folds, rolled cuff, glove seams, jaw and balaclava edge, and a rifle outline separated by a dark gap. One 1024 set. Crews: plain dark jacket, light helmet or face, one bold gun outline, no camouflage texture below 80 px.
 
-**10. Trees are painted paper. (a)**
-- Where: rivoli 150-640,0-200 (canopy) and 370-440,80-620 (trunk); arrival 30-240,340-480; crossing 325-410,300-440; bastille 565-675,370-500.
-- Wrong: the near canopy is confetti smeared on one large curved sheet with a hard border. Trunk flakes look like stick-on paint. Distant trees are brown cauliflower on pale coral branches.
-- Fix: 60-90 crossed cards per near tree, each with a real twig and 15-25 plane leaves in alpha-tested 1024, sizes varied, normals bent outward from the crown, 15-20 % gaps showing sky. Bark: scanned plane-tree set with peeling edges. Lamp light from below on the nearest cards. Near tree 4-5k triangles, far tree a 2-card imposter in the same atlas.
+**10. Shop windows and lit rooms are empty boxes. (a)/(b)**
+- Where: arcade 625-810,60-484; arrival 765-860,75-330; bastille 560-860,255-345; crossing 670-715,130-190; courtyard 160-350,60-320.
+- Wrong: the arcade window takes a quarter of the picture and shows two single-colour paper dummies, a blank striped wall and a red stick, with no glass, hats or light. The modern ground floor is one plain orange sheet. Most lit flats are one flat yellow.
+- Fix: one 1024 interior atlas of 8 rooms and 4 shop displays, applied with a cheap depth shader: 1 draw call. In the arcade bay, 3 rounded busts with cloth texture, 5 hats on two shelves, a rail with coats, a price card, a small lamp from above, and a faint street reflection on glass: about 6k triangles. Vary lit panes: curtain, lamp, blind, silhouette, off.
 
-**11. Cafe and arcade are empty shells with visible polygons. (a)**
-- Where: cafe 0-800,0-470 (walls, ceiling, beams), 250-335,497-555 and 250-335,660-705 (table, seats); arcade 80-560,0-480 (arches), 665-800,0-410 (shopfront).
-- Wrong: ceiling and upper wall take half the cafe frame with nothing on them. Table tops and seats show their corners, coats are flat bibs. Arcade arches are 8-10 straight segments; the shopfront at right is a black post and a blue plane.
-- Fix: arches 24 segments with separate keystone and voussoirs and a 1 cm bevel; round tops 28-32 segments with brass edge. Cafe: moulded cornice, picture rail, framed posters, mirror, wall lamps, radiator, curtains, coffee machine with real shape, tap, stacked glasses, till. Shopfront: glazed bay with 20 cm depth, shelf and hats, sign lit from above. About 20k triangles, 3-4 merged calls per room.
-
-**12. Headlight streaks and flying rubble are stuck on. (c)**
-- Where: sq_fire 270-360,480-660; sq_start 338-432,458-600; chase_suv 385-450,255-400 (streaks); chase_suv 295-365,240-330 (rubble).
-- Wrong: two grey feather boas of equal width and brightness start below the bumper with a dry gap, no lamp colour, no lane-paint interruption. The rubble is five clean pink polyhedra of similar size, without dust, blur or shadow.
-- Fix: start streaks at the tyre line, 15-20 % overlap under the bumper, modulate with the asphalt normal and puddle mask, warm-white tint, one lamp 20-30 % dimmer, fade at 8 m; add a soft low-beam pool. Rubble: 3 rough chunk shapes, 80 % under 5 cm, grey-brown broken faces, spin, one soft dust sprite each, gone in 0.8 s.
-
-### Smaller faults, quick to correct
-- rivoli 265-305,455-500: a pale translucent rectangle hangs in front of the van. Looks like an object caught half-faded. (d)
-- Buttons over the launcher: shift the weapon 8 % right and down or open the button arc. (d)
-- chase_suv 210-365,290-310: subtitle runs over rubble and beside the ally; chase_open 700-830,275-350: weapon panel sits on the lit radio. Move the radio. (d)
-- crossing 0-240,340-365: shop names good, but all fascias share one blue. (b)
-- No enemy is visible in any on-foot frame, so characters on foot are not judged.
+### Smaller faults
+- bastille 130-470,370-484 and arrival 180-480,320-484: ground looks frosted in pale blue, with a hard straight edge at sq_street 540-700,330-440. Cut the blue sky light and soften that edge. (c)
+- sq_start 590-660,480-545; sq_street 578-740,480-650: buttons sit on the gun or launcher. Move the weapon left and down or open the arc. (d)
+- cafe 310-390,330-368: the overturned table reads as a dumbbell with an egg. Show the plate, foot and column clearly or stand it up. (a)
+- cafe and courtyard show "Off the road!" from the chase during Holdout. This may come from the capture run; check that the subtitle queue is cleared on level change. (d)
+- chase_tunnel 468-518,128-178: a plain drum hangs at ceiling height, with no blur or shadow. (a)
+- rivoli 412-458,185-410: trunk patches look like army camouflage. Needs finer peeling bark. (b)
+- foe_close 0-175,80-320: the wall beside the player is one yellow slab with drawn joints. Add chipped edges and dirt near the ground. (b)
+- sq_street 28-52,285-297: the "44 m" distance label is unreadable on the ground. Add a dark plate. (d)
 
 ## 5. KEEP
-- Kestrel rifle model and stitched glove: densest assets here. Only their edges need work.
-- Wet orange lamp reflections with asphalt grain (sq_launcher 400-560,420-700): best surface in the set. Use it as the bar for item 5.
-- Chase composition: door frame, vanishing point near the crosshair, sodium lamp row, warm against blue.
-- Varied skyline, painted SAVON SARCELLE gable, lit motorway signs, concrete overpass.
-- Bullet holes with light shafts in the van wall; hazard-striped door frame.
-- New detonator and launcher paint scheme.
-- Arcade: receding lanterns, warm vault, slanting shadows, hanging signs. Strongest on-foot frame.
-- Crossing: column with golden figure closing the street, balcony ironwork, three-globe lamps, shop names, fallen leaves.
-- Cafe cement tiles, back-lit bottles, lamp reflections in the windows.
-- HUD typography, compass, green speaker name, clear ammo block at bottom centre, large fire button.
+- Crossing: column with golden figure closing the street, balcony ironwork, three-globe lamps, warm shopfronts against blue sky.
+- Wet asphalt with grain (crossing 230-420,340-470) and the orange road light (sq_launcher 450-570,500-730).
+- Van props: extinguisher, chipped first-aid box, rope, radio. They set the detail level for everything else.
+- Chase framing: hazard-striped doorway, vanishing point at the crosshair, row of sodium lamps, tunnel light.
+- Arcade vault: receding lanterns, slanting shadows, hat sign.
+- Bastille office floors with desks and ceiling strips.
+- Kestrel rifle and sight model, stitched glove, detonator, launcher paint.
+- Soldier proportions, run and kneel poses, red cap and armband as identifiers.
+- Leaves on the near tree, cobble pattern and fallen leaves, torn posters.
+- Cafe tiles, back-lit bottles, curtains.
+- HUD type, green speaker name, clear ammo block and large fire button.
 
 ## 6. Order of work
-Item 1 first, otherwise new detail will not survive to the screen. Then 3, 4 and 6 for the chase, and 2 and 5 for Paris: those five cover most pixels. Item 7 is cheap and should go in with 2 and 5. The rest after that.
-Budget check for the new assets, per view: chase about 14k van interior + 15k ally + 3 x 14k cars = 71k triangles. Paris on foot about 25k facade add-ons + 15k sandbags + 25k vehicles + 20k trees = 85k triangles. Both fit under 500k only if they replace the present models instead of adding to them.
+6 first (small job). Then 1, 3 and 4: light, image and effect work that lifts all seven soldier frames without a new soldier model. Then 2 and 8. Then 7, 9, 10. Test 5 alongside 1, because the same sharpening probably feeds both.
+Budget: these fixes add few draw calls (foot shadows 1, room atlas 1, smoke and sparks 2) and replace geometry rather than add it. Current counts cannot be read from an image.
