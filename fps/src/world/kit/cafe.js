@@ -7,16 +7,18 @@ export const ROOM = { x0: 7.4, x1: 18, z0: -10, z1: 8, h: 3.6 };
 export const GLOBES = [[9.6, 2.74, 3.4, .16], [12.6, 2.74, -.3, .16], [15.6, 2.74, 6.3, .16], [13.4, 2.74, -4.4, .16], [10.2, 2.74, -.4, .16], [16.4, 2.74, -6, .16], [15.4, 2.5, -1.4, .1], [15.4, 2.5, .3, .1], [15.4, 2.5, 2, .1], [15.4, 2.5, 3.7, .1]];
 
 // One material for glass, opal and matte pieces. Vertex alpha says which: 1 glass, .5 opal globe, 0 matte. Colour is what the glass lets through.
-const TINT = { green: 0x5f9a3c, olive: 0x8a8a2c, amber: 0xc8691c, clear: 0xd8cfae, ruby: 0xa81f1c, blue: 0x4f86a0, dark: 0x2f5a2c, opal: 0xffffff }, MATTE = { foil: 0x8a6a2c, wax: 0x5a1414, cork: 0x7d5c3a, black: 0x17161a, seat: 0x54331a, camel: 0x6e4c2a, navy: 0x1a2233, grey: 0x3b3a3a, bordeaux: 0x3f1218, paper: 0xb8ab8a, felt: 0x211d1c };
-{ const c = new THREE.Color(); for (const [T, p] of [[TINT, 'cf_'], [MATTE, 'cm_']]) for (const n in T) { c.setHex(T[n]); VERTEX[p + n] = ['cafe_v', [c.r, c.g, c.b].map((v) => Math.round(v * 255))]; } }
-const kind = (g, d) => { g.d = new Array(g.p.length / 3).fill(d); return g; }, matte = (b, g, name, m = null) => b.add(kind(g, 1), 'cm_' + name, m, { detail: true });
+const TINT = { green: 0x587a3a, olive: 0x7c7436, amber: 0x8f4f1e, clear: 0x9c9274, ruby: 0x5a1c16, blue: 0x44585a, dark: 0x3a4e2c, opal: 0xffffff }, MATTE = { foil: 0x8a6a2c, wax: 0x5a1414, cork: 0x7d5c3a, black: 0x17161a, seat: 0x54331a, camel: 0x6e4c2a, navy: 0x1a2233, grey: 0x3b3a3a, bordeaux: 0x3f1218, paper: 0xb8ab8a, felt: 0x211d1c };
+{ const c = new THREE.Color(); for (const [T, p, a] of [[TINT, 'cf_', 255], [MATTE, 'cm_', 0]]) for (const n in T) { c.setHex(T[n]); VERTEX[p + n] = ['cafe_v', [...[c.r, c.g, c.b].map((v) => Math.round(v * 255)), n === 'opal' ? 128 : a]]; } }
+const matte = (b, g, name, m = null) => b.add(g, 'cm_' + name, m, { detail: true });
 
 // What a ray sees of the room: plaster, red dado, ceiling, tiles, dusk in the windows and the ten globes. Stands in for reflections in mirrors, panes and bottles.
 const SEE = `uniform vec4 uGlobe[10];
 vec3 cafeSee(vec3 p, vec3 d, float soft) {
   d += step(abs(d), vec3(1e-4)) * 2e-4; vec3 lo = vec3(${ROOM.x0.toFixed(1)}, 0., ${ROOM.z0.toFixed(1)}), hi = vec3(${ROOM.x1.toFixed(1)}, ${ROOM.h.toFixed(1)}, ${ROOM.z1.toFixed(1)}), tt = max((lo - p) / d, (hi - p) / d); float t = min(min(tt.x, tt.y), tt.z); vec3 q = p + d * t, c;
   if (t == tt.y) c = d.y > 0. ? vec3(.33, .24, .13) : vec3(.12, .085, .05) * (.75 + .5 * step(.5, fract((floor(q.x * 2.5) + floor(q.z * 2.5)) * .5)));
-  else { bool x = t == tt.x; float s = x ? q.z : q.x; c = q.y < .95 ? vec3(.085, .02, .014) : vec3(.29, .2, .085); if ((x && d.x < 0.) || (!x && d.z < 0.)) c = mix(c, vec3(.03, .045, .1), step(.36, abs(fract(s * .38) - .5) + .12 * step(q.y, .82) + .12 * step(3., q.y)) < .5 ? step(.82, q.y) * step(q.y, 3.) : 0.); c *= .6 + .4 * smoothstep(0., .5, min(q.y, 3.6 - q.y)); }
+  else { bool x = t == tt.x; float s = x ? q.z : q.x; c = q.y < .95 ? vec3(.085, .02, .014) : vec3(.29, .2, .085); if ((x && d.x < 0.) || (!x && d.z < 0.)) c = mix(c, vec3(.026, .03, .036), step(.36, abs(fract(s * .38) - .5) + .12 * step(q.y, .82) + .12 * step(3., q.y)) < .5 ? step(.82, q.y) * step(q.y, 3.) : 0.); c *= .6 + .4 * smoothstep(0., .5, min(q.y, 3.6 - q.y)); }
+  // calm the room so that lamps carry the picture; light pools near the ceiling and dies towards the far corners
+  c *= vec3(.4, .36, .3) * (.45 + .75 * smoothstep(.2, 3., q.y)) / (1. + t * .05);
   for (int i = 0; i < 10; i++) { vec3 w = uGlobe[i].xyz - p; float b = dot(w, d), r = length(w - d * b); if (b > .05) c += vec3(1., .66, .34) * (smoothstep(uGlobe[i].w + soft, uGlobe[i].w * .7, r) * 1.7 + .006 / (r * r + .02)); }
   return c;
 }`;
@@ -26,9 +28,9 @@ export function cafeMaterials(low) {
   const goods = seeing(new THREE.MeshStandardMaterial({ name: 'world_cafe', vertexColors: true, roughness: .92 }), `
   { float k = vColor.a; vec3 V = normalize(cameraPosition - vAt), N = normalize(vFace); float nv = clamp(dot(N, V), 0., 1.);
     if (k > .75) { // the wall of a bottle darkens towards its edge; light from the shelf strip fades upwards
-      float shelf = step(17.45, vAt.x) * step(vAt.y, 2.7), h = fract((vAt.y - 1.312) / .42) * .42, back = mix(.2, .5 + 1.5 * exp(-h * 9.), shelf), edge = pow(nv, .8);
+      float shelf = step(17.45, vAt.x) * step(vAt.y, 2.7), h = fract((vAt.y - 1.312) / .42) * .42, back = mix(.04, .07 + .5 * exp(-h * 9.), shelf), edge = pow(nv, .8);
       vec3 T = pow(vColor.rgb, vec3(mix(2.6, .95, edge))); totalEmissiveRadiance += T * vec3(1., .74, .44) * back * (.12 + .88 * edge);
-      vec3 R = reflect(-V, N); totalEmissiveRadiance += cafeSee(vAt, R, .05) * (.045 + .8 * pow(1. - nv, 4.)); diffuseColor.rgb *= .1; roughnessFactor = .3; }
+      vec3 R = reflect(-V, N); totalEmissiveRadiance += cafeSee(vAt, R, .05) * (.05 + .7 * pow(1. - nv, 4.)); diffuseColor.rgb *= .1; roughnessFactor = .3; }
     else if (k > .25) { // opal: hot in the middle, honey at the rim, a little darker under the cap
       totalEmissiveRadiance += mix(vec3(.62, .2, .045), vec3(1.75, 1.12, .56), pow(nv, 1.15)) * (1. - .35 * smoothstep(.2, 1., N.y)); diffuseColor.rgb = vec3(.02); } }`, '#include <emissivemap_fragment>');
   const mirror = seeing(new THREE.MeshBasicMaterial({ name: 'world_mirror' }), '{ vec3 V = normalize(vAt - cameraPosition), N = normalize(vFace); float n = sin(vAt.x * 7. + vAt.y * 9.) * sin(vAt.z * 8. - vAt.y * 5.) + sin(vAt.y * 31. + vAt.z * 23.) * sin(vAt.x * 27. + vAt.z * 11.); diffuseColor.rgb = cafeSee(vAt + N * .02, reflect(V, N), .02) * vec3(.74, .7, .6) * (1. - .16 * smoothstep(.6, 1.5, n)); }', '#include <map_fragment>');
@@ -36,8 +38,8 @@ export function cafeMaterials(low) {
   const pane = seeing(new THREE.MeshBasicMaterial({ name: 'world_cafe_pane', transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }), `
   { vec3 V = normalize(vAt - cameraPosition), N = normalize(vFace); if (dot(N, V) > 0.) N = -N; float c = 1. - abs(dot(N, V)), F = .05 + .95 * c * c * c * c * c; bool inside = cameraPosition.x > 7.2 && cameraPosition.x < 18.2 && dot(cameraPosition.xz - vec2(7., -3.), vec2(.537, .844)) > 0. && cameraPosition.z < 8.2;
     vec3 R = reflect(V, N), S = inside ? cafeSee(vAt, R, .012) : mix(vec3(.05, .042, .04), vec3(.025, .04, .1), smoothstep(-.1, .5, R.y));
-    float s = vAt.x + vAt.z * .7, a = sin(s * 5. + sin(vAt.y * 4.) * 1.3) * .5 + .5, f = sin(s * 61. + sin(vAt.y * 47.) * 2.) * sin(vAt.y * 53. + s * 19.) * .5 + .5, run = pow(sin(s * 38.) * .5 + .5, 6.) * smoothstep(1.1, 2.6, vAt.y), dust = vColor.r * .62 + .05 + .11 * a * f + .08 * run;
-    vec3 film = inside ? vec3(.17, .125, .075) : vec3(.075, .07, .075); float o = clamp(dust + F, 0., .95), g = max(S.r, max(S.g, S.b)) * F * 1.6; o = max(o * .8, min(g, .95)); diffuseColor = vec4((S * F * 1.6 + film * dust) / max(o, .02), o); }`, '#include <map_fragment>');
+    float s = vAt.x + vAt.z * .7, a = sin(s * 5. + sin(vAt.y * 4.) * 1.3) * .5 + .5, f = sin(s * 61. + sin(vAt.y * 47.) * 2.) * sin(vAt.y * 53. + s * 19.) * .5 + .5, run = pow(sin(s * 38.) * .5 + .5, 6.) * smoothstep(1.1, 2.6, vAt.y), dust = vColor.r * .34 + .012 + .05 * a * f + .05 * run;
+    vec3 film = inside ? vec3(.12, .092, .06) : vec3(.06, .057, .06); float o = clamp(dust + F, 0., .95), g = max(S.r, max(S.g, S.b)) * F * 1.6; o = max(o * .8, min(g, .95)); diffuseColor = vec4((S * F * 1.6 + film * dust) / max(o, .02), o); }`, '#include <map_fragment>');
   pane.onBeforeCompile = ((f) => (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', ''); })(pane.onBeforeCompile);
   return { cafe_v: goods, mirror, cafe_pane: pane };
 }
@@ -51,7 +53,7 @@ export function cafeArt({ c, R, reg, wear }) {
   reg('carte', .13, .2, 104, 160, (w, h) => { c.fillStyle = '#d6c9a2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6a1c1c'; c.lineWidth = 3; c.strokeRect(6, 6, w - 12, h - 12); face('Le Cormoran', w / 2, 24, 15, '#6a1c1c', w * .8, 'italic bold'); c.fillStyle = '#6a1c1c'; c.fillRect(w * .3, 35, w * .4, 1.5); DISH.forEach(([a, p], i) => { c.font = '9px Georgia, "Liberation Serif", serif'; c.fillStyle = '#33261a'; c.textAlign = 'left'; c.fillText(a, 13, 51 + i * 17, w * .68); c.textAlign = 'right'; c.fillText(p, w - 13, 51 + i * 17); }); });
   reg('ardoise', 1.3, 1.1, 250, 212, (w, h) => { c.fillStyle = '#1b1d1b'; c.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { c.strokeStyle = `rgba(200,200,190,${R() * .05})`; c.lineWidth = 4 + R() * 12; c.beginPath(); const y = R() * h; c.moveTo(R() * w * .5, y); c.lineTo(w * (.5 + R() * .5), y + R.range(-20, 20)); c.stroke(); } face('Plat du soir', w / 2, 26, 27, '#e4ddc8', w * .8, 'italic bold'); DISH.slice(2).forEach(([a, p], i) => { c.font = 'italic 20px Georgia, "Liberation Serif", serif'; c.fillStyle = i === 1 ? '#e8c878' : '#d8d2c0'; c.textAlign = 'left'; c.fillText(a, 20, 72 + i * 32, w * .72); c.textAlign = 'right'; c.fillText(p, w - 20, 72 + i * 32); }); wear(w, h, 240, .5); });
   const pool = (x, y, r, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, `rgba(5,3,2,${a * (1 - t) ** 1.7})`); } c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
-  reg('ao', 1, 1, 96, 96, (w) => { pool(w / 2, w / 2, w / 2, .5); pool(w / 2, w / 2, w * .3, .75); }); reg('ao4', .7, .7, 96, 96, (w) => { pool(w / 2, w / 2, w / 2, .5); for (const [x, y] of [[.24, .22], [.76, .22], [.28, .77], [.72, .77]]) pool(w * x, w * y, w * .13, .95); });
+  reg('ao', 1, 1, 96, 96, (w) => { pool(w / 2, w / 2, w / 2, .8); pool(w / 2, w / 2, w * .34, .85); }); reg('ao4', .7, .7, 96, 96, (w) => { pool(w / 2, w / 2, w / 2, .72); for (const [x, y] of [[.24, .22], [.76, .22], [.28, .77], [.72, .77]]) pool(w * x, w * y, w * .13, .95); });
   reg('aoe', 1, .5, 64, 64, (w, h) => { const g = c.createLinearGradient(0, 0, 0, h); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(5,3,2,${.86 * (1 - i / 8) ** 2})`); c.fillStyle = g; c.fillRect(0, 0, w, h); });
 }
 const FLOOR = .012, drop = (b, A, n, x, z, w, h = w, ry = 0, y = FLOOR) => A.put(b, n, [x, y, z], { rx: -HP, ry, w, h });
@@ -69,8 +71,8 @@ const SHAPES = [
   { r: .033, p: [[.03, 0], [.0335, .012], [.031, .2], [.02, .262], [.0135, .3], [.0125, .352], [.0155, .355]], cap: [.0155, .345, .372], lab: [.075, .095], tint: ['clear', 'olive', 'blue', 'ruby'], top: ['black', 'wax'] }];
 export function bottle(b, A, x, y, z, i, { ry = 0, tint, label = b.rng.int(0, 5) } = {}) {
   const S = SHAPES[i], low = lowDetail(), n = S.sq ? 4 : low ? 7 : 16, R = b.rng, [cr, c0, c1] = S.cap, [l0, lh] = S.lab;
-  b.noShadow(() => b.at(x, y, z, ry, () => { b.add(kind(lathePrim(S.p, n, { exact: true }), 0), 'cf_' + (tint || R.pick(S.tint)), b.xf([0, 0, 0], { ry: S.sq ? PI / 4 : 0 }), { uv: 'keep' });
-    b.add(kind(lathePrim([[cr, c0 - (low ? .03 : 0)], [cr * .96, c1], [0, c1 + .001]], low ? 6 : 12, { exact: true }), 1), 'cm_' + R.pick(S.top), null, { uv: 'keep' });
+  b.noShadow(() => b.at(x, y, z, ry, () => { b.add(lathePrim(S.p, n, { exact: true }), 'cf_' + (tint || R.pick(S.tint)), b.xf([0, 0, 0], { ry: S.sq ? PI / 4 : 0 }), { uv: 'keep' });
+    b.add(lathePrim([[cr, c0 - (low ? .03 : 0)], [cr * .96, c1], [0, c1 + .001]], low ? 6 : 12, { exact: true }), 'cm_' + R.pick(S.top), null, { uv: 'keep' });
     const e = A.entries['lab' + label], w = S.sq ? 1 : low ? 2 : 6, arc = S.sq ? 0 : 1.9, rr = (S.sq ? S.r * Math.SQRT1_2 : S.p.reduce((a, [r, h], k) => k && h >= l0 + lh * .5 && S.p[k - 1][1] <= l0 + lh * .5 ? Math.max(r, S.p[k - 1][0]) : a, 0)) + .0016, g = { p: [], n: [], u: [], i: [] };
     for (let k = 0; k <= w; k++) { const t = k / w, a = (t - .5) * arc, X = S.sq ? (t - .5) * .066 : Math.sin(a) * rr / Math.cos(low ? arc / w / 2 * .5 : 0), Z = S.sq ? rr : Math.cos(a) * rr / Math.cos(low ? arc / w / 2 * .5 : 0), u = e.u0 + (e.u1 - e.u0) * t; for (const v of [0, 1]) { g.p.push(X, l0 + lh * v, Z); g.n.push(S.sq ? 0 : Math.sin(a), 0, S.sq ? 1 : Math.cos(a)); g.u.push(u, v ? e.v1 : e.v0); } if (k) { const q = k * 2; g.i.push(q - 2, q, q + 1, q - 2, q + 1, q - 1); } }
     b.add(g, 'decal', null, { uv: 'keep' }); }));
@@ -78,7 +80,7 @@ export function bottle(b, A, x, y, z, i, { ry = 0, tint, label = b.rng.int(0, 5)
 
 // Opal globe hanging by its brass gallery.
 export function opal(b, x, y, z, r = .16) {
-  const low = lowDetail(), n = low ? 8 : 16; b.noShadow(() => { b.add(kind(lathePrim(Array.from({ length: n + 1 }, (_, i) => { const a = .1 + i / n * (PI - .1 - .42); return [Math.sin(a) * r, -Math.cos(a) * r]; }), low ? 16 : 32, { exact: true }), .5), 'cf_opal', b.xf([x, y, z], {}));
+  const low = lowDetail(), n = low ? 8 : 16; b.noShadow(() => { b.add(lathePrim(Array.from({ length: n + 1 }, (_, i) => { const a = .1 + i / n * (PI - .1 - .42); return [Math.sin(a) * r, -Math.cos(a) * r]; }), low ? 16 : 32, { exact: true }), 'cf_opal', b.xf([x, y, z], {}));
     b.lathe('brass', [[.40, .905], [.47, .9], [.47, .98], [.3, 1.1], [.14, 1.2], [.1, 1.45], [0, 1.46]].map(([a, c]) => [a * r, c * r]), [x, y, z], { seg: low ? 10 : 20, exact: true }); b.lathe('brass', [[0, -1.1], [.09, -1.06], [.13, -.985]].map(([a, c]) => [a * r, c * r]), [x, y, z], { seg: 6, exact: true }); });
 }
 
@@ -93,9 +95,9 @@ export function sash(b, A, a, c, { s0, s1, y0, y1 }, { broken = false, seed = 1,
     const i0 = -W / 2 + t, i1 = W / 2 - t; pane(i0, -.02, mid + t * .8, y1 - t); pane(.02, i1, mid + t * .8, y1 - t); if (door) return;
     if (!broken) { pane(i0, i1, y0 + t, mid); b.solid(W, mid - y0, .05, 0, y0, 0, { surf: 'glass', clip: true, nav: false }); }
     else { // teeth left in the putty
-      let r = seed * 7.13; const rnd = () => (r = (r * 16.807 + .371) % 1), out = [], per = [[i0, y0 + t, i1, y0 + t], [i1, y0 + t, i1, mid], [i1, mid, i0, mid], [i0, mid, i0, y0 + t]], cx = 0, cy = (y0 + mid) / 2 + .1, g = { p: [], n: [], u: [], i: [], s: [] }; for (const [xa, ya, xb, yb] of per) { const n = Math.round(Math.hypot(xb - xa, yb - ya) / .24); for (let k = 0; k < n; k++) out.push([xa + (xb - xa) * k / n, ya + (yb - ya) * k / n]); }
-      out.forEach(([x, y], k) => { const q = out[(k + 1) % out.length], m = .06 + rnd() ** 2 * (k % 3 ? .34 : .75), px = (x + q[0]) / 2 + (rnd() - .5) * .16, py = (y + q[1]) / 2 + (rnd() - .5) * .1, v = g.p.length / 3; g.p.push(x, y, 0, q[0], q[1], 0, px + (cx - px) * m, py + (cy - py) * m, 0); for (let j = 0; j < 3; j++) { g.n.push(0, 0, 1); g.u.push(0, 0); g.s.push(j < 2 ? .7 : .1); } g.i.push(v, v + 1, v + 2); }); b.noShadow(() => b.add(g, 'cf_dust', null, { uv: 'keep' }));
-      if (!lowDetail() || true) b.noShadow(() => { for (let k = 0; k < 12; k++) { const x = (rnd() - .5) * W, z = -.35 - rnd() * .7, s = .03 + rnd() * .07, a = rnd() * 6; b.add({ p: [0, 0, 0, s, 0, .3 * s, .4 * s, 0, s], n: [0, 1, 0, 0, 1, 0, 0, 1, 0], u: [0, 0, 0, 0, 0, 0], i: [0, 2, 1], s: [1, .6, .8] }, 'cf_dust', b.xf([x, .016, z], { ry: a }), { uv: 'keep' }); } }); }
+      let r = seed * 7.13; const rnd = () => (r = (r * 16.807 + .371) % 1), out = [], per = [[i0, y0 + t, i1, y0 + t], [i1, y0 + t, i1, mid], [i1, mid, i0, mid], [i0, mid, i0, y0 + t]], cx = 0, cy = (y0 + mid) / 2 + .1, g = { p: [], n: [], u: [], i: [], s: [] }; for (const [xa, ya, xb, yb] of per) { let t = 0; const l = Math.hypot(xb - xa, yb - ya); while (t < l - .05) { out.push([xa + (xb - xa) * t / l, ya + (yb - ya) * t / l]); t += .09 + rnd() ** 2 * .55; } }
+      out.forEach(([x, y], k) => { const q = out[(k + 1) % out.length], m = .02 + rnd() ** 2.4 * .62, e = rnd(), px = x + (q[0] - x) * e, py = y + (q[1] - y) * e, v = g.p.length / 3; g.p.push(x, y, 0, q[0], q[1], 0, px + (cx - px) * m, py + (cy - py) * m, 0); for (let j = 0; j < 3; j++) { g.n.push(0, 0, 1); g.u.push(0, 0); g.s.push(j < 2 ? .7 : .1); } g.i.push(v, v + 1, v + 2); }); b.noShadow(() => b.add(g, 'cf_dust', null, { uv: 'keep' }));
+      b.noShadow(() => { for (let k = 0; k < 12; k++) { const x = (rnd() - .5) * W, z = -.35 - rnd() * .7, s = .03 + rnd() * .07, a = rnd() * 6; b.add({ p: [0, 0, 0, s, 0, .3 * s, .4 * s, 0, s], n: [0, 1, 0, 0, 1, 0, 0, 1, 0], u: [0, 0, 0, 0, 0, 0], i: [0, 2, 1], s: [1, .6, .8] }, 'cf_dust', b.xf([x, .016, z], { ry: a }), { uv: 'keep' }); } }); }
   }));
 }
 VERTEX.cf_dust = ['cafe_pane', [255, 255, 255]];
@@ -119,8 +121,8 @@ export const carte = (b, A, x, y, z, ry) => b.at(x, y, z, ry, () => { for (const
 
 // ---- bistro set --------------------------------------------------------------------------------------------------------------------
 export function bistro(b, A, x, z, ry, { chairs = 2, set = 1, worn = null, chair } = {}) {
-  const R = b.rng, low = lowDetail(); drop(b, A, 'ao', x, z, 1.05); b.at(x, 0, z, ry, () => { b.lathe('marble', [[.3, .725], [.306, .73], [.306, .748], [.3, .752], [0, .752]], [0, 0, 0], { seg: low ? 18 : 32, exact: true }); b.lathe('brass', [[.31, .722], [.313, .73], [.313, .745], [.307, .75]], [0, 0, 0], { seg: low ? 18 : 32, exact: true }); b.lathe('iron_black', [[.25, 0], [.245, .02], [.16, .035], [.07, .06], [.035, .12], [.03, .5], [.05, .6], [.1, .722]], [0, 0, 0], { seg: low ? 12 : 20, exact: true }); b.solid(.5, .75, .5, 0, 0, 0, { surf: 'metal' });
-    b.noShadow(() => { for (let i = 0; i < 2; i++) { const a = i * PI + R.range(-.5, .5), X = Math.cos(a) * .17, Z = Math.sin(a) * .13; b.lathe('plastic_white', [[.062, .002], [.07, .013], [.03, .008]], [X, .752, Z], { seg: low ? 9 : 16, exact: true }); b.lathe('plastic_white', [[.02, .008], [.034, .03], [.039, .062], [.034, .062], [.03, .036]], [X, .752, Z], { seg: low ? 8 : 16, exact: true }); b.add(kind(lathePrim([[.033, .05], [0, .05]], low ? 8 : 14, { exact: true }), 1), 'cm_black', b.xf([X, .752, Z], {})); A.put(b, 'ao', [X, .7545, Z], { rx: -HP, w: .17, h: .17 }); } });
+  const R = b.rng, low = lowDetail(); drop(b, A, 'ao', x, z, 1.3); b.at(x, 0, z, ry, () => { b.lathe('marble', [[.3, .725], [.306, .73], [.306, .748], [.3, .752], [0, .752]], [0, 0, 0], { seg: low ? 18 : 32, exact: true }); b.lathe('brass', [[.31, .722], [.313, .73], [.313, .745], [.307, .75]], [0, 0, 0], { seg: low ? 18 : 32, exact: true }); b.lathe('iron_black', [[.25, 0], [.245, .02], [.16, .035], [.07, .06], [.035, .12], [.03, .5], [.05, .6], [.1, .722]], [0, 0, 0], { seg: low ? 12 : 20, exact: true }); b.solid(.5, .75, .5, 0, 0, 0, { surf: 'metal' });
+    b.noShadow(() => { for (let i = 0; i < 2; i++) { const a = i * PI + R.range(-.5, .5), X = Math.cos(a) * .17, Z = Math.sin(a) * .13; b.lathe('plastic_white', [[.062, .002], [.07, .013], [.03, .008]], [X, .752, Z], { seg: low ? 9 : 16, exact: true }); b.lathe('plastic_white', [[.02, .008], [.034, .03], [.039, .062], [.034, .062], [.03, .036]], [X, .752, Z], { seg: low ? 8 : 16, exact: true }); b.add(lathePrim([[.033, .05], [0, .05]], low ? 8 : 14, { exact: true }), 'cm_black', b.xf([X, .752, Z], {})); A.put(b, 'ao', [X, .7545, Z], { rx: -HP, w: .17, h: .17 }); } });
     if (set) { carte(b, A, .06, .752, -.19, R.range(-.6, .6)); A.put(b, 'ao', [-.17, .7545, .05], { rx: -HP, w: .15, h: .15 }); bottle(b, A, -.17, .752, .05, set % 6, { ry: R() * 6, label: set % 6 }); }
-    for (let i = 0; i < chairs; i++) { const a = i * PI + R.range(-.25, .25); b.at(Math.sin(a) * .62, 0, Math.cos(a) * .62, a + PI + R.range(-.4, .4), () => { chair(b); drop(b, A, 'ao4', 0, 0, .72); if (worn && !i) b.at(0, .93, -.27, PI, () => coat(b, worn, { l: .72, w: .92 })); }); } });
+    for (let i = 0; i < chairs; i++) { const a = i * PI + R.range(-.25, .25); b.at(Math.sin(a) * .62, 0, Math.cos(a) * .62, a + PI + R.range(-.4, .4), () => { chair(b); drop(b, A, 'ao4', 0, 0, .8); if (worn && !i) b.at(0, .93, -.27, PI, () => coat(b, worn, { l: .72, w: .92 })); }); } });
 }

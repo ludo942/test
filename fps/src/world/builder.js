@@ -130,7 +130,7 @@ export class Builder {
     this.hash = (Math.imul(this.hash ^ Math.round(e[12] * 97 + e[13] * 61 + e[14] * 31 + name.length * 7), 16777619) >>> 0) % 1e7; if (low && ext.hi < .075) return this;
     // low tier: every caster of a cell shares one depth-only mesh, whatever its material
     if (this.proxy && !det && ext.mid > .07 && !/^(decal|glass|lamp|puddle|water)/.test(name)) this.caster(g.plain ? boxPrim(...g.plain, 0) : g, M);
-    const b = this.buf(`${al ? al[0] : name}|${cell}|${tiny ? 2 : (this.alias ? this.proxy : det) ? 1 : 0}`, !!al?.[1]); b.need(nv, g.i.length); if (al?.[1]) for (let i = 0, k = b.nv * 4; i < nv; i++, k += 4) { const t = STONE[name] ? this.tone : null, f = g.s ? g.s[i] : 1; b.c[k] = al[1][0] * f * (t ? t[0] : 1); b.c[k + 1] = al[1][1] * f * (t ? t[1] : 1); b.c[k + 2] = al[1][2] * f * (t ? t[2] : 1); b.c[k + 3] = g.d ? 255 - g.d[i] * 255 : 255; }
+    const b = this.buf(`${al ? al[0] : name}|${cell}|${tiny ? 2 : (this.alias ? this.proxy : det) ? 1 : 0}`, !!al?.[1]); b.need(nv, g.i.length); if (al?.[1]) for (let i = 0, k = b.nv * 4; i < nv; i++, k += 4) { const t = STONE[name] ? this.tone : null, f = g.s ? g.s[i] : 1; b.c[k] = al[1][0] * f * (t ? t[0] : 1); b.c[k + 1] = al[1][1] * f * (t ? t[1] : 1); b.c[k + 2] = al[1][2] * f * (t ? t[2] : 1); b.c[k + 3] = g.d ? 255 - g.d[i] * 255 : al[1][3] ?? 255; }
     const v = b.v, flip = M.determinant() < 0; let k = b.nv * 8;
     for (let i = 0; i < nv; i++, k += 8) {
       const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], a = g.n[i * 3], c = g.n[i * 3 + 1], d = g.n[i * 3 + 2];
