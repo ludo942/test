@@ -32,15 +32,17 @@ export const AMBIENT_GLSL = /* glsl */`
     sky = mix( vec4( 0.0, 0.5, 0.0, 1.0 ), texture( btVolume, vec3( q.xz, y ) ), edge );
     bounce = texture( btVolume, vec3( q.xz, y + 1.0 / btNight.y ) ).rgb * edge; sky *= btNight.w;
   }
-  float btFall( float d2, float range ) { float w = clamp( 1.0 - d2 * d2 / ( range * range * range * range ), 0.0, 1.0 ); return w * w / ( d2 + 0.6 ); }
+  float btFall( float d2, float range, float soft ) { float w = clamp( 1.0 - d2 * d2 / ( range * range * range * range ), 0.0, 1.0 ); return w * w / ( d2 + soft ); }
   // Dominant direction of the baked lamps, length = how directional they are.
   vec3 btLampDir( vec3 p, vec3 n ) { if ( btNight.y < 2.5 ) return vec3( 0.0 ); vec3 q = clamp( ( p + n * 0.75 - btVolMin.xyz ) / btVolSize.xyz, 0.0, 1.0 ); float h = 0.5 / btVolSize.w; return texture( btVolume, vec3( q.xz, ( clamp( q.y, h, 1.0 - h ) + 2.0 ) / btNight.y ) ).xyz; }
   // Irradiance from moving lights and endless lamp rows.
   vec3 btLocal( vec3 p, vec3 n ) { vec3 s = vec3( 0.0 );
-    for ( int i = 0; i < 8; i ++ ) { if ( float( i ) >= btCount.x ) break; vec4 a = btDyn[ i * 3 ], c = btDyn[ i * 3 + 1 ], d = btDyn[ i * 3 + 2 ]; vec3 l = a.xyz - p; float d2 = dot( l, l ); if ( d2 > a.w * a.w ) continue; l *= inversesqrt( d2 + 1e-4 ); float cone = c.w < -1.0 ? 1.0 : smoothstep( c.w, d.w, dot( -l, d.xyz ) ); s += c.rgb * ( btFall( d2, a.w ) * cone * max( 0.0, dot( n, l ) * 0.92 + 0.08 ) ); }
+    for ( int i = 0; i < 8; i ++ ) { if ( float( i ) >= btCount.x ) break; vec4 a = btDyn[ i * 3 ], c = btDyn[ i * 3 + 1 ], d = btDyn[ i * 3 + 2 ]; vec3 l = a.xyz - p; float d2 = dot( l, l ); if ( d2 > a.w * a.w ) continue; l *= inversesqrt( d2 + 1e-4 ); float cone = c.w < -1.0 ? 1.0 : smoothstep( c.w, d.w, dot( -l, d.xyz ) ); s += c.rgb * ( btFall( d2, a.w, c.w < -1.0 ? 0.6 : 9.0 ) * cone * max( 0.0, dot( n, l ) * 0.92 + 0.08 ) ); }
     for ( int i = 0; i < 2; i ++ ) { if ( float( i ) >= btCount.z ) break; vec4 o = btRows[ 0 ], x = btRows[ 1 ], r = btRows[ 2 + i * 2 ], c = btRows[ 3 + i * 2 ]; vec3 e = p - o.xyz; float t = dot( e.xz, x.xy ) - x.z, u = dot( e.xz, vec2( x.y, -x.x ) ) - r.x, k = floor( t / o.w );
-      for ( int j = 0; j < 2; j ++ ) { float z = ( k + float( j ) ) * o.w - t; vec3 l = vec3( x.x * z - x.y * u, r.y - e.y, x.y * z + x.x * u ); float d2 = dot( l, l ); s += c.rgb * ( btFall( d2, r.z ) * max( 0.0, dot( n, l ) * inversesqrt( d2 + 1e-4 ) * 0.92 + 0.08 ) ); } }
+      for ( int j = 0; j < 2; j ++ ) { float z = ( k + float( j ) ) * o.w - t; vec3 l = vec3( x.x * z - x.y * u, r.y - e.y, x.y * z + x.x * u ); float d2 = dot( l, l ); s += c.rgb * ( btFall( d2, r.z, 0.6 ) * max( 0.0, dot( n, l ) * inversesqrt( d2 + 1e-4 ) * 0.92 + 0.08 ) ); } }
     return s; }
+  float btHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+  float btGrain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( btHash( i ), btHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( btHash( i + vec2( 0.0, 1.0 ) ), btHash( i + 1.0 ), f.x ), f.y ); }
   float btSkyVis( vec4 sky, vec3 n ) { return clamp( 0.5 * sky.w + dot( sky.xyz, n ), 0.0, 1.0 ) + ( 0.5 - 0.5 * n.y ) * sky.w; }
 `;
 
@@ -133,12 +135,16 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   float btVis = btSkyVis( btSky, btN ); btVis += ( 1.0 - min( btVis, 1.0 ) ) * ( 0.16 + 0.34 * clamp( btSky.w, 0.0, 1.0 ) ) * smoothstep( 0.0, 0.12, btSky.w );
   iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5 * ( 1.0 - btNight.x );
   if ( btNight.x > 0.0 ) {
-    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.9, 2.2, 2.9 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
+    vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.34, 1.52, 1.94 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
-    #ifdef BT_MOVING
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * 24.0; totalEmissiveRadiance += vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+    #ifdef BT_MOVING // far bodies in unlit places are lifted above their background; in front of lamp-lit walls they stay dark. Half way would hide them.
+      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); float dk = 0.0, fr = 0.0;
+        #ifdef BT_BODY
+          dk = 1.0 - smoothstep( 0.10, 0.20, max( btBounce.r, btBounce.g ) ); fr = smoothstep( 5.0, 17.0, length( vViewPosition ) );
+        #endif
+        iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * ( 24.0 + 150.0 * dk * fr ); totalEmissiveRadiance += ( 1.0 + 0.8 * dk * fr ) * vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
@@ -146,8 +152,13 @@ swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
     vec3 btR = mat3( btWorld ) * transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
     iblRadiance = iblRadiance * smoothstep( 0.0, 0.85, btSkyVis( btSky, btR ) ) + btBounce * ( 0.32 * material.roughness ) * ( 1.0 - 0.7 * btNight.x );
     if ( btNight.z > 0.0 && btN.y > 0.45 ) { // lamps smeared toward the eye by wet ground
-      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness * ( 1.0 - 0.38 * smoothstep( 0.05, 0.4, btSky.w ) ), sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg;
-      for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; sum += btStreak[ i * 2 + 1 ].rgb * ( exp( -x * x - y * y ) / ( ( d2 + 6.0 ) * w * sy ) ); }
+      vec3 V = mat3( btWorld ) * transformDirectionByInverseViewMatrix( geometryViewDir, viewMatrix ), Nw = normalize( vec3( 0.0, 1.0, 0.0 ) + btN * 0.8 * vec3( 1.0, 0.2, 1.0 ) ), Rw = reflect( -V, Nw ), sd = normalize( vec3( V.z, 0.0, -V.x ) + 1e-5 ), sum = vec3( 0.0 ); float rg = material.roughness * ( 1.0 - 0.38 * smoothstep( 0.05, 0.4, btSky.w ) ), sx = 0.012 + 0.075 * rg, sy = 0.07 + 0.42 * rg, gr = btGrain( btPos.xz * 5.0 ) * 0.45 + btGrain( btPos.zx * 21.0 ) * 0.55;
+      for ( int i = 0; i < 10; i ++ ) { if ( float( i ) >= btCount.y ) break; vec4 a = btStreak[ i * 2 ]; vec3 l = a.xyz - btPos; float d2 = dot( l, l ), id = inversesqrt( d2 ), w = sx + 0.10 * a.w * id; l *= id; float x = dot( l - Rw, sd ) / w, y = ( l.y - Rw.y ) / sy; vec4 c = btStreak[ i * 2 + 1 ];
+        // A headlight sits low. The smear is mirrored from a point behind the lamp, so it begins under the bumper at the tyres, frays over grain and puddles and is gone after some 9 m; the low beam lies on the road as a pool.
+        if ( c.w > 0.0 ) { vec3 h = a.xyz - btPos; vec2 E = normalize( V.xz + 1e-5 ); float u = -dot( h.xz, E ), side = dot( h.xz, sd.xz ), pud = btGrain( btPos.xz * 0.55 + 7.0 ); h.xz -= E * 0.55; d2 = dot( h, h ); id = inversesqrt( d2 ); h *= id; w = sx + 0.10 * a.w * id; x = dot( h - Rw, sd ) / w * 1.25 + ( gr - 0.5 ) * 1.1; y = ( h.y - Rw.y ) / sy; y *= y > 0.0 ? 0.16 : 0.85;
+          float k = exp( -x * x - y * y ) * smoothstep( 0.0, 0.3, dot( h.xz, Rw.xz ) ) / ( ( d2 + 6.0 ) * w * sy ) * ( 0.30 + 1.4 * smoothstep( 0.34, 0.74, gr ) ) * ( 0.45 + 0.9 * smoothstep( 0.3, 0.65, pud ) ) * ( 1.0 - smoothstep( 4.0, 9.5, u ) ); sum += c.rgb * k / ( 1.0 + c.w * k );
+          float sp = side / ( 0.55 + 0.20 * max( u, 0.0 ) ); reflectedLight.directDiffuse += c.rgb * material.diffuseColor * ( smoothstep( -0.5, 1.8, u ) * exp( -0.26 * max( u, 0.0 ) - sp * sp ) * ( 0.7 + 0.6 * gr ) * 1.1 ); continue; }
+        sum += c.rgb * ( exp( -x * x - y * y ) * ( 0.62 + 0.76 * smoothstep( 0.3, 0.7, gr ) ) * smoothstep( 0.0, 0.35, dot( l.xz, Rw.xz ) ) / ( ( d2 + 6.0 ) * w * sy ) ); } // the last step drops the mirror ghost beyond the lamp
       iblRadiance += sum * 1.3 * btNight.z * smoothstep( 0.45, 0.8, btN.y ) * smoothstep( 0.02, 0.25, btSky.w ) * ( 1.0 - 0.55 * smoothstep( 0.55, 0.95, rg ) ); }
     #ifdef BT_SSR
       if ( btHistorySize.z > 0.0 && material.roughness < 0.36 && btR.y > -0.2 ) {

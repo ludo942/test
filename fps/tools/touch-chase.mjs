@@ -3,7 +3,7 @@ const [,, out, W, H, port] = process.argv, w = +W, hh = +H; const srv = spawn('p
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ viewport: { width: w, height: hh }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, locale: 'fr-FR' }), p = await c.newPage(); p.setDefaultTimeout(150000); const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(0) + 's', ...a);
 // same starting point as the phone in the report: settings saved by the earlier build
-await p.addInitScript(() => { if (!localStorage.getItem('blacktide.settings')) localStorage.setItem('blacktide.settings', JSON.stringify({ quality: 'high', crouchToggle: false, language: 'fr' })); });
+await p.addInitScript(() => { localStorage.setItem('blacktide.chase', '1'); if (!localStorage.getItem('blacktide.settings')) localStorage.setItem('blacktide.settings', JSON.stringify({ quality: 'high', crouchToggle: false, language: 'fr' })); });
 p.on('console', m => m.type() === 'error' && log('ERR', m.text().slice(0, 200))); p.on('pageerror', e => log('PAGEERR', String(e.stack).slice(0, 400)));
 try {
   await p.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__game?.frame > 6 && !document.querySelector('.boot')); log('menu', await p.evaluate(() => JSON.stringify({ q: __game.settings.quality, touch: __game.input.useTouch, crouch: __game.settings.crouchToggle })));
@@ -16,6 +16,9 @@ try {
   await touch('touchStart', [[w * .6, hh * .4, 1]]); await touch('touchMove', [[w * .6 + 40, hh * .4, 1]]); await touch('touchEnd', []); log('swipe', await st());
   const f = await at('fire'); await touch('touchStart', [[f[0], f[1], 2]]); log('fire', await st(), f[2]); await p.screenshot({ path: `${out}_fire.png` }); await touch('touchEnd', []);
   const d = await at('ads'); await touch('touchStart', [[d[0], d[1], 3]]); await touch('touchEnd', []); log('ads', await st());
+  const step = (n) => p.evaluate((n) => { const g = __game; for (let i = 0; i < n; i++) g.update(1 / 60); g.ui.update(1 / 60); return JSON.stringify({ gun: g.weapons.current.def.id, ammo: g.weapons.current.ammo, state: g.weapons.state, rockets: g.weapons.rockets.live.length, charges: g.c4.count, live: g.c4.charges.length, button: !!document.querySelector('.t-detonate').offsetWidth }); }, n);
+  const press = async (id) => { const b = await at(id); await touch('touchStart', [[b[0], b[1], 7]]); await p.waitForTimeout(60); await touch('touchEnd', []); };
+  await press('ads'); await press('swap'); log('swap', await step(90)); await p.screenshot({ path: `${out}_launcher.png` }); await press('fire'); log('rocket', await step(3)); log('reloaded', await step(240)); await press('tactical'); log('charge', await step(110)); await p.screenshot({ path: `${out}_c4.png` }); if (await p.evaluate(() => __game.c4.charges.length)) { await press('detonate'); log('detonated', await step(80)); }
   const q = await at('pause'); await touch('touchStart', [[q[0], q[1], 5]]); await touch('touchEnd', []); await p.waitForTimeout(500); await p.screenshot({ path: `${out}_pause.png` }); log('pause', await p.evaluate(() => [...document.querySelectorAll('.menus button')].map((b) => b.textContent.trim().slice(0, 30)).join(' | ')));
   await tap('^Passer'); await p.waitForTimeout(2500); for (let i = 0; i < 4; i++) await st(); log('skip', await st()); await p.screenshot({ path: `${out}_street.png` });
 } catch (e) { log('FAIL', String(e).slice(0, 400)); await p.screenshot({ path: `${out}_fail.png` }).catch(() => {}); }

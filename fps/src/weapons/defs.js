@@ -26,6 +26,11 @@ export const WEAPONS = {
     reload: 2.4, reloadEmpty: 3, stages, adsTime: .33, adsFov: 19, sprintToFire: .26, raise: .58, lower: .3, move: .95, adsMove: .5, sway: .0032,
     spreadHip: .045, spreadAds: .0003, bloom: .014, bloomMax: .04, bloomDecay: .09, recoil: { pitch: .021, yaw: .004 }, recover: 6.5, kick: [.0042, .006, .008], velocity: 880, pen: 1.7, impulse: 7,
     pattern: [[1.2, .1], [1.16, -.14], [1.18, .16], [1.14, .06], [1.16, -.18], [1.14, -.04]], loop: 0 },
+  // Fires a flying round (see ROCKET and rockets.js), never a hitscan one.
+  pelican: { id: 'pelican', model: 'pelican', name: 'PELICAN-70', class: 'Launcher', launcher: true, auto: false, modes: ['semi'], rpm: 60, damage: [400, 400], range: [80, 150], headshot: 1, parts: PARTS, mag: 1, reserve: 5,
+    reload: 3.1, reloadEmpty: 3.1, stages: stage(.10, .27, .70, .10, .27, .55, .70), adsTime: .36, adsFov: 46, sprintToFire: .32, raise: .72, lower: .40, move: .9, adsMove: .45, sway: .0022,
+    spreadHip: .020, spreadAds: .0008, bloom: .03, bloomMax: .05, bloomDecay: .06, recoil: { pitch: .07, yaw: .01 }, recover: 3.6, kick: [.030, .028, .060], velocity: 150, pen: 0, impulse: 20,
+    pattern: [[5.2, .9], [5, -1.1]], loop: 0 },
 };
 
 // depth: metres a pen-1 round can cross. keep: damage kept after using all of it (linear in depth used).
@@ -35,3 +40,5 @@ export const SURFACES = {
 
 export const MELEE = { damage: 60, back: 150, range: 2.1, lunge: 3.2, hitAt: .16, duration: .62 };
 export const FRAG = { fuse: 3.6, pull: .36, throwTime: .5, release: .17, speed: 15.5, lift: 2.6, radius: 7, inner: 1.4, damage: 185, carry: 2 };
+// Rocket flight. launch: speed at the mouth, boosted to `speed`; drop: gravity share. pool: rounds in the air at once, the oldest bursts first.
+export const ROCKET = { launch: 62, speed: 145, boost: 260, drop: 2.2, life: 3.2, pool: 4, radius: 7.5, inner: 2.4, damage: 320, shake: .85, kick: 7, kickTime: .4, push: 1.6, converge: 140, autoload: .55 };

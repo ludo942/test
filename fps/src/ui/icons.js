@@ -7,11 +7,13 @@ const W = {
   sniper: 'M2 18 28 15 44 16V24L28 25 14 32H2ZM44 15H86V24H44ZM52 12H78V14H52ZM46 4.4H56V11H46ZM56 5.6H76V9.8H56ZM76 3H88V12.4H76ZM86 16H112V22.6H86ZM112 17H147V19.8H112ZM147 15.4H157V21.4H147ZM70 24H81L79 36H69ZM52 25H61L56 40H47ZM98 22.6H101L95 40H92ZM102 22.6H105L112 40H109Z',
   lmg: 'M4 16H34V27L20 29 10 33H4ZM36 13H92V26H36ZM42 10.4H92V12.4H42ZM54 4H68V10H54ZM92 14.4H122V22.6H92ZM96 17H102V19.4H96ZM106 17H112V19.4H106ZM122 16.8H142V20H122ZM142 15H154V21.8H142ZM66 27H88V44H64ZM46 27H56L52 42H42ZM57 27H64V32H57ZM112 22.6H115L108 42H105ZM116 22.6H119L126 42H123Z',
   pistol: 'M46 12H112L114 14V22H46ZM50 14H52V20H50ZM54 14H56V20H54ZM58 14H60V20H58ZM48 23H106V26H82C81 32 78 33 72 33H66L60 46H44L50 28 47 25ZM69 26.6H79C78.4 30.4 77 31 73 31H67.4ZM107 9.4H110V12H107ZM48 9.4H53V12H48Z',
+  launcher: 'M4 9 20 14V25L4 30ZM21 14H118V25H21ZM48 11.500H94V13H48ZM119 16.500 126 12H138L154 19.500 138 27H126L119 22.500ZM56 5H66V11.500H56ZM50 26H59L55 40H46ZM84 26H92L90 38H82ZM60 26H70V31.500H60ZM61.600 27.400H68.400V30H61.600ZM26 26H38L34 32H28Z',
+  c4: 'M50 10H78V38H50ZM82 10H110V38H82ZM66 16H94V32H66ZM90 6H92V16H90Z',
   grenade: 'M72 12H84V8H78V5H92L99 14 96 16 91 11H88V14C98 16 104 23 104 31 104 40 96 46 82 46 68 46 60 40 60 31 60 23 66 16 72 14ZM66 28H98V30H66ZM68 36H96V38H68Z',
   strike: 'M78 3H84V20L118 34V38L84 32V40L94 44V46H68V44L78 40V32L44 38V34L78 20Z',
   knife: 'M22 20H64V17H68V32H64V29H22L18 26V23ZM70 20H128C136 21 142 24 146 28H70Z',
 };
-const KIND = { 'assault-rifle': 'rifle', 'battle-rifle': 'rifle', carbine: 'rifle', 'submachine-gun': 'smg', smg: 'smg', shotgun: 'shotgun', 'marksman-rifle': 'sniper', 'sniper-rifle': 'sniper', 'light-machine-gun': 'lmg', lmg: 'lmg', 'machine-gun': 'lmg', sidearm: 'pistol', pistol: 'pistol', grenade: 'grenade', strike: 'strike', melee: 'knife' };
+const KIND = { launcher: 'launcher', c4: 'c4', charge: 'c4', 'assault-rifle': 'rifle', 'battle-rifle': 'rifle', carbine: 'rifle', 'submachine-gun': 'smg', smg: 'smg', shotgun: 'shotgun', 'marksman-rifle': 'sniper', 'sniper-rifle': 'sniper', 'light-machine-gun': 'lmg', lmg: 'lmg', 'machine-gun': 'lmg', sidearm: 'pistol', pistol: 'pistol', grenade: 'grenade', strike: 'strike', melee: 'knife' };
 export const weaponKind = (d) => W[d?.id] ? d.id : KIND[slug(d?.class)] || KIND[d?.id] || 'rifle';
 const baked = {};
 export const setSilhouettes = (o) => Object.assign(baked, o);
@@ -39,6 +41,11 @@ const G = {
   recon: s('M16 16 24 8') + s('M16 6a10 10 0 1 0 10 10M16 11a5 5 0 1 0 5 5') + f('M16 14.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z'),
   strike: f('M15 4h2v9l10 5v2l-10-2v5l3 2v1h-8v-1l3-2v-5L5 20v-2l10-5Z'),
   grenade: f('M13 8h4V6h-2V4h6l4 5-1.6 1.2L21 7.6V9c4 1 6 4 6 8 0 6-4 10-9 10s-9-4-9-10c0-4 2-7 4-8Z'),
+  c4: s('M5 10h22v15H5ZM11 10v15M21 10v15M19 10V4') + f('M14 15h4v5h-4Z'),
+  detonator: s('M11 13h10v14H11ZM13 13V9h6v4M21 8V4') + f('M14 5h4v3h-4ZM14 17h4v1.600h-4ZM14 21h4v1.600h-4Z'),
+  engine: s('M7 12h4l2-3h7v3h4v11H12l-5-4ZM24 15h3v6h-3M14 6h5M4 13v5') ,
+  sound: s('M5 13v6h4l6 5V8l-6 5ZM19 12c2 2 2 6 0 8M22.500 9c4 4 4 10 0 14'),
+  mute: s('M5 13v6h4l6 5V8l-6 5ZM20 13l6 6M26 13l-6 6'),
   crate: s('M6 12h20v13H6ZM10 12V8h12v4M6 17h20M16 15v4'),
   skull: f('M16 5c-6 0-9 4-9 9 0 4 2 6 4 7v4h10v-4c2-1 4-3 4-7 0-5-3-9-9-9Zm-4 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm8 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm-4 5 1.4 3h-2.8Z'),
 };

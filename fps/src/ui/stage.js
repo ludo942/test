@@ -63,7 +63,7 @@ export function createStage(ctx) {
   let day = null; const dim = (on) => { const L = ctx.lighting; if (on) { day ||= { lights: ctx.viewScene.children.filter((o) => o.isDirectionalLight).map((l) => [l, l.intensity]), env: L.viewEnv, rim: L.viewRim, fill: L.viewFill }; for (const [l] of day.lights) l.intensity = 0; L.viewEnv = .22; L.viewRim = L.viewFill = 0; } else if (day) { for (const [l, i] of day.lights) l.intensity = i; L.viewEnv = day.env; L.viewRim = day.rim; L.viewFill = day.fill; day = null; } };
   function weapon(d) {
     def = d; if (mode !== 'bench') return; const m = model(d); m.updateMatrixWorld(true);
-    const bx = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) bx.expandByObject(o); }); const s = bx.getSize(V), long = Math.max(s.x, s.y, s.z, .01), k = (/sidearm|pistol/i.test(d.class) ? .44 : 1) / long;
+    const bx = new THREE.Box3(); m.traverse((o) => { if (o.isMesh && o.visible) bx.expandByObject(o); }); const s = bx.getSize(V), long = Math.max(s.x, s.y, s.z, .01), k = (/sidearm|pistol/i.test(d.class) ? .44 : d.launcher ? .88 : 1) / long;
     const wrap = new THREE.Group(); m.scale.setScalar(k); m.position.copy(bx.getCenter(P)).multiplyScalar(-k); wrap.add(m); bench.hold.clear(); bench.hold.add(wrap); bench.low = s.y * k / 2; bench.refl.clear(); const mir = wrap.clone(true); mir.traverse((o) => { o.castShadow = false; }); bench.refl.add(mir); spin = -.42; spinV = 0;
   }
   function pose(dt, calm) {

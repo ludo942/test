@@ -20,7 +20,7 @@ Surfaces: `concrete metal wood dirt water glass flesh`.
 Events: `weapon:fire{weapon,origin,direction,muzzle,end,ads,ammo}` `weapon:reload{weapon,duration,empty}` `weapon:dry` `weapon:equip` `bullet:impact{point,normal,surface,direction,object,body}` `enemy:hit{enemy,amount,part,point,direction}` `enemy:death` `enemy:fire{enemy,origin,end,hit}` `player:damage{amount,from,health}` `player:death` `player:spawn` `player:jump` `player:land{speed}` `player:footstep{surface,sprinting}` `grenade:throw{origin,velocity}` `explosion{point,radius}` `match:wave{wave}` `match:end` `load:step{name}` `load:done` `input:lock`.
 
 Rules: add to a contract, never rename or remove. World generation uses `makeRng`, not `Math.random`. No allocation in per-frame hot paths. `node tools/smoke.mjs` must pass. `node tools/shot.mjs <shot>` renders named situations from `src/core/shots.js`.
-Quality levels: `ctx.settings.quality` = low | medium | high | ultra. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
+Quality levels: `ctx.settings.quality` = low | medium | high | ultra. On low, `ctx.pipeline.rich` may add a richer phone picture (src/render/rich.js): `rich.on` is live, `rich.textures` is fixed at launch; scene and triangles stay those of low. Target 60 fps at 1080p on a mid-range desktop GPU at high: at most ~400 draw calls and ~2 M triangles per frame including shadows.
 
 ## Picture notes for other modules
 
@@ -40,12 +40,31 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Extra events: `player:stance{stance}` `player:slide{active,speed}` `player:mantle{vault,height,duration}` `player:footstep{surface,gait,foot,loudness,sprinting,point}` `player:land{speed,height,surface,damage}` `weapon:lower` `weapon:reloadStage{stage}` `weapon:reloadCancel{committed}` `weapon:reloadEnd` `weapon:firemode{mode}` `weapon:melee{duration}` `melee:hit` `melee:impact` `grenade:pin{fuse}` `grenade:bounce{point,speed,surface}`; `grenade:throw` also has `object body fuse`, `bullet:impact` also has `exit energy weapon`.
 
 ## Opening chase
-`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original.
+`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original. `trim.js` lays small parts and number plates on the pursuers by casting rays at the finished shell; `clutter.js` fills the hold and is merged into the cabin mesh. A car has `out` (bit 0 left, bit 1 right headlamp shot out), `glow` (share of light per headlamp) and part 4, the front bumper.
 - `road.js` path and pooled segments; `cars.js` driving, damage zones, crashes; `van.js`, `mate.js` the van and the companion (Sarcelle); `sound.js`; `index.js` director, gunmen, scripted jolts (`CUES`, by distance), handover.
 - `ctx.chase`: `active` `state` `beat` (= checkpoint 0..2) `progress` `left` (m) `tunnel` 0..1 `van` `mount` `marks` (living gunmen, with `aim`) `cars.list` `stats`; `start(checkpoint)` `skip()` `stop()` `raycast(o,d,max)`.
 - `ctx.player.mount` = `{ position, velocity, yaw, roll, pitch, limit }`, set with `player.mountOn(m)`, cleared by `teleport()`.
 - Events: `chase:start` `chase:beat{beat}` `chase:say{who,key}` (text `say.<key>`) `chase:hit` `chase:damage{car,zone}` `chase:tyre` `chase:fire` `chase:skid` `chase:crash{point,speed}` `chase:ram` `chase:wreck{car,why}` `chase:done`; `mission:goal{phase}`.
 - Mission: `match.start({ mode: 'mission', checkpoint })`, phases chase, square, arcades, hold; `match.goal` feeds the HUD. `node tools/chase.mjs` plays it.
+
+## Outskirts kit
+`src/world/kit/outskirts.js` (owner: world): eight upright buildings for the sides of the ring road, 200 to 1100 triangles each, all in one `BatchedMesh` = one draw call, one material, two 768x576 textures on low.
+- `const town = createOutskirts(low, { capacity = 48, variants = 2 })`; `scene.add(town.mesh)`; `town.dispose()` detaches and frees everything (safe to call twice, in any order).
+- `town.along(first, count, SEG, kindAt, place)` fills both sides of the road for `count` slots from slot `first`: `kindAt(i)` returns the section name (`tunnel` gets nothing, `street` gets joined-up stone fronts at x = +-17.8), `place(s, x, y, ry)` returns the Matrix4 at distance s. Call it whenever the window of road moves; the choice of building depends on the slot only, so nothing pops.
+- By hand: `town.begin(); town.put(kind, matrix, seed); town.end()`. Kinds (`OUTSKIRTS`): `dalle` `tour` (1970s, balconies), `brique` `angle` (brick, mansard), `verre` `bureaux` (glass offices, whole floors lit), `pignon` (blind gables with an invented painted advertisement), `rue` (24 m street front). `town.info[kind] = { w, d, h, tris, lit }`. The front faces +Z, the back is plain.
+- Vertex alpha carries the sodium light of the road on the lowest storeys; it needs no lamp.
+
+## Paris on the low tier
+- `src/world/assets/vis-paris.bin` removes triangles no reachable eye can see and hides whole meshes per 6 m zone (`level.visibility`). After ANY change to Paris geometry run `node src/world/tools/visibility.mjs paris` (about 10 minutes); a stale file is ignored, the map is drawn whole and the audit fails on `visibility set matches the map`. `?vis=0` switches it off.
+- Shadows come from plain stand-ins: `b.cast(draw, stand)` with `src/world/kit/casters.js`.
+
+Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
+
+### Scanned surfaces and rooms (Paris page)
+- `public/assets/textures/*.webp` holds seven sets composed from CC0 scans (`src/materials/build/scans.py SRC OUT [names]`, sources in CREDITS.md): road, setts, slab, ashlar, bark, cast, burlap. `NAME_c` is colour; `NAME_d` is grey, slopes x and y above, roughness, occlusion and height below. `SETS[..].scan` in `src/materials/manifest.js` binds them. They load only when the map is `paris` (the chase included); `?scans=0` falls back to the painted sets.
+- `src/world/kit/rooms.js` draws residential, office and foyer rooms behind lit window panes; `pane(b, cell, p, off)` in `kit/haussmann.js` picks the room.
+- Paris vehicles are the `PARK` list in `src/world/maps/paris.js`; `src/world/kit/sight.js` keeps only the instances in view (houses in `MASS` hide them). `level.blobs` is filled by `Builder.blob(x, y, z, w, l, dark, ry)` inside the props.
+- `archPrim` and `stripPrim` (`kit/haussmann.js`) use `{ uv: 'keep' }`, so stone joints follow the arch or the moulding.
 
 ## Render: moods, lamps and the chase
 
@@ -56,6 +75,9 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Endless lamps: `const r = ctx.lighting.lamps.setRhythm({ origin, axis, spacing, offset, rows: [{ x, y, color, intensity, range }] })`, at most two rows; move `r.offset` with the road and fade with `r.gain`; `setRhythm(null)` ends it.
 - `ctx.lighting.chase = { speed 0..1, spray 0..1, ground (road height), tunnel 0..1, velocity (Vector3) }`. `velocity` is how the static world slides past a still camera in m/s; it must be set on a treadmill, or temporal smoothing ghosts. Set everything back to 0 afterwards. `ctx.pipeline.rush.x/y` is the vanishing point of the edge smear in screen units.
 - `mesh.userData.moving = true` before `mapChanged()` marks rigid movers (cars): no temporal ghosting, and a night rim light. Skinned meshes have both already.
+- Soft contact shadows: give the level `blobs = [{ x, y, z, w, l, yaw, dark }]`, one entry per thing standing on the ground (each leg, tyre, bag heap, bin, crate). `y` is the height of the surface it stands on, `w` and `l` the full size of the dark patch in metres along local x and z (about 1.3 times the footprint; the edge fades by itself), `yaw` in radians, `dark` 0..0.92 (default 0.6; .8 under a tyre or a sill, .4 under something thin or raised). Everything is drawn in one call, together with the warm pools under street lamps, so use many small ones: up to 1300 per level, only those within 60 m show. Put them in when the level is built; the renderer notices a new `level.blobs` array by itself.
+- Contacts that move: `const c = ctx.lighting.blobs.add({ x, y, z, w, l, yaw, dark })`, change the fields in place, `c.remove()` at the end. 64 at once, soldiers on foot included (they already have theirs, as do the chase cars).
+- Street lamps (`kind` post, lantern or metro) light a warm pool on the ground below them without setup. Keep the paving under a lamp free of painted light.
 - Wet streaks need no setup: up-facing materials under open sky reflect the strongest lamps, tighter as roughness falls (asphalt .35 to .6 reads best).
 
 ## Seated soldiers
@@ -76,3 +98,22 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 
 ## Arsenal and vehicle damage
 Plan, ownership and contract: `docs/ARSENAL.md`.
+
+### Parked vehicles (published, for the world)
+`import { parked, PARKED } from './vehicles/parked.js'` → `parked(ctx, [{ kind, x, y, z, yaw, color }])` returns `{ root, update(), dispose() }`; add `root` to the scene, call `update()` once per frame (it only works four times a second), call it after `ctx.carModels` is loaded (it is, before `createLevel`). Origin on the road under the middle, nose along -Z before `yaw`; `color` is optional.
+| kind | L x W x H, metres | triangles | 
+|---|---|---|
+| `hatch` | 3.95 x 1.76 x 1.53 | 9.4k for the 2 nearest within 16 m, otherwise 1.6k; glass 416 |
+| `van` | 5.31 x 2.02 x 2.25 | 6.0k, glass 256 |
+| `moped` | 1.84 x 0.70 x 1.29 | 2.7k, stands upright |
+At most 8 draw calls for any number of them, two texture sets shared with the chase. It draws only: solids, cover and contact shadow stay with the map (`carSolid`, `A.ground`). `PARKED[kind]` holds the sizes.
+Baked models: `src/vehicles/build` (cars, bike, street), `src/chase/build` (companion, van interior); the scripts name their inputs. `ctx.carModels` is filled once by `loadChaseModels`.
+
+### ctx.vehicles (published)
+`src/vehicles/index.js`, exactly the contract of `docs/ARSENAL.md`, plus: `ctx.vehicles.release(anchor)`; `blast` also takes `kind` (gives `by` in `chase:wreck`); `ctx.weapons.explode(point, { ..., kind, direct })` calls `blast` once by itself, so callers never do. `car.motion` ('drive', 'loose', 'spin', 'roll', 'wreck') is how it moves, `car.state` its health. `anchor.velocity` is in m/s from the last step. Numbers: `node tools/vehicles.mjs`.
+
+### Effects, staging and sound of the arsenal
+- `src/fx/effects.js` `BLASTS`: one row per explosion kind (`frag`, `rocket`, `c4`, `vehicle`); unknown kinds play as `frag`. The `explosion` event draws the blast; a direct `ctx.fx.explosion(p, r)` at the same point is merged with it. A nearby car lends its velocity.
+- `src/fx/arsenal.js` answers `rocket:fire/hit`, `c4:beep/stick`, `vehicle:glass/hit`. The rocket trail follows `rocket.position` (or `rocket.object.position`) until `rocket.alive === false`, the object leaves the scene, or `rocket:hit`.
+- `ctx.cinematics`: `kick(degrees, time)`, `slowmo(scale, time)` (returns whether it started), `flash(strength)`, `shake(amount, distance)`, `stop()`, `active`. `tick(raw)` runs before the step is scaled, `view(raw)` between player and weapons because the kick is added to `player.fovKick`. Slow motion gives way to whoever else writes `ctx.timeScale`. `settings.slowmo === false` or reduced motion turns it off.
+- `ctx.audio`: `setMuted(on)`, `muted` (starts from `settings.muted`), `setPace(0..1)`. `src/audio/standin.js` covers sounds the worker has not delivered. Phones get the compact set (`LITE` in `synth/bank.js`). Write AudioParams through `aim()` in `engine.js`: a non-finite value throws.

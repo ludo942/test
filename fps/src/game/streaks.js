@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 // Rewards for staying up: a recon sweep, then an airstrike along the line of sight.
 export function createStreaks(ctx, m) {
-  const list = [{ id: 'recon', need: 4, key: '4', action: 'streak1', ready: false, active: false }, { id: 'strike', need: 8, key: '5', action: 'streak2', ready: false, active: false }];
-  const KEY = { Digit4: 'streak1', Digit5: 'streak2' }, o = new THREE.Vector3(), d = new THREE.Vector3(), queue = []; let last = 0;
+  const list = [{ id: 'recon', need: 4, key: '5', action: 'streak1', ready: false, active: false }, { id: 'strike', need: 8, key: '6', action: 'streak2', ready: false, active: false }];
+  const KEY = { Digit5: 'streak1', Digit6: 'streak2' }, o = new THREE.Vector3(), d = new THREE.Vector3(), queue = []; let last = 0;
   addEventListener('keydown', (e) => { if (KEY[e.code] && !e.repeat && ctx.input.enabled) ctx.input.set(KEY[e.code], true); }); addEventListener('keyup', (e) => { if (KEY[e.code]) ctx.input.set(KEY[e.code], false); });
   function strike() {
     ctx.camera.getWorldPosition(o); ctx.camera.getWorldDirection(d); const hit = ctx.physics.raycast(o, d, 160); if (!hit || hit.distance < 9) return false; const t = hit.point, f = new THREE.Vector3(d.x, 0, d.z).normalize(), side = new THREE.Vector3(-f.z, 0, f.x);
