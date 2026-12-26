@@ -6,7 +6,7 @@ import { CARS, carBody, carGlass, carLights, carWheel, wheelSpots } from '../wor
 const S = CARS.carrier;
 export const VAN = { L: S.L, W: S.W, floor: S.hold.y, back: S.hold.z1, seat: new THREE.Vector3(-.18, S.hold.y, 1.5) };
 export function buildVan(K, ctx) {
-  const root = new THREE.Group(), alias = K.alias && { ...K.alias, ...K.alias.vehicle }, paint = 'car_olive'; root.name = 'chase-van'; let open = 1;
+  const root = new THREE.Group(), alias = K.alias && { ...K.alias, ...K.alias.vehicle, metal_painted_green: [K.alias.vehicle.metal_painted_green[0], K.alias.vehicle.metal_painted_green[1].map((v) => v * .3)] }, paint = 'car_olive'; root.name = 'chase-van'; let open = 1;
   const bake = (seed, f) => { const b = new Builder(seed, { chunk: 1e5, alias }); f(b); const g = b.bake((n) => K.resolve(n), { split: 1e9, cell: 0 }); for (const m of g.children) { m.matrixAutoUpdate = true; m.frustumCulled = false; m.castShadow = false; m.userData.moving = true; } return g; };
   root.add(bake(3, (b) => { carBody(b, S, paint, {}); carGlass(b, S); carLights(b, S, { tail: true }); for (const [x, y, z, q] of wheelSpots(S)) b.at(x, y, z, 0, () => carWheel(b, S, q)); }));
   const doors = S.doors.map((d) => { const g = bake(6, (b) => d.draw(b, paint)); g.position.set(...d.hinge); g.userData = { d, panes: g.children.filter((m) => /glass/.test(m.name)) }; root.add(g); return g; });
