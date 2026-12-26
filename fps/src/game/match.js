@@ -27,8 +27,10 @@ export async function createMatch(ctx) {
   function spawnPoint(near) {
     let best = null, bs = -1e9; for (const s of level.enemySpawns) { const p = at(s), d = p.distanceTo(player.position); let q = Math.random() * 14; if (d < 18) q -= 60; q -= Math.max(0, d - 45) * .25; if (near) q -= p.distanceTo(near) * .4; if (d < 60 && ctx.physics.lineOfSight(V.copy(p).setY(p.y + 1.5).clone(), player.eyePosition())) q -= 30; if (q > bs) { bs = q; best = p; } } return nav.randomAround(best, 3) || best.clone();
   }
+  // On foot in the mission: thumbs aim slower than a mouse, and every fall in the same place makes the hostiles there a little less sharp.
+  const ease = () => (m.mode !== 'mission' ? 1 : (ctx.settings.touchInit ? .8 : 1) * Math.max(.55, 1 - .12 * falls));
   function spawn() {
-    const e = enemies.spawn(spawnPoint(m.zone?.position), { wave: m.wave || 1, difficulty: m.difficulty.id }); if (!e) return null; const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
+    const e = enemies.spawn(spawnPoint(m.zone?.position), { wave: m.wave || 1, difficulty: m.difficulty.id, ease: ease() }); if (!e) return null; const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
   }
   function resupply() { if (ctx.weapons.resupply) ctx.weapons.resupply(); else { for (const s of ctx.weapons.slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); } }
   function equip(o) {
@@ -66,17 +68,19 @@ export async function createMatch(ctx) {
   function placeZone() { zone.position.copy(m.zones[zoneIx % m.zones.length]); zone.left = rules.move; zone.state = 'open'; zone.warned = false; m.zone = zone; ring.place(zone.position); events.emit('match:zone', { position: zone.position, radius: zone.radius }); }
   const inside = (p) => Math.hypot(p.x - zone.position.x, p.z - zone.position.z) < zone.radius && Math.abs(p.y - zone.position.y) < 2.4;
   // ---- the mission: chase, then on foot through the square, the arcades and the cafe -------------------------------
-  let goalLeft = 0, retryAt = null;
+  let goalLeft = 0, retryAt = null, falls = 0;
   const goal = (position, radius) => { zone.position.copy(position); zone.radius = radius; zone.state = 'open'; zone.left = 60; m.zone = zone; };
   function street(phase) {
-    m.phase = phase; m.checkpoint = phase; ring.hide(); retryAt = { position: player.position.clone(), yaw: player.yaw }; goalLeft = 0; pending = phase === 'square' ? 6 : phase === 'arcades' ? 4 : 0; nextSpawn = ctx.time + (phase === 'square' ? 1.2 : 0);
+    if (m.phase !== phase) falls = 0; m.phase = phase; m.checkpoint = phase; ring.hide(); retryAt = { position: player.position.clone(), yaw: player.yaw }; goalLeft = 0; pending = phase === 'square' ? 6 : phase === 'arcades' ? 4 : 0; nextSpawn = ctx.time + (phase === 'square' ? 1.2 : 0);
     if (phase === 'square') goal(m.zones[0], 9); else if (phase === 'arcades') goal(nav.closest(at(level.playerSpawns[0])) || at(level.playerSpawns[0]), 5); else { goal(m.zones[2 % m.zones.length], MODES[2].radius); goalLeft = 45; ring.place(zone.position); }
     events.emit('match:banner', { title: t(`goal.${phase}`), sub: '', now: true, dur: 2.2 }); events.emit('mission:goal', { phase });
   }
   m.jump = (phase) => { enemies.clear(); if (ctx.chase.active) ctx.chase.stop(); street(phase); };      // tools and checkpoints
   function retry() {
     player.respawn(); resupply(); if (m.phase === 'chase') { ctx.chase.start(m.checkpoint); return; }
-    const r = retryAt, p = m.phase; enemies.clear(); street(p); player.teleport(r.position, r.yaw); retryAt = r;
+    // what was won stays won: hostiles already down and seconds already held are not asked for again
+    const r = retryAt, p = m.phase, n = pending + enemies.alive.length, held = goalLeft; falls++; enemies.clear(); street(p); player.teleport(r.position, r.yaw); retryAt = r;
+    if (p === 'square') pending = Math.min(pending, Math.max(1, n)); else if (p === 'hold') goalLeft = Math.min(goalLeft, held + 3);
   }
   events.on('chase:beat', (e) => { if (m.mode === 'mission') m.checkpoint = e.beat; }); events.on('chase:done', () => { if (m.mode === 'mission' && m.state === 'playing') { resupply(); player.health = player.maxHealth; scoring.add(500, 'chase'); street('square'); } }); events.on('chase:wreck', () => { if (m.mode === 'mission' && m.state === 'playing') scoring.add(150, 'wreck'); });
   Object.defineProperty(m, 'goal', { get() { return m.phase === 'chase' ? { key: 'chase', km: ctx.chase.left / 1000 } : m.phase === 'hold' ? { key: 'hold', time: goalLeft } : m.phase === 'square' ? { key: 'square', left: pending + enemies.alive.length } : { key: 'arcades', m: player.position.distanceTo(zone.position) }; } });

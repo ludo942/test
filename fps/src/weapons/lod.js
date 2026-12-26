@@ -1,4 +1,4 @@
-import { BufferGeometry, BufferAttribute } from 'three';
+import { BufferGeometry, BufferAttribute, Mesh, SkinnedMesh, MeshBasicMaterial } from 'three';
 
 // Coarser copy of a dense mesh by vertex clustering: points in one cell move to a shared position, so no cracks open; normals and UVs stay split where faces turn or UV islands meet.
 export function coarsen(g, cell) {
@@ -13,4 +13,13 @@ export function coarsen(g, cell) {
   const r = new BufferGeometry(); r.name = g.name; r.userData = g.userData;
   for (const name in g.attributes) { const a = g.attributes[name], s = a.itemSize, d = new a.array.constructor(src.length * s), from = /^(position|skin)/.test(name) ? pos : src, raw = a.isInterleavedBufferAttribute; for (let i = 0; i < src.length; i++) for (let c = 0; c < s; c++) d[i * s + c] = raw ? a.data.array[from[i] * a.data.stride + a.offset + c] : a.array[from[i] * s + c]; r.setAttribute(name, new BufferAttribute(d, s, a.normalized)); }
   r.setIndex(new BufferAttribute(src.length > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1)); r.computeBoundingSphere(); r.computeBoundingBox(); return r;
+}
+
+// Lets a coarse stand-in throw the shadow of a dense mesh: one texel of the weapon's shadow map is 2.4 mm. The stand-in is drawn by shadow passes only.
+const PROXY = new MeshBasicMaterial({ name: 'weapon_shadow' }), CACHE = new WeakMap();
+export function shadowLod(mesh, cell = .0055) {
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); if (mesh.geometry.boundingSphere.radius < .022) mesh.castShadow = false; // pins and levers
+  if (!mesh.castShadow || (mesh.geometry.index?.count ?? 0) < 1800) return mesh; let g = CACHE.get(mesh.geometry); if (!g) { g = coarsen(mesh.geometry, cell); g.drawRange.count = -1; CACHE.set(mesh.geometry, g); }
+  const p = mesh.isSkinnedMesh ? new SkinnedMesh(g, PROXY) : new Mesh(g, PROXY); if (mesh.isSkinnedMesh) p.bind(mesh.skeleton, mesh.bindMatrix); p.castShadow = true; p.frustumCulled = false; mesh.castShadow = false; mesh.add(p);
+  p.onBeforeShadow = () => { g.drawRange.count = Infinity; }; p.onAfterShadow = () => { g.drawRange.count = -1; }; return mesh;
 }

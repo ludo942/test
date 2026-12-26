@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder } from './builder.js';
+import { Builder, lowDetail, shadowProxy } from './builder.js';
 import { drumPrim, crate } from './kit/props.js';
 const _m = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0), _d = new THREE.Vector3();
 
@@ -15,7 +15,8 @@ export function createDynamics(ctx, A, resolve, alias, L = PORT) {
   const proto = (fn) => { const b = new Builder(3, { alias }); fn(b); return b.bake((n) => resolve(n, { local: true })).children.map((m) => ({ g: m.geometry, m: m.material, shadow: m.castShadow })); };
   const lid = (b) => { b.cyl('metal_dark', .03, .014, [.17, .425, 0], { seg: 8 }); b.cyl('metal_dark', .018, .012, [-.16, .425, .05], { seg: 8 }); };
   const def = (name, list, build, desc, o) => { if (!list?.length) return;
-    const parts = proto(build), meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.g, p.m, list.length); im.castShadow = p.shadow; im.receiveShadow = true; im.frustumCulled = false; im.name = 'dyn_' + name; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(im); return im; }), t = { name, meshes }; types.push(t);
+    const parts = proto(build), meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.g, p.m, list.length); im.castShadow = p.shadow; im.receiveShadow = true; im.frustumCulled = false; im.name = 'dyn_' + name; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(im); return im; }), t = { name, meshes };
+    if (lowDetail()) for (const m of meshes) m.castShadow = false; if (lowDetail() && o.shade) { const g = o.shade(), im = shadowProxy(g, 'dyn_shadow', new THREE.InstancedMesh(g, meshes[0].material, list.length)); im.frustumCulled = false; root.add(im); meshes.push(im); im.onBeforeShadow = (r, m, cam, sun) => { g.drawRange.count = sun.right - sun.left < 40 ? Infinity : -1; }; } types.push(t);
     list.forEach(([x, y, z, ry = 0], i) => { const ob = new THREE.Object3D(); ob.position.set(x, y + o.half, z); ob.rotation.y = ry; ob.name = 'dyn_' + name; const p = { t, i, ob, home: ob.position.clone(), quat: ob.quaternion.clone(), hp: 3, red: !!o.explosive, alive: true, fuse: 0, rec: null, make: () => { p.rec = physics.dynamic(ob, desc(), { surface: o.surface, mass: o.mass, prop: name }); p.rec.body.setLinearDamping(.25); p.rec.body.setAngularDamping(o.damp ?? .9); p.rec.body.sleep(); byBody.set(p.rec.body.handle, p); } }; ob.userData.prop = p; props.push(p); p.make(); write(p, ONE); });
     meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
   };
@@ -24,8 +25,8 @@ export function createDynamics(ctx, A, resolve, alias, L = PORT) {
 
   def('drum_red', L.drum_red, (b) => { b.at(0, -.44, 0, 0, () => b.add(drumPrim(), 'metal_painted_red')); lid(b); for (const s of [-1, 1]) A.put(b, 's_flam', [0, .0, s * .305], { ry: s > 0 ? 0 : Math.PI, s: .72 }); }, cyl(.44, .3), { half: .44, mass: 24, surface: 'metal', explosive: true });
   def('drum_blue', L.drum_blue, (b) => { b.at(0, -.44, 0, 0, () => b.add(drumPrim(), 'metal_painted_blue')); lid(b); }, cyl(.44, .3), { half: .44, mass: 20, surface: 'metal' });
-  def('crate', L.crate, (b) => crate(b, A, 0, -.275, 0, 0, [.7, .55, .55], { solid: false }), box(.35, .275, .275), { half: .275, mass: 7, surface: 'wood' });
-  def('cone', L.cone, (b) => { b.box('rubber', [.4, .035, .4], [0, -.35, 0], { c: .012 }); b.lathe('plastic_orange', [[.155, -.315], [.15, -.29], [.105, -.12]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_white', [[.105, -.12], [.076, 0]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_orange', [[.076, 0], [.052, .1]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_white', [[.052, .1], [.038, .16]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_orange', [[.038, .16], [.024, .34], [.012, .35], [0, .35]], [0, 0, 0], { seg: 16 }); }, () => RAPIER.ColliderDesc.cone(.35, .19).setFriction(.8), { half: .35, mass: 3, surface: 'concrete', damp: 1.6 });
+  def('crate', L.crate, (b) => crate(b, A, 0, -.275, 0, 0, [.7, .55, .55], { solid: false }), box(.35, .275, .275), { half: .275, mass: 7, surface: 'wood', shade: () => new THREE.BoxGeometry(.7, .55, .55) });
+  def('cone', L.cone, (b) => { b.box('rubber', [.4, .035, .4], [0, -.35, 0], { c: .012 }); b.lathe('plastic_orange', [[.155, -.315], [.15, -.29], [.105, -.12]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_white', [[.105, -.12], [.076, 0]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_orange', [[.076, 0], [.052, .1]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_white', [[.052, .1], [.038, .16]], [0, 0, 0], { seg: 16 }); b.lathe('plastic_orange', [[.038, .16], [.024, .34], [.012, .35], [0, .35]], [0, 0, 0], { seg: 16 }); }, () => RAPIER.ColliderDesc.cone(.35, .19).setFriction(.8), { half: .35, mass: 3, surface: 'concrete', damp: 1.6, shade: null });
 
   const RAD = 5.5; let busy = false;
   const detonate = (p) => {
@@ -40,5 +41,7 @@ export function createDynamics(ctx, A, resolve, alias, L = PORT) {
   events.on('explosion', (e) => { if (!busy && e.point) prime(e.point, (e.radius || 6) * .8); });
   const reset = () => { for (const p of props) { p.hp = 3; p.fuse = 0; p.ob.position.copy(p.home); p.ob.quaternion.copy(p.quat); if (!p.alive) { p.alive = true; p.make(); } else { p.rec.body.setTranslation(p.home, false); p.rec.body.setRotation(p.quat, false); p.rec.body.setLinvel({ x: 0, y: 0, z: 0 }, false); p.rec.body.setAngvel({ x: 0, y: 0, z: 0 }, false); p.rec.prev.p.copy(p.home); p.rec.prev.q.copy(p.quat); p.rec.body.sleep(); } write(p, ONE); } };
   events.on('match:wave', (e) => { if (e.wave === 1) reset(); });
-  return { root, props, detonate, reset, update(dt) { for (const p of props) { if (!p.alive) continue; if (p.fuse && (p.fuse -= dt) <= 0) { detonate(p); continue; } if (!p.rec.body.isSleeping()) { p.awake = true; if (p.ob.position.y < -12) { p.rec.body.setTranslation(p.home, true); p.rec.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } write(p, ONE); } else if (p.awake) { p.awake = false; write(p, ONE); } } } };
+  // low tier: a kind of loose prop is drawn only while one of them is within 26 m
+  const cull = lowDetail() && ctx.camera ? () => { const c = ctx.camera.position; for (const t of types) t.close = false; for (const p of props) if (p.alive && !p.t.close && p.ob.position.distanceToSquared(c) < 676) p.t.close = true; for (const t of types) for (const m of t.meshes) m.visible = t.close; } : null;
+  return { root, props, detonate, reset, update(dt) { cull?.(); for (const p of props) { if (!p.alive) continue; if (p.fuse && (p.fuse -= dt) <= 0) { detonate(p); continue; } if (!p.rec.body.isSleeping()) { p.awake = true; if (p.ob.position.y < -12) { p.rec.body.setTranslation(p.home, true); p.rec.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } write(p, ONE); } else if (p.awake) { p.awake = false; write(p, ONE); } } } };
 }
