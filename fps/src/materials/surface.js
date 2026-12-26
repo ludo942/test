@@ -44,7 +44,7 @@ BtS btFetch(vec2 uv, vec2 dx, vec2 dy, float fade){
   { vec2 c = floor(q * btS.zw); vec2 r = fract(sin(vec2(dot(c, vec2(12.99, 78.23)), dot(c, vec2(39.35, 11.14)))) * 4375.85); q += floor(r * btS.zw) / btS.zw; }
 #endif
 #ifdef BT_LOW
-  dx *= .7; dy *= .7; // drawn below screen size and accumulated over jittered frames: read the finer mip the enlarged picture can show
+  dx *= .8; dy *= .8; // drawn below screen size and accumulated over jittered frames: read the finer mip the enlarged picture can show
 #endif
   vec2 qx = dx * btS.x, qy = dy * btS.x; vec4 a, b;
 #if defined(BT_STOCH) && !defined(BT_LOW)
