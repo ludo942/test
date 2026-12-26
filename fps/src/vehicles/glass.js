@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Car glass that remembers its hits. Every pane of every car is drawn by one instanced mesh per kind; the hits sit in one small float texture, a row per car:
 // first a texel per pane [hits shown, broken, haze, seed], then its hits [x, y in metres on the pane, seed, reach].
 export const PANES = 8, CRACKS = { low: [6, 3], high: [9, 4] };              // cracks kept per windscreen and per side window
-const FULL = [7, 4], HARD = 2.4, REACH = [.34, .62], SIDE_REACH = [.26, .4];  // hits a pane survives, how much longer armoured glass lasts, first and last length of a crack in metres
+const FULL = [7, 4], HARD = 2.4, REACH = [.32, .5], SIDE_REACH = [.22, .34];  // hits a pane survives, how much longer armoured glass lasts, first and last length of a crack in metres
 
 export function createGlass(ctx, material, cap, low) {
   const [WS, SD] = CRACKS[low ? 'low' : 'high'], width = PANES + WS * 2 + SD * (PANES - 2), rows = cap + 1, data = new Float32Array(width * rows * 4), tex = new THREE.DataTexture(data, width, rows, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
@@ -17,25 +17,30 @@ uniform highp sampler2D uHits; uniform float uGlow; varying vec2 vP; flat varyin
 float gH(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }
 float gN(float x, float s) { float i = floor(x), f = fract(x); return mix(gH(i, s), gH(i + 1., s), f) - .5; }
 float gL(float d, float w, float px) { float q = max(w, px * .3); return (1. - smoothstep(q, q + px * .8, d)) * mix(.8, 1., clamp(w / q, 0., 1.)); }
-// one hit: crushed core, crooked spokes with a fork each, straight chords between the spokes
+// distance to the border of the nearest shard of a crazed sheet, and that shard's number
+vec2 gDice(vec2 p) { vec2 b = floor(p), f = p - b; float d1 = 9., d2 = 9., id = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), c = b + g, o = g + vec2(gH(c.x, c.y), gH(c.y, c.x + 7.)) - f; float d = dot(o, o); if (d < d1) { d2 = d1; d1 = d; id = gH(c.x + 3., c.y); } else d2 = min(d2, d); } return vec2(sqrt(d2) - sqrt(d1), id); }
+// one hit: a hole, a frosted collar, tapering forked spokes of unequal length, a few broken arcs close in. Real sizes up close; from afar fewer, longer, softer lines.
 vec3 gCrack(vec2 p, vec4 h, float px) {
-  vec2 q = p - h.xy; float r = length(q); if (r > h.w * 1.05) return vec3(0.); float far = smoothstep(.005, .016, px), n = (far > .6 ? 6. : 8.) + floor(gH(h.z, 1.) * 4.), a = (atan(q.y, q.x) / 6.28318 + .5) * n, best = 0.;
+  vec2 q = p - h.xy; float r = length(q); if (r > h.w * 1.15) return vec3(0.); float far = smoothstep(.004, .013, px), gone = smoothstep(.05, .1, px), reach = h.w * mix(.8, 1.12, far), n = 10. + floor(gH(h.z, 1.) * 4.), a = (atan(q.y, q.x) / 6.28318 + .5) * n, best = 0.;
   for (int j = -1; j <= 1; j++) {
-    float k = mod(floor(a) + float(j), n), c = k + .5 + (gH(k, h.z) - .5) * .7; float da = a - c; da -= n * floor(da / n + .5); float off = da / n * 6.28318 * r + gN(r * 21., k + h.z * 9.) * .022 * smoothstep(.0, .12, r), len = h.w * (.42 + .58 * gH(k + 5., h.z)), w = .0026 * (1.2 - r / len);
-    if (r < len) best = max(best, gL(abs(off), w, px)); float rb = len * (.3 + .3 * gH(k, h.z + 2.)); if (r > rb && r < len * .92) best = max(best, gL(abs(off - (r - rb) * (gH(k, 7.) > .5 ? .55 : -.55)), w * .7, px) * .7 * (1. - far)); }
-  float f = fract(a) - .5, id = floor(a), chord = r * cos(f / n * 6.28318), web = 0.; for (int m = 0; m < 3; m++) { float g = float(m), R = h.w * (.17 + .17 * g + .05 * g * g) * (.88 + .24 * gH(id, h.z + g * 3.)); if (gH(id + g * 5., h.z + 4.) < .8 - .22 * g) web = max(web, gL(abs(chord - R + gN(f * 5., id + g) * .008), .0018, px) * (.7 - .12 * g) * (m == 1 ? 1. - far * .35 : 1. - far)); }
-  float hole = 1. - smoothstep(max(.011, px * .55), max(.011, px * .55) + px * .8, r), crush = (1. - smoothstep(max(.016, px), .036 + px * 1.7, r)) * (.55 + .35 * gH(floor(q.x * 260.), floor(q.y * 260.))); return vec3(max(best, web), max(crush, .16 * exp(-r * 9.) * step(r, h.w)), hole);
+    float k = mod(floor(a) + float(j), n), c = k + .5 + (gH(k, h.z) - .5) * .8, odd = mod(k, 2.), len = reach * (.3 + .7 * gH(k + 5., h.z)) * mix(1., odd > .5 ? .62 : 1.08, far); float da = a - c; da -= n * floor(da / n + .5); if (r > len) continue;
+    float off = da / n * 6.28318 * r + (gN(r * 13., k + h.z * 9.) * .03 + gN(r * 47., k + h.z) * .007) * smoothstep(.01, .14, r), run = r / len, fade = sqrt(1. - run); best = max(best, gL(abs(off), max(.0013 * (1.15 - run), px * .22 * far), px) * fade);
+    float side = gH(k, 7. + h.z) > .5 ? 1. : -1., rb = len * (.22 + .3 * gH(k, h.z + 2.)), rc = len * (.55 + .2 * gH(k, h.z + 3.)); if (r > rb) best = max(best, gL(abs(off - side * (r - rb) * .42), .0009 * (1.1 - run), px) * fade * mix(.75, .4, far)); if (r > rc) best = max(best, gL(abs(off + side * (r - rc) * .6), .0007, px) * fade * .6 * (1. - far)); }
+  float f = fract(a) - .5, id = floor(a), chord = r * cos(f / n * 6.28318), web = 0.; for (int m = 0; m < 3; m++) { float g = float(m), R = (.034 + .03 * g + .008 * g * g) * (.8 + .4 * gH(id, h.z + g * 3.)); if (gH(id + g * 5., h.z + 4.) < .72 - .16 * g) web = max(web, gL(abs(chord - R + gN(f * 5., id + g) * .006), .0009, px) * (.75 - .15 * g)); }
+  float rag = r * (.82 + .4 * gH(floor(a * 2.), h.z)), hr = max(.0095, px * .8), fr = max(.027, px * 1.25), hole = 1. - smoothstep(hr, hr + px * .7 + .001, rag), frost = (1. - smoothstep(fr * .75, fr * 1.25 + px * .5, rag)) * (.62 + .3 * gH(floor(q.x * 330.), floor(q.y * 330.)) * (1. - far));
+  return vec3(max(best, web * (1. - far)) * (1. - gone) * (1. - hole), max(frost, mix(.1, .16, far) * exp(-r * 7.) + gone * .3 * (1. - smoothstep(0., reach * .7, r))), hole);
 }`).replace('#include <color_fragment>', `#include <color_fragment>
-vec3 gC = vec3(0.); float gHaze = 0., gRim = 0.; {
+vec3 gC = vec3(0.); float gHaze = 0., gRim = 0., gDie = 0.; {
   vec4 m = texelFetch(uHits, vId, 0); if (m.x > .5 || m.y > .5) {
-    float px = max(length(fwidth(vP)) * .72, .0008), ed = min(vHalf.x - abs(vP.x), vHalf.y - abs(vP.y));
-    if (m.y > .5) { float u = (abs(vP.x) / vHalf.x > abs(vP.y) / vHalf.y ? vP.y : vP.x) * 11. + m.w * 17., t = abs(fract(u) - .5) * 2., jag = .012 + (.02 + .075 * gH(floor(u), m.w)) * t; if (ed > jag) discard; gRim = 1. - smoothstep(0., px * 1.4 + .003, jag - ed); gHaze = .5; }
-    int n = int(m.x + .5), b = vId.x < 2 ? ${PANES} + vId.x * ${WS} : ${PANES + WS * 2} + (vId.x - 2) * ${SD}; for (int i = 0; i < ${Math.max(WS, SD)}; i++) { if (i >= n) break; vec3 c = gCrack(vP, texelFetch(uHits, ivec2(b + i, vId.y), 0), px); gC.xy = 1. - (1. - gC.xy) * (1. - c.xy); gC.z = max(gC.z, c.z); }
-    gHaze = max(gHaze, m.z * (.6 + .4 * gH(floor(vP.x * 90.), floor(vP.y * 90.)))); } }
-float gW = clamp(max(gC.x, gC.y) + gHaze * .22 + gRim, 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .47, .5), gW);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .55, gW);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.62, .74, .86) * uGlow * (gC.x * .085 + gC.y * .06 + gRim * .07 + gHaze * .012);')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = max(gl_FragColor.a, clamp(gC.x * .88 + gC.y * .8 + gRim * .8 + gHaze * .2, 0., .96)); if (gC.z > .01) gl_FragColor = vec4(gl_FragColor.rgb * (1. - gC.z), max(gl_FragColor.a, gC.z * .97));');
+    float px = max(length(fwidth(vP)) * .72, .0005), ed = min(vHalf.x - abs(vP.x), vHalf.y - abs(vP.y)); vec2 die = px < .007 && (m.y > .5 || m.z > .1) ? gDice(vP * 82. + m.w * 9.) : vec2(.5); float fine = 1. - smoothstep(.0035, .007, px);
+    if (m.y > .5) { float u = (abs(vP.x) / vHalf.x > abs(vP.y) / vHalf.y ? vP.y : vP.x) * 9. + m.w * 17., deep = .012 + .055 * pow(gN(u, m.w) + .5, 2.) + .012 * gN(u * 5., m.w + 2.); float keep = ed < .009 ? 1. : mix(step(ed, deep * .8), step(ed / deep, .25 + die.y), fine); if (keep < .5) discard; gRim = mix(.5, .35 + .4 * die.y, fine); gDie = fine * (1. - smoothstep(.02, .09, die.x)); }
+    int n = int(m.x + .5), b = vId.x < 2 ? ${PANES} + vId.x * ${WS} : ${PANES + WS * 2} + (vId.x - 2) * ${SD}; for (int i = 0; i < ${Math.max(WS, SD)}; i++) { if (i >= n) break; vec4 h = texelFetch(uHits, ivec2(b + i, vId.y), 0); vec3 c = gCrack(vP, h, px); gC.xy = 1. - (1. - gC.xy) * (1. - c.xy); gC.z = max(gC.z, c.z);
+      if (i == 0 && m.y < .5 && m.z > .42) { vec2 e = vP - h.xy - vec2(.03, -.02); float ang = atan(e.y, e.x) * 1.6, cut = (.05 + .07 * m.z) * (.75 + .6 * (gN(ang + 5., h.z) + .5)); if (length(e) < cut) discard; gRim = max(gRim, (1. - smoothstep(cut, cut + .012 + px, length(e))) * .6); } }
+    gHaze = max(gHaze, m.y > .5 ? 0. : m.z * mix(.5, .55 + .45 * die.y, fine)); gDie = max(gDie, m.z * fine * (1. - smoothstep(.02, .085 + px * 3., die.x)) * .55); } }
+float gW = clamp(max(max(gC.x, gC.y), max(gRim, gDie)) + gHaze * .4, 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .21, .225), gW);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .42, gW);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.62, .7, .78) * uGlow * (gC.x * .034 + gC.y * .016 + gRim * .014 + gDie * .016 + gHaze * .006);')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = max(gl_FragColor.a, clamp(gC.x * .78 + gC.y * .66 + gRim * .85 + gDie * .5 + gHaze * .42, 0., .94)); if (gC.z > .01) gl_FragColor = vec4(gl_FragColor.rgb * (1. - gC.z), max(gl_FragColor.a, gC.z * .97));');
   };
   mat.customProgramCacheKey = () => `car-glass-${WS}-${SD}`;
   const at = (c, p) => (c.slot * width + p) * 4;

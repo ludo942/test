@@ -40,12 +40,25 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - Extra events: `player:stance{stance}` `player:slide{active,speed}` `player:mantle{vault,height,duration}` `player:footstep{surface,gait,foot,loudness,sprinting,point}` `player:land{speed,height,surface,damage}` `weapon:lower` `weapon:reloadStage{stage}` `weapon:reloadCancel{committed}` `weapon:reloadEnd` `weapon:firemode{mode}` `weapon:melee{duration}` `melee:hit` `melee:impact` `grenade:pin{fuse}` `grenade:bounce{point,speed,surface}`; `grenade:throw` also has `object body fuse`, `bullet:impact` also has `exit energy weapon`.
 
 ## Opening chase
-`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original.
+`src/chase` (owner: player). The van really drives a road far from the level; the level stays loaded and hidden, then the player steps out at `level.arrival.exit`. All characters, lines and places are original. `trim.js` lays small parts and number plates on the pursuers by casting rays at the finished shell; `clutter.js` fills the hold and is merged into the cabin mesh. A car has `out` (bit 0 left, bit 1 right headlamp shot out), `glow` (share of light per headlamp) and part 4, the front bumper.
 - `road.js` path and pooled segments; `cars.js` driving, damage zones, crashes; `van.js`, `mate.js` the van and the companion (Sarcelle); `sound.js`; `index.js` director, gunmen, scripted jolts (`CUES`, by distance), handover.
 - `ctx.chase`: `active` `state` `beat` (= checkpoint 0..2) `progress` `left` (m) `tunnel` 0..1 `van` `mount` `marks` (living gunmen, with `aim`) `cars.list` `stats`; `start(checkpoint)` `skip()` `stop()` `raycast(o,d,max)`.
 - `ctx.player.mount` = `{ position, velocity, yaw, roll, pitch, limit }`, set with `player.mountOn(m)`, cleared by `teleport()`.
 - Events: `chase:start` `chase:beat{beat}` `chase:say{who,key}` (text `say.<key>`) `chase:hit` `chase:damage{car,zone}` `chase:tyre` `chase:fire` `chase:skid` `chase:crash{point,speed}` `chase:ram` `chase:wreck{car,why}` `chase:done`; `mission:goal{phase}`.
 - Mission: `match.start({ mode: 'mission', checkpoint })`, phases chase, square, arcades, hold; `match.goal` feeds the HUD. `node tools/chase.mjs` plays it.
+
+## Outskirts kit
+`src/world/kit/outskirts.js` (owner: world): eight upright buildings for the sides of the ring road, 200 to 1100 triangles each, all in one `BatchedMesh` = one draw call, one material, two 768x576 textures on low.
+- `const town = createOutskirts(low, { capacity = 48, variants = 2 })`; `scene.add(town.mesh)`; `town.dispose()` detaches and frees everything (safe to call twice, in any order).
+- `town.along(first, count, SEG, kindAt, place)` fills both sides of the road for `count` slots from slot `first`: `kindAt(i)` returns the section name (`tunnel` gets nothing, `street` gets joined-up stone fronts at x = +-17.8), `place(s, x, y, ry)` returns the Matrix4 at distance s. Call it whenever the window of road moves; the choice of building depends on the slot only, so nothing pops.
+- By hand: `town.begin(); town.put(kind, matrix, seed); town.end()`. Kinds (`OUTSKIRTS`): `dalle` `tour` (1970s, balconies), `brique` `angle` (brick, mansard), `verre` `bureaux` (glass offices, whole floors lit), `pignon` (blind gables with an invented painted advertisement), `rue` (24 m street front). `town.info[kind] = { w, d, h, tris, lit }`. The front faces +Z, the back is plain.
+- Vertex alpha carries the sodium light of the road on the lowest storeys; it needs no lamp.
+
+## Paris on the low tier
+- `src/world/assets/vis-paris.bin` removes triangles no reachable eye can see and hides whole meshes per 6 m zone (`level.visibility`). After ANY change to Paris geometry run `node src/world/tools/visibility.mjs paris` (about 10 minutes); a stale file is ignored, the map is drawn whole and the audit fails on `visibility set matches the map`. `?vis=0` switches it off.
+- Shadows come from plain stand-ins: `b.cast(draw, stand)` with `src/world/kit/casters.js`.
+
+Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
 
 ## Render: moods, lamps and the chase
 

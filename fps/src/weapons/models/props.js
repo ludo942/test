@@ -1,4 +1,4 @@
-import { Builder, circle, rect, sring } from './geo.js';
+import { Builder, circle, rect, slot, sring } from './geo.js';
 import { M } from './materials.js';
 export function buildWatch() {
   const b = new Builder(), y = 0; b.at(0, 0, 0, () => {   // axis of the wrist is local Z here
@@ -26,11 +26,23 @@ export function c4Body() {
   b.set(M.steel); for (const s of [-1, 1]) for (const y of [-16, 16]) b.at(s * 38, y, -15.6, () => b.prism(circle(8, 24), { plane: 'front', d: 1.8, b: .5 })); return b;
 }
 export const buildC4 = () => c4Body().build();
-// Detonator: a fist grip along Y, thumb button on top under a raised guard. `button` is separate so it can travel.
+// Detonator: ribbed fist grip along Y, control head on top. The guard is hinged at the back and stands open behind the button; `button` is separate so it can travel.
 export function buildDetonator() {
-  const b = new Builder(), k = new Builder(), ring = (y, a, c, z = 0) => sring(36, a, c, 3, (p, q) => [p, y, q + z]);
-  b.set(M.poly).loft([ring(-56, 15, 18), ring(-52, 16, 19.5), ring(-38, 14.6, 18), ring(-10, 15, 18.6), ring(14, 14.4, 18), ring(36, 16, 20), ring(44, 17.4, 22)], { cap: 2.4 }); b.set(M.grip); for (let i = 0; i < 9; i++) b.loft([ring(-40 + i * 8, 15.4, 19), ring(-37.6 + i * 8, 15.4, 19)], { cap: .5 });
-  b.set(M.black).at(0, 52, 2, () => b.prism([[-19, -23, 5], [19, -23, 5], [19, 25, 5], [-19, 25, 5]], { plane: 'top', d: 16, b: 2, bs: 3 })); b.set(M.steel).at(0, 60.6, -4, () => b.prism(circle(10.5, 36), { plane: 'top', d: 3, b: .8, bs: 2, holes: [circle(8, 28)] }));
-  b.set(M.orange); b.mirror(() => b.box(2, 15, 17, 13.6, 66, 3, .8, 2.4)); b.at(0, 74, -21, () => b.box(29, 26, 2.4, 0, 6, 0, 1, 4), -22); b.set(M.dark).box(20, 7, .8, 0, 53.4, 27.2, .2, 1); b.set(M.rubber).tube([[13, 54, -20], [13, 78, -21], [13, 118, -22]], 1.9, { n: 16, seg: 10 }); b.set(M.black).tube([[13, 116, -22], [13, 121, -22]], 2.7, { n: 4, seg: 10 });
-  b.set(M.steel).tube([[-9, -56, 0], [-9, -64, 0], [0, -69, 0], [9, -64, 0], [9, -56, 0]], 1.5, { n: 24, seg: 8 }); k.set(M.red).at(0, 65, -4, () => k.prism(circle(7.6, 32), { plane: 'top', d: 8, b: 2, bs: 3 })); return { body: b.build(), button: k.build() };
+  const b = new Builder(), k = new Builder(), ring = (y, a, c, z = 0) => sring(40, a, c, 3, (p, q) => [p, y, q + z]), P = M.poly;
+  b.set(P).loft([ring(-50, 13, 15.6), ring(-46, 14, 17), ring(-32, 12.6, 15.6), ring(-8, 13, 16), ring(14, 12.4, 15.6), ring(32, 13.8, 17.4), ring(38, 14.6, 18.4)], { cap: 2.2 }); b.set(M.rubber); for (let i = 0; i < 11; i++) b.loft([ring(-39 + i * 6.3, 13.1, 16.2), ring(-38 + i * 6.3, 14.1, 17.2), ring(-36.4 + i * 6.3, 14.1, 17.2), ring(-35.4 + i * 6.3, 13.1, 16.2)], { cap: 0 });
+  // head: two shells with a seam, a screwed top plate and the collar round the button
+  b.set(P).at(0, 41.5, 0, () => b.prism([[-20, -16.4, 5], [21, -16.4, 5], [21, 16.4, 5], [-20, 16.4, 5]], { plane: 'top', d: 8.6, b: 1.8, bs: 3 })); b.set(M.polyGrey).at(0, 48.2, 0, () => b.prism([[-19.4, -15.8, 4.6], [20.4, -15.8, 4.6], [20.4, 15.8, 4.6], [-19.4, 15.8, 4.6]], { plane: 'top', d: 4.4, b: 1.2, bs: 3 })); b.set(M.ring).at(0, 50.9, 0, () => b.prism([[-17, -13.4, 3], [17.6, -13.4, 3], [17.6, 13.4, 3], [-17, 13.4, 3]], { plane: 'top', d: 1.6, b: .5, bs: 2 }));
+  for (const [x, z] of [[-10.8, -14.6], [-10.8, 14], [10.8, 14]]) b.at(x, 51.9, z, () => { b.set(M.pin).prism(circle(1.9, 18), { plane: 'top', d: 1, b: .3 }); b.set(M.dark).box(2.8, .3, .55, 0, .5, 0, 0); }, 0, x * 7);
+  b.set(M.steel).at(0, 53.2, -1, () => b.prism(circle(9.4, 44), { plane: 'top', d: 4, b: 1, bs: 3, holes: [circle(7.5, 40)], bore: M.matte })); b.set(M.dark).at(0, 51.8, -1, () => b.prism(circle(7.6, 24), { plane: 'top', d: .4, b: 0 }));
+  k.set({ ...M.red, rough: .34 }).at(0, 56.6, -1, () => k.prism(circle(7, 40), { plane: 'top', d: 7, b: 2, bs: 5 }));
+  // guard: a small painted lid on a pin, lips on both sides, rubber stop inside
+  const O = { ...M.orange, col: [.29, .082, .030], rough: .55, wear: .9, type: 6 }; b.set(M.bolt).at(0, 53.4, -15.6, () => b.prism(circle(1.5, 16), { plane: 'side', d: 27, b: .3 })); b.set(M.ring); b.mirror(() => b.at(11.4, 53, -15.6, () => b.prism([[-2.6, -2, 1], [2.6, -2, 1], [2.6, 1, 2.2], [-2.6, 1, 2.2]], { plane: 'side', d: 3.4, b: .5 })));
+  b.at(0, 54, -16.4, () => { b.set(O); b.at(0, 7.4, 0, () => b.prism([[-12.4, -7, 1], [12.4, -7, 1], [12.4, 6, 3.4], [-12.4, 6, 3.4]], { plane: 'front', d: 1.8, b: .6, bs: 2, holes: [slot(0, 2.6, 11, 2.2)] })); b.mirror(() => b.box(1.5, 10, 4.6, 11.7, 6.4, 2.4, .5, 1)); b.set(O).prism(circle(2.4, 18), { plane: 'side', d: 17, b: .5 }); b.set(M.rubber).box(7, 3.4, 1.4, 0, 3.6, 1.5, .5, 1); }, -14);
+  // lamp bezel, label, warning strip, selector
+  b.set(M.black).at(-10.4, 52.2, 7, () => b.prism(circle(3.3, 24), { plane: 'top', d: 1.8, b: .5, bs: 2, holes: [circle(2.1, 18)] })); b.set(M.white).box(15, .3, 4.6, 1.6, 51.85, 13.2, 0, .6); b.set(M.dark); for (const [x, w] of [[-3.2, 3.4], [1, 3.6], [5.6, 4]]) b.box(w, .3, 1.1, x, 52, 12.5, 0); b.box(11, .3, .6, .6, 52, 14.4, 0);
+  b.set(M.yellow).box(22, 3.4, .4, 0, 41.6, 21.05, 0, .4); b.set(M.dark); for (let i = 0; i < 5; i++) b.at(-8.4 + i * 4.2, 41.6, 21.2, () => b.box(1.7, 3.3, .4, 0, 0, 0, 0), 0, 0, -28);
+  b.at(16.4, 42, 3, () => { b.set(M.steel).prism(circle(4.4, 28), { plane: 'front', d: 2.6, w: 1, b: .6, bs: 2 }); b.set(M.black).box(2.4, 7.4, 3, 0, 0, 3, .7, 1.1); }, 0, 90);
+  // telescopic aerial: sprung foot, three tapering sections, ball at the tip
+  b.at(10.6, 51.4, -13.4, () => { b.set(M.rubber).lathe([[0, .1], [0, 3.2], [3, 3.2], [8, 2.2], [8, .1]], { seg: 20, b: .5 }); b.set(M.barrel); for (const [u0, u1, r0, r1] of [[7, 27, 1.55, 1.4], [26.6, 45, 1.1, 1], [44.6, 62, .75, .62]]) { b.lathe([[u0, .1], [u0, r0], [u1 - 1.6, r1]], { seg: 14, b: .1 }); b.lathe([[u1 - 1.7, r1], [u1 - 1.5, r1 + .35], [u1 - .3, r1 + .35], [u1, r1], [u1, .1]], { seg: 14, b: .1 }); } b.set(M.black).lathe([[61, .1], [61, .8], [61.6, 1.7], [63, 2.15], [64.6, 1.8], [65.4, 1], [65.6, .1]], { seg: 18, b: 0 }); }, 96, 0, -5);
+  b.set(M.steel).tube([[-7, -50, 0], [-7, -57, 0], [0, -61, 0], [7, -57, 0], [7, -50, 0]], 1.3, { n: 24, seg: 8 }); return { body: b.build(), button: k.build() };
 }

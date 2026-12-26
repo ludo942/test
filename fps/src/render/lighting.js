@@ -17,8 +17,8 @@ export async function createLighting(ctx) {
   const { scene, viewScene, renderer, events } = ctx, dir = MOODS.dusk.key.dir.clone(), sky = createSky(renderer), sunColor = sky.sunColor.clone(), dayColor = sky.sunColor.clone();
   const band = await new THREE.TextureLoader().loadAsync(new URL('./assets/clouds.webp', import.meta.url).href).catch(() => null); sky.uniforms.sunTint.value.copy(sunColor);
   if (band) {
-    band.flipY = false; band.generateMipmaps = false; band.minFilter = band.magFilter = THREE.NearestFilter; band.colorSpace = THREE.NoColorSpace; const ch = band.image.height / 3, clouds = target(band.image.width, ch, { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping });
-    const pack = pass(`uniform sampler2D t; void main() { ivec2 p = ivec2( gl_FragCoord.xy ); o = vec4( texelFetch( t, p, 0 ).r, texelFetch( t, p + ivec2( 0, ${ch} ), 0 ).r, texelFetch( t, p + ivec2( 0, ${2 * ch} ), 0 ).r, 1.0 ); }`, { t: { value: band } }); blit(renderer, pack, clouds); band.dispose(); pack.dispose();
+    band.flipY = false; band.generateMipmaps = false; band.minFilter = band.magFilter = THREE.NearestFilter; band.colorSpace = THREE.NoColorSpace; const ch = band.image.height / 3, k = ctx.settings.quality === 'low' ? 2 : 1, clouds = target(band.image.width / k, ch / k, { type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping });
+    const pack = pass(`uniform sampler2D t; void main() { o = vec4( 0., 0., 0., 1. ); for ( int j = 0; j < ${k}; j ++ ) for ( int i = 0; i < ${k}; i ++ ) { ivec2 p = ivec2( gl_FragCoord.xy ) * ${k} + ivec2( i, j ); o.rgb += vec3( texelFetch( t, p, 0 ).r, texelFetch( t, p + ivec2( 0, ${ch} ), 0 ).r, texelFetch( t, p + ivec2( 0, ${2 * ch} ), 0 ).r ) / ${k * k}.; } }`, { t: { value: band } }); blit(renderer, pack, clouds); band.dispose(); pack.dispose();
     sky.uniforms.clouds.value = clouds.texture; sky.uniforms.cloudsOn.value = 1;
   }
 
