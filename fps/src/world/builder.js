@@ -118,15 +118,17 @@ function normals(g) { const n = g.n.fill(0), p = g.p; for (let k = 0; k < g.i.le
 
 export class Builder {
   constructor(seed = 1, { chunk = 25, alias = null, proxy = false } = {}) { // alias: low tier material table
-    this.alias = alias; this.proxy = proxy; this.hash = 0; this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.flat = false; this.tone = null; }
+    this.alias = alias; this.proxy = proxy; this.hash = 0; this.bufs = new Map(); this.mat = new THREE.Matrix4(); this.solids = []; this.rng = makeRng(seed); this.chunk = chunk; this.detail = false; this.close = false; this.flat = false; this.tone = null; }
   // Runs fn in a local frame. Rotation order is yaw, then pitch, then roll.
   at(x, y, z, ry, fn, rx = 0, rz = 0) { const old = this.mat; this.mat = old.clone().multiply(_m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s)); fn(this); this.mat = old; return this; }
   mirrorX(fn) { const old = this.mat; this.mat = old.clone().multiply(_m.makeScale(-1, 1, 1)); fn(this); this.mat = old; return this; }
+  // small things that only matter within a few steps: on the low tier they go into meshes that are switched off further away
+  nearby(fn) { const o = this.close; this.close = true; fn(this); this.close = o; return this; }
   noShadow(fn) { const o = this.detail; this.detail = true; fn(this); this.detail = o; return this; }
   // o.uv: 'world' projects from world position (seamless across parts), 'keep' leaves the authored values, default offsets each part randomly. o.rot swaps U and V.
   add(g, name, matrix = null, o = {}) {
     const M = matrix ? _m2.multiplyMatrices(this.mat, matrix) : _m2.copy(this.mat), e = M.elements, nv = g.p.length / 3, cx = Math.floor((e[12] + 50) / this.chunk), cz = Math.floor((e[14] + 50) / this.chunk);
-    const ext = extents(g), det = this.detail || o.detail || sliver(ext), tiny = this.proxy && ext.hi < .6 && ext.mid < .12 && this.alias.tiny[name], cell = tiny ? `${Math.floor((e[12] + 50) / 12.5)},${Math.floor((e[14] + 50) / 12.5)}` : o.chunk ?? `${cx},${cz}`, al = tiny || this.alias?.[name] || VERTEX[name], mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7;
+    const ext = extents(g), det = this.detail || o.detail || sliver(ext), tiny = this.proxy && (this.close ? this.alias.close?.[name] || VERTEX[name] : ext.hi < .6 && ext.mid < .12 && this.alias.tiny[name]), cell = tiny ? `${Math.floor((e[12] + 50) / 12.5)},${Math.floor((e[14] + 50) / 12.5)}` : o.chunk ?? `${cx},${cz}`, al = tiny || this.alias?.[name] || VERTEX[name], mode = o.uv, ou = mode === 'keep' ? 0 : this.rng() * 7, ov = mode === 'keep' ? 0 : this.rng() * 7;
     this.hash = (Math.imul(this.hash ^ Math.round(e[12] * 97 + e[13] * 61 + e[14] * 31 + name.length * 7), 16777619) >>> 0) % 1e7; if (low && ext.hi < .075) return this;
     // low tier: every caster of a cell shares one depth-only mesh, whatever its material
     if (this.proxy && !det && ext.mid > .07 && !/^(decal|glass|lamp|puddle|water)/.test(name)) this.caster(g.plain ? boxPrim(...g.plain, 0) : g, M);
@@ -201,8 +203,8 @@ export class Builder {
 
 // Drawn by the shadow passes only: an empty draw range everywhere else costs no draw call.
 const PROXY = new THREE.MeshBasicMaterial({ name: 'world_shadow', color: 0x6a665e });
-function shadowProxy(g, name) {
-  g.deleteAttribute('normal'); g.deleteAttribute('uv'); const m = new THREE.Mesh(g, PROXY); m.name = name; m.castShadow = true; m.matrixAutoUpdate = false; g.drawRange.count = -1;
+export function shadowProxy(g, name, m = new THREE.Mesh(g, PROXY)) {
+  g.deleteAttribute('normal'); g.deleteAttribute('uv'); m.material = PROXY; m.name = name; m.castShadow = true; m.matrixAutoUpdate = false; g.drawRange.count = -1;
   m.onBeforeShadow = () => { g.drawRange.count = Infinity; }; m.onAfterShadow = () => { g.drawRange.count = -1; };
   m.onBeforeRender = (r, s, cam) => { g.drawRange.count = cam.isOrthographicCamera ? Infinity : -1; }; m.onAfterRender = () => { g.drawRange.count = -1; }; return m;
 }

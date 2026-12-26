@@ -58,6 +58,8 @@ Movement runs at a fixed 120 Hz and is interpolated; read these, do not write th
 - `src/world/assets/vis-paris.bin` removes triangles no reachable eye can see and hides whole meshes per 6 m zone (`level.visibility`). After ANY change to Paris geometry run `node src/world/tools/visibility.mjs paris` (about 10 minutes); a stale file is ignored, the map is drawn whole and the audit fails on `visibility set matches the map`. `?vis=0` switches it off.
 - Shadows come from plain stand-ins: `b.cast(draw, stand)` with `src/world/kit/casters.js`.
 
+Street detail between ankle and arm's reach (shop doors, handles, letter boxes, pipes, bills, chips, damp) comes from `src/world/kit/detail.js`, called by `facade()` and `arcade()`; the cafe from `kit/cafe.js`. `builder.nearby(fn)` puts small parts into meshes that the low tier switches off beyond 11 to 16 m. Hero props and their footprints are listed at the top of `kit/street.js`.
+
 ## Render: moods, lamps and the chase
 
 - `ctx.level.mood` is `dusk` (default) or `night`; `?mood=` overrides it for tests. Values live in `src/render/mood.js`. The renderer notices a new `level.mood`, `level.lamps` array or `level.id` by itself, but behind a fade call `await ctx.lighting.mapChanged()` after swapping `ctx.level`: it adopts mood and lamps, rescans materials, loads the bake and snaps the exposure.

@@ -71,11 +71,11 @@ const SHAPES = [
   { r: .033, p: [[.03, 0], [.0335, .012], [.031, .2], [.02, .262], [.0135, .3], [.0125, .352], [.0155, .355]], cap: [.0155, .345, .372], lab: [.075, .095], tint: ['clear', 'olive', 'blue', 'ruby'], top: ['black', 'wax'] }];
 export function bottle(b, A, x, y, z, i, { ry = 0, tint, label = b.rng.int(0, 5) } = {}) {
   const S = SHAPES[i], low = lowDetail(), n = S.sq ? 4 : low ? 7 : 16, R = b.rng, [cr, c0, c1] = S.cap, [l0, lh] = S.lab;
-  b.noShadow(() => b.at(x, y, z, ry, () => { b.add(lathePrim(S.p, n, { exact: true }), 'cf_' + (tint || R.pick(S.tint)), b.xf([0, 0, 0], { ry: S.sq ? PI / 4 : 0 }), { uv: 'keep' });
+  b.nearby(() => b.noShadow(() => b.at(x, y, z, ry, () => { b.add(lathePrim(S.p, n, { exact: true }), 'cf_' + (tint || R.pick(S.tint)), b.xf([0, 0, 0], { ry: S.sq ? PI / 4 : 0 }), { uv: 'keep' });
     b.add(lathePrim([[cr, c0 - (low ? .03 : 0)], [cr * .96, c1], [0, c1 + .001]], low ? 6 : 12, { exact: true }), 'cm_' + R.pick(S.top), null, { uv: 'keep' });
     const e = A.entries['lab' + label], w = S.sq ? 1 : low ? 2 : 6, arc = S.sq ? 0 : 1.9, rr = (S.sq ? S.r * Math.SQRT1_2 : S.p.reduce((a, [r, h], k) => k && h >= l0 + lh * .5 && S.p[k - 1][1] <= l0 + lh * .5 ? Math.max(r, S.p[k - 1][0]) : a, 0)) + .0016, g = { p: [], n: [], u: [], i: [] };
     for (let k = 0; k <= w; k++) { const t = k / w, a = (t - .5) * arc, X = S.sq ? (t - .5) * .066 : Math.sin(a) * rr / Math.cos(low ? arc / w / 2 * .5 : 0), Z = S.sq ? rr : Math.cos(a) * rr / Math.cos(low ? arc / w / 2 * .5 : 0), u = e.u0 + (e.u1 - e.u0) * t; for (const v of [0, 1]) { g.p.push(X, l0 + lh * v, Z); g.n.push(S.sq ? 0 : Math.sin(a), 0, S.sq ? 1 : Math.cos(a)); g.u.push(u, v ? e.v1 : e.v0); } if (k) { const q = k * 2; g.i.push(q - 2, q, q + 1, q - 2, q + 1, q - 1); } }
-    b.add(g, 'decal', null, { uv: 'keep' }); }));
+    b.add(g, 'decal', null, { uv: 'keep' }); })));
 }
 
 // Opal globe hanging by its brass gallery.
