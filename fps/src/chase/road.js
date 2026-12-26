@@ -65,8 +65,8 @@ const PROTO = {
   portal(b) { carriage(b); verge(b); b.box('concrete_wall', [38, 3.6, 1.2], [0, 5.6, 0], { c: .06 }); for (const x of [-14.4, 14.4]) b.box('concrete_wall', [9.6, 5.6, 1.2], [x, 0, 0], { c: 0 }); b.box('car_white', [18.8, .35, 1.3], [0, 5.55, 0], { c: 0 }); for (const z of [-1, 1]) for (const x of [-6, -2, 2, 6]) b.box('lamp_amber', [.5, .18, .08], [x, 6.3, z * .66], { c: 0 }); b.box('concrete', [50, .4, 4], [0, 9, 0], { c: 0 }); },
   ramp(b) { b.box('asphalt', [HALF * 2 + 1.6, .3, L], [0, -.3, 0], { c: 0 }); for (const x of [-7.35, 7.35]) dash(b, x, 0, L, .22); for (const z of [-6, 6]) dash(b, 0, z, 3.4); for (const q of [-1, 1]) { b.prism('concrete_barrier', JERSEY, L, [q * 8.85, 0, 0]); b.box('concrete_wall', [.5, 4.2, L], [q * 9.7, 0, 0], { c: 0 }); b.box('concrete', [36, .2, L], [q * 28, -.35, 0], { c: 0 }); } b.cyl('metal', .1, 8.6, [-9.05, 0, 0], { seg: 8 }); b.beam('metal', [-9, 8.9, 0], [-6.8, 8.9, 0], .09, .09); b.box('lamp_warm', [.7, .04, .22], [-6.8, 8.82, 0], { c: 0 }); },
   street(b) { b.box('asphalt', [HALF * 2 + 1.6, .3, L], [0, -.3, 0], { c: 0 }); dash(b, 0, -6, 3.4); dash(b, 0, 6, 3.4); for (const q of [-1, 1]) { b.box('kerb', [4.4, .16, L], [q * 9.6, 0, 0], { c: 0 }); for (const z of [-8, 0, 8]) b.cyl('metal', .06, .95, [q * 7.75, .15, z], { seg: 6 }); b.cyl('metal', .09, 6, [q * 8.6, 0, 0], { seg: 8 }); b.box('lamp_warm', [.42, .5, .42], [q * 8.6, 6, 0], { c: 0 }); } },
-  gantry(b) { b.box('metal', [.34, 6.6, .34], [-9.05, .8, 0], { c: 0 }); b.box('metal', [.34, 7.4, .34], [-26.2, 0, 0], { c: 0 }); for (const y of [6.7, 7.5]) for (const z of [-.3, .3]) b.beam('metal', [-26.2, y, z], [-9.05, y, z], .09, .09); for (let x = -25; x < -9.5; x += 1.6) for (const z of [-.3, .3]) b.beam('metal', [x, 6.7, z], [x + .8, 7.5, z], .05, .05); for (const x of [-21.4, -13.8]) b.box('metal_dark', [5.9, 2.95, .1], [x, 5.7, .42], { c: 0 }); },
-  board(b) { for (const x of [-2.6, 2.6]) b.box('metal_dark', [.3, 7.5, .3], [x, 0, -.3], { c: 0 }); b.box('metal_dark', [9.4, 4.9, .3], [0, 6.4, -.2], { c: 0 }); b.box('metal', [9.2, .08, .7], [0, 6.2, .3], { c: 0 }); },
+  gantry(b) { b.box('metal', [.34, 6.6, .34], [-9.05, .8, 0], { c: 0 }); b.box('metal', [.34, 7.4, .34], [-26.2, 0, 0], { c: 0 }); for (const y of [6.7, 7.5]) for (const z of [-.3, .3]) b.beam('metal', [-26.2, y, z], [-9.05, y, z], .09, .09); for (let x = -25; x < -9.5; x += 1.6) for (const z of [-.3, .3]) b.beam('metal', [x, 6.7, z], [x + .8, 7.5, z], .05, .05); for (const x of [-21.4, -13.8]) b.box('metal_dark', [5.9, 2.95, .1], [x, 5.7, -.42], { c: 0 }); for (const x of [-23, -19.8, -15.4, -12.2]) { b.box('metal', [.1, 2.7, .08], [x, 5.8, -.34], { c: 0 }); b.beam('metal', [x, 5.5, -.42], [x, 5.35, -1], .04, .04); } },
+  board(b) { for (const x of [-2.6, 2.6]) b.box('metal_dark', [.3, 7.5, .3], [x, 0, -.2], { c: 0 }); for (const y of [6.36, 11.2]) b.box('metal', [9.6, .14, .42], [0, y, -.2], { c: 0 }); for (const x of [-4.76, 4.76]) b.box('metal', [.14, 4.9, .42], [x, 6.4, -.2], { c: 0 }); for (const x of [-3.2, 0, 3.2]) b.beam('metal', [x, 11.3, -.4], [x, 11.7, -1.1], .05, .05); b.box('metal', [9.2, .08, .7], [0, 6.2, -.7], { c: 0 }); b.box('metal_dark', [9.4, 4.9, .3], [0, 6.4, -.2], { c: 0 }); b.box('metal', [9.2, .08, .7], [0, 6.2, .3], { c: 0 }); },
 };
 
 export function createRoad(ctx, K) {
@@ -95,8 +95,8 @@ export function createRoad(ctx, K) {
         const c = (i + .5) * SEG, kind = kindAt(i); put(kinds[kind], place(c, 0, 0, 0)); const slot = slots[((i % SLOTS) + SLOTS) % SLOTS];
         if (slot.i !== i) { slot.i = i; for (const [col, x, y, t] of slot.parts) { if (t && kind !== 'tunnel') { col.setTranslation(off); continue; } path.point(c, x, y, P); col.setTranslation(P); col.setRotation(Q); } }
         if (kind === 'open' || kind === 'over') {
-          if (i % 9 === 4) { put(kinds.gantry, place(c + 6, 0, 0, 0)); for (const [j, x] of [[0, -21.4], [1, -13.8]]) panel((Math.floor(i / 9) + j) % 4, 5.6, 2.7, place(c + 6, x, 7.15, 0, M2).multiply(_shift)); }
-          if (i % 7 === 2) { const r = i % 2 ? 1 : -1; put(kinds.board, place(c, r > 0 ? 16.5 : -31, 0, r * .3)); panel(4 + Math.floor(i / 7) % 4, 9, 4.5, place(c, r > 0 ? 16.5 : -31, 8.85, r * .3, M2)); }
+          if (i % 9 === 4) { put(kinds.gantry, place(c + 6, 0, 0, 0)); for (const [j, x] of [[0, -21.4], [1, -13.8]]) panel((Math.floor(i / 9) + j) % 4, 5.6, 2.7, place(c + 6, x, 7.15, 0, M2).multiply(_back)); }
+          if (i % 7 === 2) { const r = i % 2 ? 1 : -1; put(kinds.board, place(c, r > 0 ? 16.5 : -31, 0, r * .3)); panel(4 + Math.floor(i / 7) % 4, 9, 4.5, place(c, r > 0 ? 16.5 : -31, 8.85, r * .3, M2)); panel(4 + (Math.floor(i / 7) + 2) % 4, 9, 4.5, place(c, r > 0 ? 16.5 : -31, 8.85, r * .3, M2).multiply(_rear)); }
           if (i % 5 === 1) api.dress.push({ s: c + 5, x: -12 - Math.floor(hash(i) * 4) * 3.6, ry: Math.PI + (hash(i + 5) - .5) * .5, kind: ['sedan', 'hatch', 'suv'][Math.floor(hash(i + 2) * 3)], seed: i });
         }
       }
@@ -108,4 +108,5 @@ export function createRoad(ctx, K) {
   };
   return api;
 }
-const _shift = new THREE.Matrix4().makeTranslation(0, 0, .5);
+// The player looks back down the road, so what faces him is the far side of everything planted for the traffic.
+const _back = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -.5), _rear = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -.37);
