@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 
 // Baked vehicles (see build/): one atlas each, a near and a far level, panes and lamps. The colour map holds everything but the paint; its alpha says how much paint shows, so one instance colour tints every panel alike.
 const files = import.meta.glob('./assets/*.{bin,webp}', { query: '?url', import: 'default', eager: true }), url = (n) => files[`./assets/${n}`];
 export const LAMP = { low: 7, high: 9 };                                // brightness of the lamp lenses over their own colour
 
+// Models are stored gzipped. Some servers already unpack them on the way, so look first.
+export async function fetchModel(path) { const r = await fetch(path); if (!r.ok) throw new Error(`model ${path}: ${r.status}`); const b = await r.arrayBuffer(), u = new Uint8Array(b); return u[0] === 0x1f && u[1] === 0x8b ? gunzipSync(u).slice().buffer : b; }
 export function readMeshes(buf) {
   const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), out = {};
   for (const k in head.meshes) {
@@ -24,7 +27,7 @@ export function painted(m) {
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pt = texture2D(map, vMapUv); vec3 tint = diffuse;\n#ifdef USE_COLOR\n tint *= vColor.rgb;\n#endif\ndiffuseColor = vec4(pt.rgb + pt.a * tint, 1.);').replace('#include <color_fragment>', ''); };
   m.customProgramCacheKey = () => 'baked-paint'; return m;
 }
-export async function loadMeshes(name) { const r = await fetch(url(`${name}.bin`)); if (!r.ok) throw new Error(`model ${name}: ${r.status}`); return readMeshes(await r.arrayBuffer()); }
+export async function loadMeshes(name) { return readMeshes(await fetchModel(url(`${name}.bin`))); }
 export async function loadVehicles(ctx, kinds) {                          // kinds: names of the atlases, 'street' holds the panel van, the moped and the car wheel
   const out = {}; await Promise.all(kinds.map(async (k) => { const [m, material] = await Promise.all([loadMeshes(k), loadAtlas(ctx, k, { envMapIntensity: 1.25 })]); out[k] = { ...m, material }; }));
   const q = LAMP[ctx.settings.quality === 'low' ? 'low' : 'high']; out.lamp = new THREE.MeshBasicMaterial({ name: 'car_lamps', vertexColors: true, color: new THREE.Color(q, q, q), side: THREE.DoubleSide }); return out;

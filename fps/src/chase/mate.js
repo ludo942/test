@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { cabinLight } from './cabin.js';
+import { fetchModel } from '../vehicles/models.js';
 
 // Sarcelle: canvas shirt, plate carrier with a day pack, padded jeans, covered helmet over a headset, teal bands on both arms. Her body is baked (see build/mate.py) for the skeleton of the soldiers and stands in for the mesh of one of them.
 const SWAY = .011, TURN = .22, SIZE = .89, FACE = .4, KICK = .02, RIM = { cool: 0x5f86c4, warm: 0xff9a4a, power: 2.6, gain: .55 };   // RIM: edge light, cool from the inside of the van, warm from the road
 const files = import.meta.glob('./assets/mate*.{bin,webp}', { query: '?url', import: 'default', eager: true });
 export async function loadMate(ctx) {
   const tl = new THREE.TextureLoader(), aniso = Math.min(ctx.settings.quality === 'low' ? 2 : 8, ctx.renderer.capabilities.getMaxAnisotropy()), tex = async (k, srgb) => { const t = await tl.loadAsync(files[`./assets/mate_${k}.webp`]); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
-  const [buf, map, normalMap, orm] = await Promise.all([fetch(files['./assets/mate.bin']).then((r) => { if (!r.ok) throw new Error(`companion: ${r.status}`); return r.arrayBuffer(); }), tex('c', true), tex('n'), tex('m')]);
+  const [buf, map, normalMap, orm] = await Promise.all([fetchModel(files['./assets/mate.bin']), tex('c', true), tex('n'), tex('m')]);
   const n = new DataView(buf).getUint32(0, true), l = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))).lods[0]; let o = 4 + n + l.o; const take = (T, c) => { const a = new T(buf.slice(o, o + c * T.BYTES_PER_ELEMENT)); o += Math.ceil(c * T.BYTES_PER_ELEMENT / 4) * 4; return a; };
   const g = new THREE.BufferGeometry(), q = take(Uint16Array, l.v * 3), pos = new Float32Array(l.v * 3), put = (k, a, s, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, norm)); for (let i = 0; i < pos.length; i++) { const a = i % 3; pos[i] = l.lo[a] + q[i] / 65535 * (l.hi[a] - l.lo[a]); }
   put('position', pos, 3, false); put('normal', take(Int8Array, l.v * 4), 4, true); put('tangent', take(Int8Array, l.v * 4), 4, true); put('uv', take(Uint16Array, l.v * 2), 2, true); put('skinWeight', take(Uint8Array, l.v * 4), 4, true); put('skinIndex', take(Uint8Array, l.v * 4), 4, false); g.setIndex(new THREE.BufferAttribute(take(l.v < 65536 ? Uint16Array : Uint32Array, l.i), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3);

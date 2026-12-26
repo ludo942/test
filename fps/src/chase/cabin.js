@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fillHold, CROWD } from './clutter.js';
-import { readMeshes } from '../vehicles/models.js';
+import { readMeshes, fetchModel } from '../vehicles/models.js';
 
 // Inside of the player's van. One baked mesh is the fit-out (build/hold.py), a second one holds what moves, glows or sits in the door frame (its moving parts are placed in the shader), a third one the soft things: contact shadow and light through the holes.
 // cabinLight() gives any material the light that really reaches the hold: street lamps through the rear doorway and the side hatches, and muzzle flashes.
@@ -34,7 +34,7 @@ export function cabinLight(m, deep = 1) {
 const files = import.meta.glob('./assets/hold*.{bin,webp}', { query: '?url', import: 'default', eager: true });
 export async function loadHold(ctx) {
   const tl = new THREE.TextureLoader(), aniso = Math.min(ctx.settings.quality === 'low' ? 4 : 8, ctx.renderer.capabilities.getMaxAnisotropy()), tex = async (k, srgb) => { const t = await tl.loadAsync(files[`./assets/hold_${k}.webp`]); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
-  const [m, map, normalMap, orm] = await Promise.all([fetch(files['./assets/hold.bin']).then(async (r) => { if (!r.ok) throw new Error(`van interior: ${r.status}`); return readMeshes(await r.arrayBuffer()); }), tex('c', true), tex('n'), tex('m')]); return { geometry: m.meshes.hold, map, normalMap, orm };
+  const [m, map, normalMap, orm] = await Promise.all([fetchModel(files['./assets/hold.bin']).then(readMeshes), tex('c', true), tex('n'), tex('m')]); return { geometry: m.meshes.hold, map, normalMap, orm };
 }
 export function createCabin(ctx, root) {
   const parts = [], col = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();

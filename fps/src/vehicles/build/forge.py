@@ -1,6 +1,6 @@
 """Shared helpers: parts are built twice (dense and light), the dense ones are baked onto the light ones and one atlas is painted from the baked maps.
 Game space throughout: Y up, front -Z, metres. Blender gets (-x, z, y)."""
-import bpy, bmesh, json, math, os, struct, time
+import bpy, bmesh, gzip, json, math, os, struct, time
 import numpy as np
 WORK = os.environ.get('WORK_DIR', '/tmp/blacktide-forge'); os.makedirs(WORK, exist_ok=True); T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:6.1f}]', *a, flush=True)
@@ -185,14 +185,14 @@ class Forge:
         key = np.concatenate([np.round(P * 20000), np.round(N * 60), np.round(U * 16384), part[:, None]], 1).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); return dict(pos=P[first], nrm=N[first], uv=U[first], part=part[first], idx=inv.ravel())
 def pad(b): return b + b'\0' * (-len(b) % 4)
 def write(path, meshes, meta=None):
-    """One binary: header length, JSON header, then per mesh u16 positions in its box, i8 normals, u16 uv, u16 indices."""
+    """One binary, gzipped: header length, JSON header, then per mesh u16 positions in its box, i8 normals, u16 uv, u16 indices."""
     H, D = {'meshes': {}, **(meta or {})}, b''
     for k, m in meshes.items():
         p = m['pos']; lo, hi = p.min(0), p.max(0); e = {'v': len(p), 'i': len(m['idx']), 'lo': lo.round(5).tolist(), 'hi': hi.round(5).tolist(), 'o': len(D)}
         D += pad(((p - lo) / np.maximum(hi - lo, 1e-9) * 65535).round().astype('<u2').tobytes()) + pad(np.column_stack([np.clip(m['nrm'] * 127, -127, 127).round(), np.zeros(len(p))]).astype('i1').tobytes()) + pad(np.clip(np.asarray(m['uv']) * 65535, 0, 65535).round().astype('<u2').tobytes()) + pad(m['idx'].astype('<u2').tobytes())
         if 'col' in m: e['c'] = 1; D += pad(np.column_stack([np.clip(m['col'], 0, 1) * 255, np.full(len(p), 255)]).round().astype('u1').tobytes())
         H['meshes'][k] = e
-    h = json.dumps(H).encode(); h = h + b' ' * (-len(h) % 4); open(path, 'wb').write(struct.pack('<I', len(h)) + h + D); log(path.split('/')[-1], (len(D) + len(h)) // 1024, 'KB', {k: len(m['idx']) // 3 for k, m in meshes.items()})
+    h = json.dumps(H).encode(); h = h + b' ' * (-len(h) % 4); open(path, 'wb').write(gzip.compress(struct.pack('<I', len(h)) + h + D, 9, mtime=0)); log(path.split('/')[-1], (len(D) + len(h)) // 1024, 'KB', {k: len(m['idx']) // 3 for k, m in meshes.items()})
 def save(path, a, size, q=82, alpha=None):
     from PIL import Image
     a = np.clip(a, 0, 1); k = a.shape[0] // size; a = a.reshape(size, k, size, k, -1).mean((1, 3)) if k > 1 else a

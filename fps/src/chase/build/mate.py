@@ -25,8 +25,8 @@ os.makedirs(OUT, exist_ok=True); tmp = f'{WORK}/out'; os.makedirs(tmp, exist_ok=
 paint.OUT = tmp; paint.VAR[KIND] = WEAR; paint.run(KIND)
 d = pickle.load(open(f'{WORK}/{KIND}.pkl', 'rb')); keep = d['lods'][1:3]; d['lods'] = [d['lods'][0], None, *keep]; pack.OUT = tmp; one = pack.write; pack.write = lambda kd, lods, *a: one(kd, lods, *a) if kd.endswith('_s') else None; pack.pack.__globals__['write'] = pack.write; d['lods'] = [keep[0], None, *keep]; pickle.dump(d, open(f'{WORK}/{KIND}.pkl', 'wb')); pack.pack(KIND)
 from PIL import Image
-import struct
+import struct, gzip
 b = open(f'{tmp}/{KIND}_s.bin', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n]); j = json.dumps({'bones': [x['n'] for x in h['bones']], 'lods': h['lods'][:1]}, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
-open(f'{OUT}/mate.bin', 'wb').write(struct.pack('<I', len(j)) + j + b[4 + n:4 + n + h['lods'][1]['o']])
-for x, q in (('c', 82), ('n', 84), ('m', 80)): Image.open(f'{tmp}/{KIND}_{x}.webp').convert('RGB').save(f'{OUT}/mate_{x}.webp', quality=q, method=6)
+open(f'{OUT}/mate.bin', 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + b[4 + n:4 + n + h['lods'][1]['o']], 9, mtime=0))
+for x, q in (('c', 78), ('n', 72), ('m', 62)): Image.open(f'{tmp}/{KIND}_{x}.webp').convert('RGB').save(f'{OUT}/mate_{x}.webp', quality=q, method=6)
 print({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in os.listdir(OUT)}, 'KB')
