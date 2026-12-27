@@ -3,6 +3,7 @@ import { makeRng } from '../../core/rng.js';
 import { mat } from './geo.js';
 // Detail layers: 0 blasted anodise, 1 moulded polymer, 2 parkerised steel, 3 grip stipple, 4 rubber, 5 turned metal, 6 bead cerakote, 7 polished, 8 wound composite (cylindrical). wear 1 marks coated metal rubbed bare on every edge
 export const M = {
+  lower: mat(0x35332f, .52, .55, .85, 0),
   black: mat(0x272829, .355, .82, .75, 0), satin: mat(0x0b0c0d, .34, .5, 0, 0), graphite: mat(0x35373a, .42, .85, .8, 0), grey: mat(0x55595d, .5, .3, .7, 6, 0),
   tan: mat(0x8a7355, .56, .0, .85, 6), olive: mat(0x3a3e34, .58, 0, .8, 6), teal: mat(0x1d3a42, .5, .1, .8, 6), sand: mat(0x4b4740, .60, 0, .8, 6, 1), slate: mat(0x3d464c, .54, .1, .85, 6, 1),
   poly: mat(0x17181a, .70, 0, .3, 1), polyTan: mat(0x7a664b, .64, 0, .35, 1), polyGrey: mat(0x202326, .70, 0, .35, 1), grip: mat(0x161718, .74, 0, .25, 3), rubber: mat(0x0b0b0c, .93, 0, .1, 4),
@@ -58,7 +59,7 @@ const AO_GLSL = /* glsl */`
 #endif`;
 
 export function createGunMaterials() {
-  const shared = { tDetail: { value: detailArray() }, tGrunge: { value: grungeMap() } };
+  const shared = { tDetail: { value: detailArray() }, tGrunge: { value: grungeMap() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uWarmDir: { value: new THREE.Vector3(.5, .4, .77).normalize() }, uWarm: { value: new THREE.Color(.30, .18, .08) }, uCool: { value: new THREE.Color(.10, .14, .20) } };
   // one material per weapon part group; every instance shares the same program
   const make = (vol, o = {}) => {
     const u = { ...shared, tSdf: { value: vol.tex }, uSdfMin: { value: vol.min }, uSdfInv: { value: vol.inv }, uAO: { value: 1 }, uWear: { value: o.wear ?? 1 }, uDust: { value: o.dust ?? 1 }, uSeed: { value: o.seed ?? 0 }, uCamo: { value: new THREE.Color(o.camo ?? 0x2b2f33) }, uHeat: { value: 0 }, uSoot: { value: 0 } };
@@ -68,8 +69,8 @@ export function createGunMaterials() {
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aCol, aMat; varying vec4 vC, vMt; varying vec3 vRP, vRN; varying float vEdge;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvC = vec4(aCol.rgb * aCol.rgb, aCol.a); vMt = aMat; vRP = position; vRN = normal; vEdge = aEdge;`).replace('attribute vec4 aCol', 'attribute float aEdge; attribute vec4 aCol');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vC, vMt; varying vec3 vRP, vRN; varying float vEdge; uniform highp sampler2DArray tDetail; uniform sampler2D tGrunge; uniform float uAO, uWear, uDust, uSeed, uHeat, uSoot; uniform vec3 uCamo; uniform mat3 normalMatrix; ${SDF_GLSL}
-float gR, gM, gAO; vec3 gN;`)
+varying vec4 vC, vMt; varying vec3 vRP, vRN; varying float vEdge; uniform highp sampler2DArray tDetail; uniform sampler2D tGrunge; uniform float uAO, uWear, uDust, uSeed, uHeat, uSoot; uniform vec3 uCamo, uUp, uWarmDir, uWarm, uCool; uniform mat3 normalMatrix; ${SDF_GLSL}
+float gR, gM, gAO, gF0; vec3 gN;`)
         .replace('#include <map_fragment>', /* glsl */`
   vec3 rn = normalize(vRN), an = abs(rn); int ax = an.x > an.y ? (an.x > an.z ? 0 : 2) : (an.y > an.z ? 1 : 2);
   vec3 T = ax == 0 ? vec3(0., 0., 1.) : ax == 1 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = ax == 0 ? vec3(0., 1., 0.) : ax == 1 ? vec3(1., 0., 0.) : vec3(0., 1., 0.);
@@ -88,6 +89,9 @@ float gR, gM, gAO; vec3 gN;`)
   float bare = clamp(max(edge * .5, chip * .85) + scr * .45, 0., 1.); bool painted = layer == 6., plastic = layer == 1. || layer == 3. || layer == 4. || layer == 8.;
   vec3 under = plastic ? base * 1.7 + .012 : painted ? mix(vec3(.10, .105, .11), vec3(.42), smoothstep(.55, .9, bare)) : mix(base * 1.9, vec3(.36, .355, .35), .5);
   base = mix(base, under, bare * (plastic ? .55 : .85)); metal = mix(metal, plastic ? 0. : 1., bare * .9); rough = mix(rough, plastic ? rough - .12 : .34, bare * .7);
+  // every machined lip keeps a thin paler line, so plates part from each other even in shade
+  { float lip = smoothstep(.2, .85, vEdge) * smoothstep(.30, .62, convex) * (1. - bare) * smoothstep(.0, .4, vMt.b); base = mix(base, plastic ? base * 1.35 + .006 : base * 1.5 + mix(vec3(.030), vec3(.17, .165, .155), smoothstep(.42, .62, n1 * .6 + gr.r * .4) * wear), lip * (.55 + .45 * gr.r)); rough = mix(rough, rough * .82, lip); }
+  gF0 = mix(plastic ? .028 : metal > .87 ? .30 : .13, .55, bare * (plastic ? .1 : .8));
   // dust settles in recesses, grease burnishes handled areas
   float dust = .6 * uDust * clamp(cav * 1.3 - .42, 0., 1.) * smoothstep(.35, .8, gr.r + det.b * .15) * .42 + uDust * smoothstep(.62, .95, gr.r) * .06; dust *= (1. - bare) * smoothstep(0., .12, vMt.b); base = mix(base, vec3(.13, .112, .088), dust * .75); metal *= 1. - dust * .9; rough = mix(rough, .92, dust);
   rough += (det.a - .5) * (plastic ? .14 : .08) + (gr.r - .5) * .14 + (gr2.r - .5) * .08; rough = mix(rough, rough * .72, gr.b * .55 * (1. - dust)); { vec3 fw = fwidth(rn); rough = sqrt(rough * rough + min(.12, dot(fw, fw) * .5)); } gR = clamp(rough, plastic ? .3 : .16, 1.); gM = clamp(metal, 0., 1.);
@@ -99,6 +103,11 @@ float gR, gM, gAO; vec3 gN;`)
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (plastic) { float sk = layer == 4. ? .35 : .55; material.specularColor *= sk; material.specularColorBlended *= sk; material.specularF90 *= .7; }')
         // The muzzle flash stands a hand's width from the receiver when aimed: close point light is held to a glint and loses most of its orange, or dark metal turns to copper.
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', '$& { float fl = dot(directLight.color, vec3(.2126, .7152, .0722)); directLight.color = mix(vec3(fl), directLight.color, .62) * (.22 / (.22 + fl)); }'))
+        // Two broad reflections of the place: sky from above, the nearest lamps from their side. Satin aluminium spreads them, steel tightens them, polymer barely answers.
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  { vec3 rv = reflect(-geometryViewDir, normal); float gl = 1. - gR, nv = saturate(dot(normal, geometryViewDir)), fr = gF0 + (1. - gF0) * pow(1. - nv, 5.) * .5 * gl; float up_ = dot(rv, uUp);
+    vec3 sky = uCool * smoothstep(.05, .95, up_) * 1.15, lamp = uWarm * (pow(saturate(dot(rv, uWarmDir) * .5 + .5), mix(3., 26., gl * gl)) + .23 * exp(-pow((up_ + .08) * mix(1.8, 3.4, gl), 2.)) + .10 * smoothstep(-.1, -.9, up_));
+    reflectedLight.indirectSpecular += (sky + lamp) * fr * (.45 + .9 * gl); }`)
         .replace('#include <aomap_fragment>', AO_GLSL);
     }; return m;
   };

@@ -21,7 +21,7 @@ export async function createEnemies(ctx) {
   function body(kind) {
     const b = pool[kind].pop(); if (b) { b.rig.reset(); return b; } const md = models[kind], rig = new Rig(md.shared), root = new THREE.Group(); root.name = `enemy_${kind}`;
     const g = md.geometry, m = new THREE.SkinnedMesh(g, md.material), n = md.lods.length, { uFade: uni, uDye, uDye2 } = md.material.userData.uni, use = (k) => { const l = md.lods[Math.max(0, n - k)]; g.setDrawRange(l.start, l.count); }; m.name = `enemy_${kind}`; m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.userData.lod = 4;
-    m.onBeforeRender = () => { use(m.userData.lod); uni.value = root.userData.fade; uDye.value.fromArray(DYE[root.userData.dye % 6]); uDye2.value.fromArray(DYE2[root.userData.dye % 4]); md.material.uniformsNeedUpdate = true; };
+    m.onBeforeRender = () => { use(m.userData.lod); uni.value = root.userData.fade; uDye.value.fromArray(DYE[(root.userData.dye | 0) % 6]); uDye2.value.fromArray(DYE2[(root.userData.dye | 0) % 4]); md.material.uniformsNeedUpdate = true; };
     m.onAfterRender = () => { uni.value = 1; uDye.value.set(1, 1, 1); uDye2.value.set(1, 1, 1); };   // other modules draw with copies of this material m.onBeforeShadow = (...a) => { THREE.Object3D.prototype.onBeforeShadow.apply(m, a); use(SHADOW[ctx.settings.quality] || 2); };
     return { rig, root, mesh: m };
   }
