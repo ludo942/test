@@ -64,7 +64,7 @@ export const SUN_PCF_GLSL = /* glsl */`
 
 const C = THREE.ShaderChunk;
 C.common += '\nuniform highp vec2 btCover;\n#ifdef BT_BODY\nvarying float btTall;\nvarying vec2 btBeside;\nfloat btDim = 1.0;\n#endif\n';
-C.uv_pars_fragment += '\nvec4 btTexel( sampler2D s, vec2 u ) { return texture( s, u, -1.0 ); }\nvec4 btTexel( sampler2D s, vec2 u, float b ) { return texture( s, u, b ); }\n#undef texture2D\n#define texture2D btTexel\n'; // one mip finer: the picture is drawn below screen size and averaged over frames, and at the plain level leaves, joints and paving average to flat patches
+C.uv_pars_fragment += '\nvec4 btTexel( sampler2D s, vec2 u ) { return texture( s, u, -0.5 ); }\nvec4 btTexel( sampler2D s, vec2 u, float b ) { return texture( s, u, b ); }\n#undef texture2D\n#define texture2D btTexel\n'; // half a mip finer: the picture is drawn below screen size and averaged over frames, and at the plain level leaves, joints and paving average to flat patches
 C.begin_vertex += '\n#ifdef BT_BODY\nbtTall = position.y;\n#endif\n'; // height in the bind pose
 // What stands left and right of a soldier in the last frame, at his chest and at his knees: x = how bright it is on screen, y = the same in scene units.
 C.uv_pars_vertex += '\n#ifdef BT_BODY\nuniform sampler2D btHistory, btExposure; uniform mat4 btHistoryVP; uniform vec4 btHistorySize;\n#endif\n';
