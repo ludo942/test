@@ -165,7 +165,7 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
         vec3 ln = normalize( mat3( btWorld ) * transformNormalByInverseViewMatrix( normalize( vNormal ), viewMatrix ) ), ld = btD / max( length( btD ), 1e-3 ); float e = 1.0 - clamp( dot( normalize( vNormal ), geometryViewDir ), 0.0, 1.0 ); // the smooth normal: folds and pouches stay out of it
         // One side to the lamp, one away from it. Without a lamp near by the light leans in from above and one side.
         vec3 eye = mat3( btWorld ) * transformDirectionByInverseViewMatrix( normalize( vViewPosition ), viewMatrix ), to = btD * 3.0 + vec3( 0.42, 0.55, 0.30 ) * ( 1.0 - 0.7 * smoothstep( 0.05, 0.35, length( btD ) ) ); to -= eye * dot( to, eye ) * 0.85; // a lamp straight ahead or behind would light the man evenly: most of that part is dropped, so one flank catches it
-        float side = smoothstep( -0.25, 0.60, dot( normalize( ln + 0.7 * btN ), normalize( to + 1e-4 ) ) );
+        float side = smoothstep( -0.75, 1.0, dot( normalize( ln + mix( 0.7, 0.2, smoothstep( 3.0, 8.0, away ) ) * btN ), normalize( to + 1e-4 ) ) ); // a wide edge: a steep one draws every crease as a stain
         iblIrradiance += btCount.w * high * ( 1.0 - 0.75 * far * dark ) * mix( vec3( 2.8, 2.8, 2.9 ), mix( vec3( 54.0, 42.0, 27.0 ), warm * 74.0, pool ), side );
         totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, away ) ) * high;
         #ifdef BT_BODY // With distance the whole body steps away from the brightness beside it: darker than a lit front, lighter than a dark street. Never its lines.
