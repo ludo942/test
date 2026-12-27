@@ -2,7 +2,8 @@ import { h, text, show, flag, clamp, lerp, inOut, Tween } from './anim.js';
 import { t, num, clock, className, onLang, has, LANGUAGES } from './strings.js';
 import { colors, PALETTES, isSecondary } from './settings.js';
 import { icon, weaponSvg, mark } from './icons.js';
-import { drawPlan, zoneColor } from './radar.js';
+import { RAMP, SEG, START, STOP, TUNNEL } from '../chase/road.js';
+import { drawPlan, drawRoute, zoneColor } from './radar.js';
 import { WEAPONS } from '../weapons/defs.js';
 import { MODES, DIFFICULTY } from '../game/modes.js';
 
@@ -55,7 +56,8 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
       const s = h('section.pause', h('h2', t('pause.title')), h('p.sub', `${t(`mode.${m.mode}`)}, ${t(`diff.${m.difficulty.id}`)}`),
         drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))], d), muteBtn(),
         h('div.pl', cv, h('div.pl-s', stat('end.score', num(m.score)), stat('end.kills', num(m.kills)), stat('end.acc', pct(m.accuracy)), stat('end.deaths', num(m.deaths)))), foot(nav(), ok(), [t('k.esc'), t('pause.resume'), () => actions.resume()]));
-      after(() => drawPlan(cv, chart(), (g, at, r, k) => { const p = ctx.player, [x, y] = at(p.position.x, p.position.z); if (m.zone) { const [a, b] = at(m.zone.position.x, m.zone.position.z); g.strokeStyle = zoneColor(m.zone.state); g.lineWidth = 2 * r; g.beginPath(); g.arc(a, b, m.zone.radius * k, 0, 7); g.stroke(); } g.save(); g.translate(x, y); g.rotate(-p.yaw); g.fillStyle = colors.friend; g.beginPath(); g.moveTo(0, -9 * r); g.lineTo(6.5 * r, 7 * r); g.lineTo(0, 3 * r); g.lineTo(-6.5 * r, 7 * r); g.fill(); g.restore(); }));
+      if (ctx.chase?.active) after(() => { const k = (s) => (s - START) / (STOP - START); drawRoute(cv, k(ctx.chase.van.s), TUNNEL.map((i) => k(i * SEG)), k(RAMP * SEG)); });
+      else after(() => drawPlan(cv, chart(), (g, at, r, k) => { const p = ctx.player, [x, y] = at(p.position.x, p.position.z); if (m.zone) { const [a, b] = at(m.zone.position.x, m.zone.position.z); g.strokeStyle = zoneColor(m.zone.state); g.lineWidth = 2 * r; g.beginPath(); g.arc(a, b, m.zone.radius * k, 0, 7); g.stroke(); } g.save(); g.translate(x, y); g.rotate(-p.yaw); g.fillStyle = colors.friend; g.beginPath(); g.moveTo(0, -9 * r); g.lineTo(6.5 * r, 7 * r); g.lineTo(0, 3 * r); g.lineTo(-6.5 * r, 7 * r); g.fill(); g.restore(); }));
       return s;
     },
     play() {

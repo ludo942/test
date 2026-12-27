@@ -6,7 +6,7 @@
 | Body under the enemy soldiers (`src/enemies/assets/*.bin`): base mesh and macro targets | MakeHuman, github.com/makehumancommunity/makehuman | CC0 1.0 (exported data and assets) |
 | Bone positions and skin weights of the enemy soldiers | MPFB2, github.com/makehumancommunity/mpfb2 (`rigs/standard/*mixamo*.json`) | CC0 1.0 (data files) |
 | `src/ui/fonts/saira-var.woff2` | Saira, npm package `@fontsource-variable/saira` | SIL OFL 1.1, Copyright 2020 The Saira Project Authors (text in `src/ui/fonts/OFL.txt`) |
-| `src/ui/fonts/big-shoulders-stencil-800.woff2` | Big Shoulders Stencil, npm package `@fontsource/big-shoulders-stencil` | SIL OFL 1.1, Copyright 2019 The Big Shoulders Project Authors (same file) |
+| `src/ui/fonts/big-shoulders-stencil-800.woff2` | Big Shoulders Stencil, npm package `@fontsource/big-shoulders-stencil` | SIL OFL 1.1, Copyright 2019 The Big Shoulders Project Authors (same file). Modified: the capital L is drawn without its stencil bridge, because "LE" read as "I.E" |
 | Body, bones and skin weights under the companion (`src/chase/assets/mate.*`), built with the enemy soldiers' tools by `src/chase/build/mate.py` | MakeHuman and MPFB2, as above | CC0 1.0 |
 | Surface detail in the van interior atlas (`src/chase/assets/hold_c.webp`): brightness of the 1k scans `plywood`, `metal_plate_02`, `hessian_230` | Poly Haven, polyhaven.com | CC0 1.0 |
 | `public/assets/textures/road_*` | Built by `src/materials/build/scans.py` from Poly Haven `asphalt_02` (Rob Tuytel) | CC0 1.0, polyhaven.com |

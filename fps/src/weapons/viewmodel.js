@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createGunMaterials } from './models/materials.js';
+import { createPlace } from './place.js';
 import { buildVolume } from './models/volume.js';
 import { buildDecals } from './models/decals.js';
 import { reflexGlass, scopeGlass, objectiveGlass } from './models/glass.js';
@@ -19,7 +20,7 @@ const MOD = import.meta.glob('./models/{marten,swift,heron,pelican}.js', { eager
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'viewmodel'; ctx.viewScene.add(root); root.add(rig);
-  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' && !ctx.pipeline.rich.textures ? 512 : 1024), guns = {}, inv = new Matrix4(), low = ctx.settings.quality === 'low'; if (low) { hands.geo = coarsen(hands.geo, .003); hands.sleeveGeo = coarsen(hands.sleeveGeo, .003); }
+  const base = (import.meta.env?.BASE_URL || './') + 'assets/models/'; const mats = createGunMaterials(), place = createPlace(ctx, mats.shared), hands = await loadHand(`${base}hand.glb`, `${base}sleeve.bin`, ctx.settings.quality === 'low' && !ctx.pipeline.rich.textures ? 512 : 1024), guns = {}, inv = new Matrix4(), low = ctx.settings.quality === 'low'; if (low) { hands.geo = coarsen(hands.geo, .003); hands.sleeveGeo = coarsen(hands.sleeveGeo, .003); }
   const empty = buildVolume([new THREE.BoxGeometry(.004, .004, .004).translate(0, 50, 0)]);
   const skin = clothMaterial(hands.tex, hands.cloth, empty, [38, 38]), cloth = clothMaterial(hands.sleeve, hands.cloth, empty, [26, 38]), sleeve = hands.sleeveGeo;
   const arm = (left) => { const h = new Hand(hands, skin, left); h.chain = CHAIN; const s = new THREE.Mesh(sleeve, cloth); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; const a = { h, s, m: new Matrix4(), pose: new Float32Array(21) }; h.group.matrixAutoUpdate = s.matrixAutoUpdate = false; root.add(h.group, s); return a; };
@@ -68,7 +69,7 @@ export async function createViewmodel(ctx) {
   function play(name, dur) { const A = gun.K.actions[name]; if (!A) return; act = { name, t: 0, dur: dur || A.dur, A, ev: 0, stage: 0 }; gun.spare.visible = false; }
   function turn(o, m) { const l = o.length(); return o.transformDirection(m).multiplyScalar(l); }
 
-  function update(dt, s = {}) {
+  function update(dt, s = {}) { place(dt);
     if (!(dt > 0)) return; time += dt; const K = gun.K, ads = s.ads || 0, speed = s.speed || 0, grounded = s.grounded !== false; lastAds = ads;
     const ammo = s.ammo ?? 1; if (act?.name.startsWith('reload') !== true) empty_ = ammo === 0;
     // weapon swap
