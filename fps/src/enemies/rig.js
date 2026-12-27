@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { gait } from './gait.js';
 // Procedural pose solver. Works on flat world-space position and quaternion arrays, so it costs no scene-graph traversal and hands over to the ragdoll without conversion.
-const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Vector3(1e-5, 1e-5, 1e-5);
+const V = () => new THREE.Vector3(), Qn = () => new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1), BIG = new THREE.Vector3(1, 1, 1), NONE = new THREE.Vector3(1e-5, 1e-5, 1e-5);
 const a = V(), b = V(), c = V(), d = V(), e1 = V(), e2 = V(), e3 = V(), n = V(), pole = V(), t1 = V(), t2 = V(), q = Qn(), q2 = Qn(), q3 = Qn(), qh = Qn(), qc = Qn(), m = new THREE.Matrix4();
 export const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x)), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, ss = (l, h, x) => { x = clamp((x - l) / (h - l), 0, 1); return x * x * (3 - 2 * x); };
 const damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt));
@@ -27,13 +27,14 @@ export function prepare(model) {
   arms[1].grip = arms[1].preset({ Index: [.25, .55, .35], Middle: [1.05, 1.25, .7], Ring: [1.15, 1.3, .75], Pinky: [1.2, 1.3, .8] }, [.1, .35, .45]); arms[0].grip = arms[0].preset({ Index: [.75, .8, .4], Middle: [.85, .85, .45], Ring: [.95, .9, .45], Pinky: [1.0, .95, .5] }, [-.1, .2, .2]);
   arms[0].open = arms[0].preset({ Index: [.25, .3, .2], Middle: [.3, .35, .2], Ring: [.35, .4, .25], Pinky: [.4, .45, .3] }, [0, .1, .1]);
   arms.forEach((A) => { A.fist = A.preset({ Index: [.95, 1.1, .6], Middle: [1.0, 1.15, .65], Ring: [1.05, 1.2, .65], Pinky: [1.1, 1.2, .7] }, [0, .3, .4]); });
+  arms.forEach((A) => { A.limp = A.preset({ Index: [.3, .4, .25], Middle: [.4, .5, .3], Ring: [.5, .55, .35], Pinky: [.55, .6, .4] }, [0, .2, .2]); });
   const rests = legs.map((L) => L.rest);
   return { B, ix, H, off, pts, legs, arms, kind: model.kind, walk: gait('walk', rests, KEYS), run: gait('run', rests, KEYS), pocket: new THREE.Vector3(.098, 1.482, -.108).sub(H[ix.Spine2]), eye: new THREE.Vector3(.032, .09, -.09), handR: new THREE.Vector3(0, -.05, .012), order: ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map((x) => ix[x]) };
 }
 // How each kind carries itself when it is not firing: width and stagger of the feet, knee sink, lean, hip sway, and how the rifle hangs. port > 0 holds it across the chest.
 const STANCE = {
-  rifle: { width: 1.36, stag: .07, sink: .06, lean: .1, sway: .075, blade: -.2, low: [.42, -.7, .16], drop: .05, port: 0, head: [.22, -.03, .05] },
-  breach: { width: 1.62, stag: .1, sink: .105, lean: .17, sway: .02, blade: -.2, low: [.1, -.42, 0], drop: .035, port: 0, head: [0, -.08, -.04] },
+  rifle: { width: 1.36, stag: .07, sink: .06, lean: .1, sway: .075, blade: -.2, low: [.6, -.52, .2], drop: .07, port: .85, head: [.22, -.03, .05] },
+  breach: { width: 1.62, stag: .1, sink: .105, lean: .17, sway: .02, blade: -.2, low: [.55, -.4, .1], drop: .05, port: 0, head: [0, -.08, -.04] },
   marks: { width: 1.16, stag: -.06, sink: .03, lean: .01, sway: .1, blade: .12, low: [.5, -.5, .1], drop: .06, port: 1, head: [-.3, .02, -.07] },
 };
 // Vehicle seats, solved in the seat's frame: origin on the cushion under the pelvis, -Z towards the front of the vehicle, metres. hip: pelvis offset; turn, lean, roll: resting torso (roll > 0 tips towards -X);
@@ -54,7 +55,7 @@ export class Rig {
     this.skeleton = new THREE.Skeleton(this.bones, sh.H.map((h) => new THREE.Matrix4().makeTranslation(-h.x, -h.y, -h.z))); this.W = V(); this.R = Qn(); this.feet = [0, 1].map(() => ({ cur: V(), yaw: 0, err: V(), lock: false, step: -1, from: V(), fy: 0, lift: 0, q: Qn(), tq: Qn(), g: 0, to: V(), ty: 0, down: true })); this.chest = Spring(); this.head = Spring(); this.kick = Spring(); this.N = N; this.reset();
   }
   reset() {
-    Object.assign(this, { yaw: 0, aimYaw: 0, aimPitch: 0, crouch: 0, aim: 0, carry: 0, lean: 0, mv: 0, run: 0, th: 0, rev: false, phase: Math.random(), speed: 0, reload: -1, toss: -1, t: Math.random() * 9, stun: 0, knee: 0, tuck: 0, seat: null, slump: 0, steer: 0, gun: 1, hipY: 0, slack: 0, fresh: true, hurt: 0 });
+    Object.assign(this, { yaw: 0, aimYaw: 0, aimPitch: 0, crouch: 0, aim: 0, carry: 0, lean: 0, mv: 0, run: 0, th: 0, rev: false, phase: Math.random(), speed: 0, reload: -1, toss: -1, t: Math.random() * 9, stun: 0, knee: 0, tuck: 0, seat: null, slump: 0, steer: 0, gun: 1, gaze: null, gz: 0, big: 1, hipY: 0, slack: 0, fresh: true, hurt: 0 });
     const j = () => Math.random() * 2 - 1, st = STANCE[this.sh.kind] || STANCE.rifle; this.st = { ...st, width: st.width * (1 + .12 * j()), stag: st.stag + .04 * j(), sink: st.sink + .015 * j(), lean: st.lean + .03 * j(), sway: st.sway * (1 + .3 * j()), low: st.low.map((x, i) => x + [.12, .08, .06][i] * j()), side: Math.random() < .5 ? -1 : 1, head: st.head.map((x) => x + .08 * j()), shift: 5 + Math.random() * 5, glance: Math.random() * 9 }; this.wt = this.st.side; this.look = 0;
     this.bq = this.bp = undefined; (this.pos ||= V()).set(0, 0, 0); (this.vel ||= V()).set(0, 0, 0); for (const s of [this.chest, this.head, this.kick]) { s.x.set(0, 0, 0); s.v.set(0, 0, 0); }
   }
@@ -112,7 +113,8 @@ export class Rig {
     const lean = lerp(lerp(.06 + sty.lean, .22, aw) + cr * .1 + .38 * this.tuck * kneel, .13, cw) + .012 * breathe - .05 * this.hurt; euler(qc, wrap(this.aimYaw - this.yaw) * lerp(1, .25, cw) + this.yaw + blade + ch.y * .06, -lean + this.aimPitch * .45 * (1 - cw) + ch.x * .075, -this.lean * .3 + ch.z * .07 - .115 * wt * idle); qc.multiply(q);
     if (seat) { const sl = this.slump, out = Math.max(aw, seat.roll ? .55 : 0) * (1 - sl); euler(qc, clamp(wrap(this.aimYaw), -1.9, 1.9) * lerp(.15, seat.roll ? .5 : .72, aw) * (1 - sl) - .3 * aw * (seat.turn ? 0 : 1) + (seat.turn || 0) * out + ch.y * .06, -(seat.lean + .1 * aw * (seat.hands ? 0 : 1) + .5 * sl) + this.aimPitch * .4 * aw + ch.x * .075 + .012 * breathe, (seat.roll || 0) * out + ch.z * .07 + (seat.hands ? this.steer * -.1 : 0) + sl * .16 * wt); }
     const O = S.order; for (let k = 0; k < 3; k++) { const i = O[k]; Q[i].copy(Q[0]).slerp(qc, [.3, .66, 1][k]); this.fk(i); }
-    const hs = this.head.x; euler(q2, this.aimYaw + hs.y * .07 + (sty.head[0] + this.look) * idle, this.aimPitch * .85 * (1 - cw * .5) - .07 * aw + (sty.head[1] - .05) * idle - .12 * this.tuck + hs.x * .08 + ch.x * .03, -.17 * aw * (1 - cw) + hs.z * .07 - this.lean * .1 + sty.head[2] * idle); if (seat) { q2.slerp(q3.copy(Q[O[2]]), .25); if (this.slump) q2.slerp(q.copy(Q[O[2]]).multiply(q3.setFromAxisAngle(X, -.75)), this.slump); } Q[O[3]].copy(Q[O[2]]).slerp(q2, .5).multiply(q3.setFromAxisAngle(X, -.3 * aw - .12)); this.fk(O[3]); Q[O[4]].copy(q2); this.fk(O[4]);
+    this.gz = damp(this.gz, this.gaze == null ? 0 : 1 - .5 * cw, 6, dt); if (this.gaze != null) this.gy = clamp(wrap(this.gaze - this.aimYaw), -1.3, 1.3);   // an alert soldier keeps his eyes on the threat
+    const hs = this.head.x; euler(q2, this.aimYaw + hs.y * .07 + lerp((sty.head[0] + this.look) * idle, (this.gy || 0) * (1 - aw), this.gz), this.aimPitch * .85 * (1 - cw * .5) - .07 * aw + (sty.head[1] - .05) * idle - .12 * this.tuck + hs.x * .08 + ch.x * .03, -.17 * aw * (1 - cw) + hs.z * .07 - this.lean * .1 + sty.head[2] * idle); if (seat) { q2.slerp(q3.copy(Q[O[2]]), .25); if (this.slump) q2.slerp(q.copy(Q[O[2]]).multiply(q3.setFromAxisAngle(X, -.75)), this.slump); } Q[O[3]].copy(Q[O[2]]).slerp(q2, .5).multiply(q3.setFromAxisAngle(X, -.3 * aw - .12)); this.fk(O[3]); Q[O[4]].copy(q2); this.fk(O[4]);
     // ---- weapon: shouldered, low ready and port arms, each solved from the chest --------------------------------------------------------
     const C = O[2], kk = this.kick.x; t1.copy(S.pocket).applyQuaternion(Q[C]).add(P[C]); euler(this.R, this.aimYaw + kk.y * .05, this.aimPitch + kk.x * .055, .0); this.W.copy(t1).sub(a.copy(S.pts.butt).applyQuaternion(this.R)); a.set(0, 0, kk.z * .55).applyQuaternion(this.R); this.W.add(a); a.copy(S.eye).applyQuaternion(Q[O[4]]).add(P[O[4]]).sub(this.W); b.copy(S.pts.sight).applyQuaternion(this.R); a.sub(b); b.set(1, 0, 0).applyQuaternion(this.R); this.W.y += clamp(a.y - .012, 0, .085); this.W.addScaledVector(b, clamp(a.dot(b), -.035, 0));
     if (aw < 1) { euler(q, this.aimYaw + sty.low[0], sty.low[1] + this.aimPitch * .3 + .02 * breathe, sty.low[2]); b.copy(t1); b.y -= sty.drop + .02 + .008 * breathe; b.sub(a.copy(S.pts.butt).applyQuaternion(q)); this.W.lerp(b, 1 - aw); this.R.slerp(q, 1 - aw); }
@@ -156,9 +158,9 @@ export class Rig {
   }
   flush() {
     if (this.seat && this.bq) { for (let i = 0; i < this.N; i++) { this.P[i].applyQuaternion(this.bq).add(this.bp); this.Q[i].premultiply(this.bq); } this.W.applyQuaternion(this.bq).add(this.bp); this.R.premultiply(this.bq); }
-    for (let i = 0; i < this.N; i++) this.bones[i].matrixWorld.compose(this.P[i], this.Q[i], !this.gun && (i === this.sh.ix.weapon || i === this.sh.ix.mag) ? NONE : ONE); this.skeleton.update();
+    for (let i = 0; i < this.N; i++) this.bones[i].matrixWorld.compose(this.P[i], this.Q[i], i !== this.sh.ix.weapon && i !== this.sh.ix.mag ? ONE : this.gun ? BIG.setScalar(this.big) : NONE); this.skeleton.update();
   }
-  point(name, o) { return o.copy(this.sh.pts[name]).applyQuaternion(this.R).add(this.W); }
+  point(name, o) { return o.copy(this.sh.pts[name]).multiplyScalar(this.big).applyQuaternion(this.R).add(this.W); }
   forward(o) { return o.set(0, 0, -1).applyQuaternion(this.R); }
   local(i, x, y, z, o) { return o.set(x, y, z).applyQuaternion(this.Q[i]).add(this.P[i]); }
 }

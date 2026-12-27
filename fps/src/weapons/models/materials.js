@@ -97,6 +97,8 @@ float gR, gM, gAO; vec3 gN;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;').replace('#include <normal_fragment_maps>', 'normal = gN;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .16, .02) * uHeat * uHeat * (layer == 5. ? smoothstep(.16, .42, -vRP.z) : 0.);')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (plastic) { float sk = layer == 4. ? .35 : .55; material.specularColor *= sk; material.specularColorBlended *= sk; material.specularF90 *= .7; }')
+        // The muzzle flash stands a hand's width from the receiver when aimed: close point light is held to a glint and loses most of its orange, or dark metal turns to copper.
+        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', '$& { float fl = dot(directLight.color, vec3(.2126, .7152, .0722)); directLight.color = mix(vec3(fl), directLight.color, .62) * (.22 / (.22 + fl)); }'))
         .replace('#include <aomap_fragment>', AO_GLSL);
     }; return m;
   };

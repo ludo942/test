@@ -6,7 +6,7 @@ import { reflexGlass, scopeGlass, objectiveGlass } from './models/glass.js';
 import { loadHand, Hand, clothMaterial, CHAIN } from './models/hand.js';
 import { buildWatch, buildGrenade, buildC4, buildDetonator } from './models/props.js';
 import kestrel from './models/kestrel.js';
-import { RIGS, HELD } from './viewmodel-rigs.js';
+import { RIGS, HELD, phoneFrame } from './viewmodel-rigs.js';
 import GRIPS from './viewmodel-grips.js';
 import { Spring, sampleTrack, wrist, solveGrip, smooth, smoother, clamp01, damp } from './viewmodel-anim.js';
 
@@ -45,6 +45,7 @@ export async function createViewmodel(ctx) {
   const P = new Vector3(), E = new Euler(0, 0, 0, 'YXZ'), Q = new Quaternion(), GM = new Matrix4(), GI = new Matrix4(), t3 = new Float32Array(6), v = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), s1 = new Vector3(), m1 = new Matrix4(), m2 = new Matrix4(), m3 = new Matrix4(), IDM = new Matrix4(), pA = new Float32Array(21), grab = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3(), one = [0];
   const show = (g) => { for (const k in guns) guns[k].group.visible = guns[k] === g; gun = g; for (const m of [skin, cloth]) { m.userData.u.tSdf.value = g.vol.tex; m.userData.u.uSdfMin.value = g.vol.min; m.userData.u.uSdfInv.value = g.vol.inv; } act = null; boltT = 9; dirty = 1; };
   const add = (k, a) => { P.x += a[0] * k; P.y += a[1] * k; P.z += a[2] * k; E.x += a[3] * k; E.y += a[4] * k; E.z += a[5] * k; };
+  const phone = [0, 0, 0, 0, 0, 0, 0, 0];
   const mixM = (out, a, b, k) => { a.decompose(v, q1, s1); b.decompose(v2, q2, s1); return out.compose(v.lerp(v2, k), q1.slerp(q2, k), s1.set(1, 1, 1)); };
 
   const vm = {
@@ -84,7 +85,7 @@ export async function createViewmodel(ctx) {
     for (let n = Math.ceil(dt * 240), h = dt / n; n > 0; n--) { sway.step(h); kick.step(h); jolt.step(h); }
 
     // base pose
-    const e = smooth(ads); P.set(...K.hip.p).lerp(gun.ads, e); E.set(K.hip.r[0] * (1 - e), K.hip.r[1] * (1 - e), K.hip.r[2] * (1 - e)); const arc = Math.sin(Math.PI * e); P.y -= arc * .010; P.z += arc * .012; E.z -= arc * .10; E.x += arc * .03; if (K.single && ctx.input?.useTouch) { P.x += .030 * (1 - e); P.y -= .020 * (1 - e); }   // off the thumb-side HUD on phones
+    const e = smooth(ads); P.set(...K.hip.p).lerp(gun.ads, e); E.set(K.hip.r[0] * (1 - e), K.hip.r[1] * (1 - e), K.hip.r[2] * (1 - e)); const arc = Math.sin(Math.PI * e); P.y -= arc * .010; P.z += arc * .012; E.z -= arc * .10; E.x += arc * .03; if (ctx.input?.useTouch) { const T = phoneFrame(gun.id, ctx.viewCamera.aspect, phone), h = 1 - e, in_ = act && /^(reload|inspect)/.test(act.name) ? 1 - smooth(clamp01(Math.min(at / .14, (1 - at) / .16))) : 1; P.x += T[0] * h * in_; P.y += T[1] * h * (.4 + .6 * in_); P.z += T[2] * h + T[5] * e; E.y += T[3] * h * in_; E.x += T[4] * h * in_; }   // a reload is staged in mid-screen already
     const live = 1 - (act ? .7 : 0); add(smoother(w.sprint) * (1 - w.tac), K.sprint); add(smoother(w.tac), K.tac); add(smoother(w.slide) * calm, K.slide); add(w.crouch * calm, [-.004, .006, .008, .01, .02, -.05]); add(w.air * calm, [.004, .010, .004, .05, 0, -.03]); add(smoother(w.mantle), K.mantle);
     // locomotion bob: figure of eight with a heel-strike accent
     const mv = clamp01(speed / 4.6) * (grounded ? 1 : .15), run = w.sprint; phase += dt * (speed > .1 ? MathUtils.lerp(5.2, 8.6, clamp01((speed - 2) / 5)) : 0); const bs = mv * (1 - .88 * ads) * live * (1 + run * 1.9), c = Math.cos(phase), sn = Math.sin(phase), s2 = Math.sin(phase * 2), st = Math.max(0, -Math.cos(phase * 2 + .5)) ** 3;
@@ -115,7 +116,7 @@ export async function createViewmodel(ctx) {
     // forearm leaves the wrist between the hand axis and the elbow line so the joint never folds
     { const an = Math.acos(MathUtils.clamp(Y.dot(v2), -1, 1)); Y.lerp(v2, an > .01 ? Math.min(.86, .72 / an) : 0).normalize(); } v3.copy(Y).applyQuaternion(q1.setFromRotationMatrix(a.m).invert()); a.h.bend(v3.x, v3.y, v3.z, .72); a.h.apply(a.pose); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); a.s.matrix.makeBasis(X, Y, Z).setPosition(v.x + Y.x * .009, v.y + Y.y * .009, v.z + Y.z * .009); a.s.matrixWorldNeedsUpdate = true;
   }
-  const frame = (k, out) => { if (k.cam) { out.compose(v.set(...k.cam), q1.setFromEuler(E.set(...k.rot, 'YXZ')), s1.set(1, 1, 1)); if (k.o) out.multiply(gun.G[k.o].m); return; } const g = gun.G[k.g]; m1.copy(g.m); if (k.p) { m1.elements[12] += k.p[0] * .001; m1.elements[13] += k.p[1] * .001; m1.elements[14] += k.p[2] * .001; } if (k.r) { m3.makeRotationFromEuler(E.set(...k.r, 'YXZ')); m1.multiply(m3); } out.multiplyMatrices(GM, m1); };
+  const frame = (k, out) => { if (k.cam) { out.compose(v.set(k.cam[0] + phone[6], k.cam[1], k.cam[2] + phone[7]), q1.setFromEuler(E.set(...k.rot, 'YXZ')), s1.set(1, 1, 1)); if (k.o) out.multiply(gun.G[k.o].m); return; } const g = gun.G[k.g]; m1.copy(g.m); if (k.p) { m1.elements[12] += k.p[0] * .001; m1.elements[13] += k.p[1] * .001; m1.elements[14] += k.p[2] * .001; } if (k.r) { m3.makeRotationFromEuler(E.set(...k.r, 'YXZ')); m1.multiply(m3); } out.multiplyMatrices(GM, m1); };
   function leftKeys(keys, t) {
     let k = 0; while (k < keys.length - 2 && t > keys[k + 1].t) k++; const a = keys[k], b = keys[k + 1], u = clamp01((t - a.t) / (b.t - a.t)), h = b.ease === 'in' ? u * u : b.ease === 'out' ? 1 - (1 - u) ** 2.4 : b.ease === 'lin' ? u : smooth(u); frame(a, m2); grab.copy(m2); frame(b, m2); mixM(L.m, grab, m2, h);
     if (b.arc) { const q = Math.sin(Math.PI * h); L.m.elements[12] += b.arc[0] * q; L.m.elements[13] += b.arc[1] * q; L.m.elements[14] += b.arc[2] * q; }
