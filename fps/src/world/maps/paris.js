@@ -10,6 +10,7 @@ import { car, CARS, carSolid } from '../kit/cars.js';
 import { parked, PARKED } from '../../vehicles/parked.js';
 import { createSight } from '../kit/sight.js';
 import { detailArt } from '../kit/detail.js';
+import { clutterArt, scenes, mirrorWater } from '../kit/clutter.js';
 import * as CF from '../kit/cafe.js';
 import * as CAST from '../kit/casters.js';
 import { applyVisibility, loadVisibility, visMeshes } from '../visibility.js';
@@ -29,7 +30,7 @@ function art({ c, R, reg, txt, wear }) {
   const serif = (s, x, y, size, col, max) => { c.fillStyle = col; c.font = `bold ${size}px Georgia, "Liberation Serif", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '3px'; c.fillText(s, x, y, max); c.letterSpacing = '0px'; };
   reg('price', .15, .11, 192, 140, (w, h) => { c.fillStyle = '#f2e8cf'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6a34'; c.lineWidth = w * .012; c.strokeRect(w * .05, h * .06, w * .9, h * .88); serif('FEUTRE', w / 2, h * .27, h * .2, '#3a2a1c', w * .8); serif('fait main', w / 2, h * .48, h * .13, '#7a5a34', w * .8); serif('95 €', w / 2, h * .75, h * .3, '#7e1f28', w * .8); });
   SIGNS.forEach((s, i) => reg('sg' + i, 2, .36, 420, 72, (w, h) => { serif(s, w / 2 + 1, h * .55 + 2, h * .62, 'rgba(0,0,0,.6)', w * .94); serif(s, w / 2, h * .55, h * .62, '#e2c377', w * .94); }));
-  CF.cafeArt({ c, R, reg, wear }); detailArt({ c, R, reg, txt });
+  CF.cafeArt({ c, R, reg, wear }); detailArt({ c, R, reg, txt }); clutterArt({ c, R, reg });
   reg('sgcafe', 4, .5, 640, 78, (w, h) => { serif('CAFÉ LE CORMORAN', w / 2, h * .56, h * .74, '#f0d48c', w * .96); });
   [['bast', 'PLACE DE LA', 'BASTILLE', '4'], ['riv', 'RUE DE', 'RIVOLI', '4'], ['sant', 'RUE', 'SAINT-ANTOINE', '4'], ['court', 'PASSAGE', 'DES TONNELIERS', '4']].forEach(([n, a, b, q]) => reg('st_' + n, .95, .55, 230, 134, (w, h) => { c.fillStyle = '#0d3b27'; c.fillRect(0, 0, w, h); c.fillStyle = '#10296b'; c.fillRect(9, 9, w - 18, h - 18); c.strokeStyle = 'rgba(240,240,232,.85)'; c.lineWidth = 2; c.strokeRect(11, 11, w - 22, h - 22); txt(q + 'e Arrt', w / 2, h * .2, h * .13, '#f1efe4', { weight: 'normal' }); txt(a, w / 2, h * .43, h * .2, '#f1efe4', { max: w * .8 }); txt(b, w / 2, h * .7, h * .29, '#f1efe4', { max: w * .84 }); }));
   reg('metro', 2.3, .5, 420, 92, (w, h) => { c.fillStyle = '#d9b45c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1d4a35'; c.lineWidth = 7; c.strokeRect(3, 3, w - 6, h - 6); c.save(); c.translate(w / 2, h * .56); c.scale(1.3, 1); serif('MÉTRO', 0, 0, h * .72, '#1d4a35', w * .7); c.restore(); });
@@ -103,12 +104,12 @@ function westBlock(b, K) {
   const X0 = -41, T = 18; // courtyard x -32..-17, z -7..8
   for (const [q, m] of [[[-31.2, -16.6, -7.2, 8.2], 'setts'], [[-25.2, -22.8, 8.2, 14], 'paving'], [[-30.7, -28.2, -20, -7.2], 'paving']]) { flat(b, m, q, 0); b.solid(q[1] - q[0], .4, q[3] - q[2], (q[0] + q[1]) / 2, -.4, (q[2] + q[3]) / 2, { walk: true }); }
   // porte-cochère, passage and the masses round the court
-  core(b, -40.4, -25.15, 8.45, 13.5, 0, T); core(b, -22.85, -17.2, 8.45, 13.5, 0, T); core(b, -25.15, -22.85, 8.45, 13.5, 3.9, T); core(b, -40.4, -31.5, -7.4, 8, 0, T); core(b, -40.4, -30.6, -19.5, -7.45, 0, T); core(b, -28.3, -23.4, -19.5, -7.45, 0, T); core(b, -30.6, -28.3, -19.5, -7.45, 3.6, T); core(b, -23.4, -18.6, -9.4, -7.45, 0, T); core(b, -23.4, -21, -13.6, -9.4, 0, T); core(b, -18.6, -16.6, -8.6, -7.45, 0, T); core(b, -16.55, -7.5, -2.6, 2.5, 0, T); core(b, -16.55, -14, -6.6, -2.6, 0, T); core(b, -14, -10.6, -4.6, -2.6, 0, T);
+  core(b, -40.4, -25.15, 8.45, 13.5, 0, T); core(b, -22.85, -17.2, 8.45, 13.5, 0, T); core(b, -25.15, -22.85, 8.45, 13.5, 3.9, T); core(b, -40.4, -31.5, -7.4, 8, 0, T); core(b, -40.4, -30.6, -19.5, -7.45, 0, T); core(b, -28.3, -24.95, -19.5, -7.45, 0, T); core(b, -24.95, -23.4, -19.5, -10.15, 0, T); core(b, -23.4, -23.05, -13.6, -10.15, 0, T); core(b, -24.95, -23.05, -10.15, -7.45, 3.2, T); core(b, -30.6, -28.3, -19.5, -7.45, 3.6, T); core(b, -23.05, -18.6, -9.4, -7.45, 0, T); core(b, -23.05, -21, -13.6, -9.4, 0, T); core(b, -18.6, -16.6, -8.6, -7.45, 0, T); core(b, -16.55, -7.5, -2.6, 2.5, 0, T); core(b, -16.55, -14, -6.6, -2.6, 0, T); core(b, -14, -10.6, -4.6, -2.6, 0, T);
   // court elevations
   facades(b, K, [[-17, -7], [-17, 8], [-31, 8], [-31, -7], [-17, -7]], [
     { bays: 6, seed: 11, lit: .4, open: (i, f) => f === 0 && i === 4 ? door : f === 1 && i === 5 ? { w: 1.2, y0: 0, y1: 2.5 } : null },
     { bays: 5, seed: 12, lit: .25, open: (i, f) => f === 0 && i === 2 ? { ...gate, y1: 2.9 } : null }, { bays: 6, seed: 13, lit: .3 },
-    { bays: 5, seed: 14, lit: .3, open: (i, f) => f === 0 && i === 0 ? { ...gate, y1: 2.9 } : null }].map((s) => ({ floors: [4.2, 3.4, 3.5, 3.2], ground: 'plain', noBalc: true, ...s, roof: false })), true);
+    { bays: 5, seed: 14, lit: .3, open: (i, f) => f ? null : i === 0 ? { ...gate, y1: 2.9 } : i === 2 ? { w: 1.36, y0: 0, y1: 3 } : null }].map((s) => ({ floors: [4.2, 3.4, 3.5, 3.2], ground: 'plain', noBalc: true, ...s, roof: false })), true);
   for (const [x0, x1, z0, z1] of [[-25.15, -22.85, 8, 14], [-30.6, -28.3, -20, -7]]) { K.lantern(b, (x0 + x1) / 2, 2.9, (z0 + z1) / 2, .5); K.lamp([(x0 + x1) / 2, 2.7, (z0 + z1) / 2], 0xffb060, 12, 8, 'lantern'); b.noShadow(() => b.plane('wall_white', x1 - x0, z1 - z0, [(x0 + x1) / 2, 3.58, (z0 + z1) / 2], { rx: HP })); for (const s of [-1, 1]) b.box(PL, [.03, 3.6, z1 - z0 - .8], [s < 0 ? x0 + .01 : x1 - .01, 0, (z0 + z1) / 2], { c: 0, uv: 'world' }); }
   // stair hall z 2.5..6.2 and the flight z 6.2..7.8
   slab(b, -16.7, -6.9, 2.5, 7.9, 0, 'paving', .3); 
@@ -252,6 +253,7 @@ function dress(b, K) {
   // builders' hoardings break the long view under the arcade
   for (const [x, z] of [[-23.8, 32.7], [25.4, 32.7]]) { b.box('pallet_wood', [2.6, 2.6, .06], [x, 0, 30.98], { c: 0 }); for (const s of [-1, 1]) { b.box('pallet_wood', [.06, 2.6, 3.4], [x + s * 1.3, 0, z], { c: 0 }); } b.solid(2.7, 2.6, 3.5, x, 0, z, { surf: 'wood', cover: true }); A.put(b, 'poster3', [x - 1.336, 1.4, 32.2], { ry: -HP }); A.put(b, 'poster0', [x + 1.336, 1.4, 32.2], { ry: HP }); }
   for (const [x, z, y, s] of [[-28.6, 6.4, 0, 1], [-19.2, -5.6, 0, 1.1], [-20.4, -5.9, 0, .8], [30.6, 32.9, 0, 1], [-34.8, 33.2, 0, 1.1], [-42.6, -17.4, 0, .9]]) { const r = b.rng() * .6; b.blob(x, y, z, 1.4 * s, 1.3 * s, .65, r); b.cast(() => crate(b, A, x, y, z, r, [1.1 * s, s, s]), () => b.at(x, y, z, r, () => CAST.crate(b, 1.1 * s, s, s))); }
+  scenes(b, K, ROAD);
 }
 // Vehicles left at the kerb, drawn by parked(); solids, contact and stand-in shadows are built with the street.
 const PARK = [['hatch', -36.4, 25.9, HP + .04, 0x6b1a1c], ['hatch', -30, 18.2, HP, 0x8d8f8c], ['van', -20.4, 22.6, .5, 0xa6a69c], ['hatch', 16.8, 18.1, -HP, 0x1f3c5c], ['hatch', 27.6, 24.2, 1.2, 0x20262a], ['hatch', -13.6, -12.6, 2.36, 0x4a4438], ['hatch', 16.2, -30.6, .3, 0x8a6a1e], ['van', -31.4, -26.4, 1.15, 0x39505a], ['hatch', -44.6, -4.4, .06, 0x8d8f8c], ['van', 36.6, 8.6, -.1, 0xa6a69c], ['hatch', -3.2, 4.4, .3, 0x8d8f8c], ['hatch', 8.4, -43.4, 1.9, 0x20262a],
@@ -275,7 +277,7 @@ function skyline(b) {
 export async function createMap(ctx) {
   const { scene, physics, materials } = ctx, root = new THREE.Group(); root.name = 'level'; scene.add(root); const low = ctx.settings?.quality === 'low', W = createWindows(low), R = makeRng(77), basic = (n, hex, k) => { const m = new THREE.MeshBasicMaterial({ name: 'world_' + n }); m.color.setHex(hex).multiplyScalar(k); return m; };
   const own = { mosaic: S.cementTile(low), ...CF.cafeMaterials(low), windows: W.windows, iron: W.iron, display_v: W.display_v, shoproom: W.shoproom, shopglass: W.shopglass, leaves: S.leafMaterial(low, R), gilt: new THREE.MeshStandardMaterial({ name: 'world_gilt', color: 0xd09a3a, roughness: .3, metalness: 1, emissive: 0x3a2406, emissiveIntensity: .6 }), lamp_window: basic('lamp_window', 0xffb060, 1.1), lamp_dim: basic('lamp_dim', 0x9a7a58, .5) };
-  Object.assign(own, { kerb: materials.get('paving'), trunk: materials.get('bark'), yard: materials.get('road'), asphalt: materials.get('road', { wet: 0 }), puddle: Object.assign(materials.get('road', { wet: 1.35, damp: 0 }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), leaves_dark: materials.get('awning_green') });
+  Object.assign(own, { kerb: materials.get('paving'), trunk: materials.get('bark'), yard: materials.get('road'), asphalt: materials.get('road', { wet: 0 }), puddle: Object.assign(mirrorWater(materials.get('road', { wet: 1.35, damp: 0 })), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), leaves_dark: materials.get('awning_green') });
   const K = createKit(ctx, { art, own, skip: /^(l_|c_|s_|ship|screen|g_b|chalk)/ }); K_ = K; const lamps = []; Object.assign(K, W, { lantern: S.lantern, lamp(p, color, intensity, range, kind, b) { const v = new THREE.Vector3(...p); if (b) v.applyMatrix4(b.mat); lamps.push({ position: v, color, intensity, range, kind, glow: /post|lantern|kiosk|sign/.test(kind) }); } });
   if (low) { const c = new THREE.Color(), lin = (hex, k) => { c.setHex(hex); return [c.r, c.g, c.b].map((v) => Math.round(Math.min(1, v * k / 9) * 255)); }; Object.assign(K.alias, { lamp_window: ['lamp_v', lin(0xffb060, 1.1)], lamp_dim: ['lamp_v', lin(0x9a7a58, .5)], leaves_dark: K.alias.awning_green, kerb: ['paving']}); }
   const b = new Builder(12, { alias: K.alias, proxy: low });
