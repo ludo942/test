@@ -5,4 +5,6 @@ export const pass = (fragmentShader, uniforms = {}, defines = {}, extra = {}) =>
   vertexShader: 'out vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
   fragmentShader: `in vec2 vUv; layout(location = 0) out vec4 o;\n${fragmentShader}` });
 export function blit(renderer, material, target) { mesh.material = material; const a = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.autoClear = a; }
+// The same triangle for drawing inside another scene, before everything else in it.
+export const screen = new THREE.Mesh(geo); screen.frustumCulled = false; screen.renderOrder = -1e9; screen.name = 'backdrop';
 export const target = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...o });

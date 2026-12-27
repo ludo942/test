@@ -281,7 +281,7 @@ def gaiter(k, seed=1, big=1., m='knit'):
     k.add('gaiter', {'Neck': .45, 'Spine2': .55}, mk)
 
 # ---- street clothes: jacket skirt, hoods, beanie, armbands ---------------------------------------------------------------
-def skirt(k, S, m='plain', z0=.895, seed=1):
+def skirt(k, S, m='plain', z0=.895, seed=1, ease=0):
     A = np.linspace(0, 2 * np.pi, 145)[:-1]; Zs = np.linspace(1.125, z0, 12); R_ = np.zeros((12, 144)); c = np.array([0, -.03, 0])
     for i, z in enumerate(Zs):
         for j, a in enumerate(A): d = np.array([math.sin(a), -math.cos(a), 0]); h, _ = S['torso'].ray(c + d * .45 + [0, 0, z], -d); R_[i, j] = np.linalg.norm((h - c)[:2]) if h is not None else .15
@@ -292,7 +292,7 @@ def skirt(k, S, m='plain', z0=.895, seed=1):
         nv = 90 if hi else 12
         def fn(U, Vv):
             per = Vv * 2; out = per <= 1; v = np.where(out, per, 2 - per); r = map_coordinates(R_, [v * 11, (U * 144) % 144], order=1, mode='grid-wrap') if False else map_coordinates(np.concatenate([R_, R_[:, :1]], 1), [v * 11, (U % 1) * 144], order=1)
-            a = U * 2 * np.pi; z = Zs[0] + (z0 - Zs[0]) * v; r = r + .009 + .013 * np.sin(np.pi * np.minimum(v / .86, 1)) - .001 * v - np.where(out, 0, .005); d = np.column_stack([np.sin(a), -np.cos(a), 0 * a]); P = c + d * r[:, None]; P[:, 2] = z - .018 * v * (d[:, 1] > 0) * d[:, 1]
+            a = U * 2 * np.pi; z = Zs[0] + (z0 - Zs[0]) * v; r = r + .009 + ease * np.minimum(1, v * 3) + .013 * np.sin(np.pi * np.minimum(v / .86, 1)) - .001 * v - np.where(out, 0, .005); d = np.column_stack([np.sin(a), -np.cos(a), 0 * a]); P = c + d * r[:, None]; P[:, 2] = z - .018 * v * (d[:, 1] > 0) * d[:, 1]
             if hi: P += d * (out * ((np.abs(np.sin(a * 7 + 5 * v + 2 * np.sin(a * 3 + seed))) - .6) * .006 * ss(.0, .3, v) * ss(1, .8, v) + fbm(P * [1, 1, .6], 14, 3, seed) * .006 - .0022 * np.exp(-((v - .86) / .012) ** 2) + (.001 + .0014 * np.sin(a * 110)) * (v > .87) - .003 * np.exp(-(np.abs(((a + np.pi) % (2 * np.pi)) - np.pi) / .02) ** 2)))[:, None]
             return P
         P, Fq = grid(fn, 300 if hi else 34, nv, True, True); o = recalc(obj('skirt', P, Fq))
@@ -489,7 +489,7 @@ def build(kind):
     if kind == 'breach':                                  # the heavy: bump helmet, mask, thick vest, pads
         belt(k, S); kneepads(k, S); carrier(k, S, thick=.044); heavy(k, S); radio(k, -1); sidepouches(k, 1, True, 54); sidepouches(k, -1, True, 55); helmet(k, 'shell', False); headset(k, x=.094); k.p = [p for p in k.p if p['name'] != 'mic']; gasmask(k, S)
     if kind == 'marks':                                   # grey hoodie with the hood up, slim chest rig, day pack
-        skirt(k, S, z0=.915, seed=4); hoodown(k, seed=4, big=.55); hoodup(k); carrier(k, S, thick=.028); frontmags(k, 1.175); radio(k, 1); pack(k, (.26, .10, .38), 1.29)
+        skirt(k, S, z0=.915, seed=4, ease=.013); hoodown(k, seed=4, big=.55); hoodup(k); carrier(k, S, thick=.028); frontmags(k, 1.175); radio(k, 1); pack(k, (.26, .10, .38), 1.29)
     pts = None
     def gun(which): 
         def f(hi): nonlocal pts; A, B, pts = guns.rifle(kind, hi); D = (A, B)[which]; other = (B, A)[which]; [bpy.data.objects.remove(o) for l in other.values() for o in l]; return [(m, place(o, GUNREST)) for m, l in D.items() for o in l]
