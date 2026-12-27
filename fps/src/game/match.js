@@ -24,8 +24,11 @@ export async function createMatch(ctx) {
     for (let i = 0; i < 260; i++) { const p = nav.closest(o.set(rng.range(b.min.x + 12, b.max.x - 12), 0, rng.range(b.min.z + 12, b.max.z - 12))); if (!p || p.y > 1.2) continue; let s = 0; for (let k = 0; k < 12; k++) { d.set(Math.sin(k * .5236), 0, Math.cos(k * .5236)); s += Math.min(11, ctx.physics.raycast(o.copy(p).setY(p.y + 1), d, 11)?.distance ?? 11); } c.push({ p, s: s / 12 }); }
     c.sort((x, y) => y.s - x.s); const out = []; for (const min of [24, 16, 9]) for (const q of c) { if (out.length >= 5) break; if (q.s > 5 && out.every((z) => z.distanceTo(q.p) > min)) out.push(q.p); } if (!out.length) out.push(at(level.playerSpawns[0]).clone()); return out;
   }
+  // Hostiles never appear in sight or closer than 18 m while any other marker is left, and the scatter around a marker is held to the same rule.
+  const seenFrom = (p) => p.distanceTo(player.position) < 60 && ctx.physics.lineOfSight(V.copy(p).setY(p.y + 1.5).clone(), player.eyePosition());
   function spawnPoint(near) {
-    let best = null, bs = -1e9; for (const s of level.enemySpawns) { const p = at(s), d = p.distanceTo(player.position); let q = Math.random() * 14; if (d < 18) q -= 60; q -= Math.max(0, d - 45) * .25; if (near) q -= p.distanceTo(near) * .4; if (d < 60 && ctx.physics.lineOfSight(V.copy(p).setY(p.y + 1.5).clone(), player.eyePosition())) q -= 30; if (q > bs) { bs = q; best = p; } } return nav.randomAround(best, 3) || best.clone();
+    let best = null, bs = -1e9; for (const s of level.enemySpawns) { const p = at(s), d = p.distanceTo(player.position); let q = Math.random() * 14; if (d < 18) q -= 400; q -= Math.max(0, d - 45) * .25; if (near) q -= p.distanceTo(near) * .4; if (q > bs && seenFrom(p)) q -= 200; if (q > bs) { bs = q; best = p; } }
+    for (let i = 0; i < 4; i++) { const p = nav.randomAround(best, 3); if (p && p.distanceTo(player.position) >= 18 && !seenFrom(p)) return p; } return best.clone();
   }
   // On foot in the mission: thumbs aim slower than a mouse, and every fall in the same place makes the hostiles there a little less sharp.
   const ease = () => (m.mode !== 'mission' ? 1 : (ctx.settings.touchInit ? .8 : 1) * Math.max(.55, 1 - .12 * falls));

@@ -73,7 +73,7 @@ export const TEMPORAL = /* glsl */`${DITHER}
     vec4 s = vec4( enc( textureLod( tPrev, b, 0.0 ).rgb ), 1.0 ) * w12.x * w12.y + vec4( enc( textureLod( tPrev, vec2( a.x, b.y ), 0.0 ).rgb ), 1.0 ) * w0.x * w12.y + vec4( enc( textureLod( tPrev, vec2( d.x, b.y ), 0.0 ).rgb ), 1.0 ) * w3.x * w12.y + vec4( enc( textureLod( tPrev, vec2( b.x, a.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w0.y + vec4( enc( textureLod( tPrev, vec2( b.x, d.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w3.y; return s.rgb / s.a; }
   void main() {
     ivec2 p = ivec2( gl_FragCoord.xy ), hi = ivec2( res ) - 1; vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), mn = vec3( 9.0 ), mx = vec3( -9.0 ), now = vec3( 0.0 ); float ws = 0.0, react = 0.0, zn = 2.0; vec2 on = vec2( 0.0 );
-    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = 2.0, k = 0.0; if ( LITE == 0 || x == 0 || y == 0 ) { z = texelFetch( tDepth, q, 0 ).r; k = texelFetch( tWorld, q, 0 ).a; } vec2 d = vec2( x, y ) - jitter * res; float w = exp( -2.0 * dot( d, d ) );
+    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = 2.0, k = 0.0; if ( LITE == 0 || x == 0 || y == 0 ) { z = texelFetch( tDepth, q, 0 ).r; k = texelFetch( tWorld, q, 0 ).a; } vec2 d = vec2( x, y ) - jitter * res; float w = exp( -NARROW * dot( d, d ) );
       m1 += c; m2 += c * c; mn = min( mn, c ); mx = max( mx, c ); now += c * w; ws += w; react = max( react, k * ( x == 0 && y == 0 ? 1.0 : 0.7 ) ); if ( z < zn ) { zn = z; on = vec2( x, y ); } }
     now /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ); vec2 uv = vUv + on / res; bool kin = riding > 0.0 && react > 0.45; vec4 cp = vec4( uv * 2.0 - 1.0, zn * 2.0 - 1.0, 1.0 ), h = kin ? ride * cp : reproj * cp; if ( kin ) react = 0.22; vec2 vel = uv - jitter - ( h.xy / h.w * 0.5 + 0.5 ), u = vUv - vel;
     float px = length( vel * res ), a = max( blend, mix( 0.07, 0.6, clamp( react, 0.0, 1.0 ) ) ); if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
@@ -82,7 +82,7 @@ export const TEMPORAL = /* glsl */`${DITHER}
   }`;
 // Hands the finished world to the viewmodel pass; at speed the static world smears away from the vanishing point near the borders. Whatever travels along (van, partner, cars) stays sharp.
 // Half a step of noise before the small float formats of the low tier (6 mantissa bits, 5 in blue), so dark gradients do not band.
-export const COPY = /* glsl */`${DITHER} uniform sampler2D t, tWorld; uniform vec4 rush; void main() { ivec2 px = ivec2( gl_FragCoord.xy ); vec3 c = texelFetch( t, px, 0 ).rgb; if ( rush.z > 0.0 && texelFetch( tWorld, px, 0 ).a < 0.3 ) { vec2 d = vUv - rush.xy; float r = length( d * vec2( rush.w, 1.0 ) ), k = rush.z * smoothstep( 0.22, 0.85, r ); if ( k > 0.002 ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); float w = 1.0; for ( int i = 1; i < 13; i ++ ) { vec2 u = vUv - d * k * ( float( i ) - n ) / 12.0; float g = step( textureLod( tWorld, u, 0.0 ).a, 0.3 ); c += textureLod( t, u, 0.0 ).rgb * g; w += g; } c /= w; } } o = vec4( dith( c ), 1.0 ); }`;
+export const COPY = /* glsl */`${DITHER} uniform sampler2D t, tWorld; uniform vec4 rush; void main() { ivec2 px = ivec2( gl_FragCoord.xy ); vec3 c = texelFetch( t, px, 0 ).rgb; if ( rush.z > 0.0 && texelFetch( tWorld, px, 0 ).a < 0.3 ) { vec2 d = vUv - rush.xy; float r = length( d * vec2( rush.w, 1.0 ) ), k = rush.z * smoothstep( 0.22, 0.85, r ); if ( k > 0.002 ) { float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); float w = 1.0; for ( int i = 1; i < 13; i ++ ) { vec2 u = vUv - d * k * ( float( i ) - n ) / 12.0; float g = step( textureLod( tWorld, u, 0.0 ).a, 0.3 ); c += textureLod( t, u, 0.0 ).rgb * g; w += g; } c /= w; } } o = vec4( dith( c ), 0.0 ); }`; // alpha 0 marks the world, the gun writes 1: its coverage guides the sharpening
 export const HISTORY = `${DEPTH} uniform sampler2D tColor; void main() { o = vec4( min( textureLod( tColor, vUv, 0.0 ).rgb, vec3( 60.0 ) ), min( viewZ( vUv ), 900.0 ) ); }`;
 // Lens pass: viewmodel contact shading, near-field defocus of the weapon while aiming, camera motion blur of the world.
 export const LENS = /* glsl */`${DEPTH}
@@ -102,7 +102,8 @@ export const LENS = /* glsl */`${DEPTH}
 export const DEFOCUS = /* glsl */`uniform sampler2D t; void main() { ivec2 p = ivec2( gl_FragCoord.xy ), hi = textureSize( t, 0 ) - 1; vec4 c = texelFetch( t, p, 0 ); if ( c.a > 0.0 ) { vec4 s = vec4( 0.0 ); for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { vec4 q = texelFetch( t, clamp( p + ivec2( x, y ), ivec2( 0 ), hi ), 0 ); s += vec4( q.rgb, 1.0 ) * q.a; } c.rgb = mix( c.rgb, s.rgb / s.a, c.a ); } o = vec4( c.rgb, 1.0 ); }`;
 export const DOWN = /* glsl */`uniform sampler2D t; uniform vec2 px; uniform float first; float lu( vec3 c ) { return max( c.r, max( c.g, c.b ) ); }
   vec3 s( float x, float y ) { return min( textureLod( t, vUv + px * vec2( x, y ), 0.0 ).rgb, vec3( 120.0 ) ); }
-  void main() { vec3 a = s( -1., -1. ) + s( 1., -1. ) + s( -1., 1. ) + s( 1., 1. ), e = s( 0., 0. ); vec3 b0 = s( -2., -2. ), b1 = s( 0., -2. ), b2 = s( 2., -2. ), b3 = s( -2., 0. ), b4 = s( 2., 0. ), b5 = s( -2., 2. ), b6 = s( 0., 2. ), b7 = s( 2., 2. );
+  void main() { if ( LITE == 1 && first > 0.0 ) { vec3 p = s( -1., -1. ), q = s( 1., -1. ), r = s( -1., 1. ), v = s( 1., 1. ); vec4 k = 1.0 / ( 1.0 + first * vec4( lu( p ), lu( q ), lu( r ), lu( v ) ) ); o = vec4( ( p * k.x + q * k.y + r * k.z + v * k.w ) / dot( k, vec4( 1.0 ) ), 1.0 ); return; }
+    vec3 a = s( -1., -1. ) + s( 1., -1. ) + s( -1., 1. ) + s( 1., 1. ), e = s( 0., 0. ); vec3 b0 = s( -2., -2. ), b1 = s( 0., -2. ), b2 = s( 2., -2. ), b3 = s( -2., 0. ), b4 = s( 2., 0. ), b5 = s( -2., 2. ), b6 = s( 0., 2. ), b7 = s( 2., 2. );
     if ( first > 0.0 ) { vec3 g0 = a * 0.25, g1 = ( b0 + b1 + b3 + e ) * 0.25, g2 = ( b1 + b2 + e + b4 ) * 0.25, g3 = ( b3 + e + b5 + b6 ) * 0.25, g4 = ( e + b4 + b6 + b7 ) * 0.25; float w0 = 0.5 / ( 1.0 + first * lu( g0 ) ), w1 = 0.125 / ( 1.0 + first * lu( g1 ) ), w2 = 0.125 / ( 1.0 + first * lu( g2 ) ), w3 = 0.125 / ( 1.0 + first * lu( g3 ) ), w4 = 0.125 / ( 1.0 + first * lu( g4 ) ); o = vec4( ( g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4 ) / ( w0 + w1 + w2 + w3 + w4 ), 1.0 ); }
     else o = vec4( a * 0.125 + e * 0.125 + ( b0 + b2 + b5 + b7 ) * 0.03125 + ( b1 + b3 + b4 + b6 ) * 0.0625, 1.0 ); }`;
 export const UP = /* glsl */`uniform sampler2D t, base; uniform vec2 px; uniform float mixAmt; void main() { vec3 c = textureLod( t, vUv, 0.0 ).rgb * 4.0; for ( int i = 0; i < 4; i ++ ) { vec2 d = vec2( ( i & 1 ) * 2 - 1, ( i >> 1 ) * 2 - 1 ); c += textureLod( t, vUv + d * px, 0.0 ).rgb + 2.0 * textureLod( t, vUv + ( ( i & 1 ) == 0 ? vec2( d.y, 0.0 ) : vec2( 0.0, d.y ) ) * px, 0.0 ).rgb; } o = vec4( mix( textureLod( base, vUv, 0.0 ).rgb, c / 16.0, mixAmt ), 1.0 ); }`;
@@ -120,7 +121,7 @@ export const GRADE = /* glsl */`
   void main() {
     vec2 uv = vUv; for ( int i = 0; i < 6; i ++ ) if ( heat[ i ].w > 0.0 ) { vec2 d = ( vUv - heat[ i ].xy ) * vec2( res.x / res.y, 1.0 ); float k = heat[ i ].w * smoothstep( heat[ i ].z, 0.0, length( d ) ); vec2 p = d / heat[ i ].z; uv += min( k, 1.0 ) * min( heat[ i ].z, 0.35 ) * 0.022 * ( haze( p * 5.0 + vec2( 0.0, -time ) ) + 0.6 * haze( p * 11.0 + vec2( 3.7, -time * 2.1 ) ) ) * vec2( 1.0, 0.6 ); }
     vec2 r = uv - 0.5; float r2 = dot( r, r ); vec2 ca = r * r2 * ( aberration + 0.012 * hurt ); vec3 c;
-    c.r = textureLod( t, uv - ca, 0.0 ).r; c.g = textureLod( t, uv, 0.0 ).g; c.b = textureLod( t, uv + ca, 0.0 ).b;
+    vec4 px = textureLod( t, uv, 0.0 ); c = px.rgb; if ( LITE == 0 || hurt > 0.01 ) { c.r = textureLod( t, uv - ca, 0.0 ).r; c.b = textureLod( t, uv + ca, 0.0 ).b; } // small screens keep every texel in register
     vec3 b = textureLod( bloom, uv, 0.0 ).rgb; c = mix( c, b, bloomAmt );
     float ex = textureLod( tExp, vec2( 0.5 ), 0.0 ).r; c *= mix( vec3( 1.0 ), vec3( 0.84, 0.98, 1.24 ), night ); c *= ex * ( 1.0 + flash ) * ( 1.0 - vignette * smoothstep( 0.12, 0.62, r2 * 1.15 ) );
     float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.06 );
@@ -132,7 +133,7 @@ export const GRADE = /* glsl */`
     c = clamp( agxOut( c ), 0.0, 1.0 ); { float m = max( c.r, max( c.g, c.b ) ); c *= m / ( m + toe * exp( -m * m * 39.0 ) + 1e-4 ); } // deepens blacks along a curve that never clips and is gone by the midtones
     if ( hurt + pulse + dead > 0.001 ) { float yy = dot( c, vec3( 0.3, 0.59, 0.11 ) ), edge = smoothstep( 0.10, 0.46, r2 ), h = clamp( hurt, 0.0, 1.0 ); c = mix( c, vec3( yy ), clamp( h * 0.86 + pulse * 0.25 + dead * 0.3, 0.0, 0.96 ) ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), h * 0.45 ); // drained, harder contrast, vision closing in: no colour cast
       c *= 1.0 - edge * clamp( h * 0.72 + pulse * 0.4, 0.0, 0.85 ); c *= 1.0 - dead * 0.55; }
-    o = vec4( c + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0, 1.0 );
+    o = vec4( c + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0, clamp( px.a, 0.0, 1.0 ) );
   }`;
 export const OUTPUT = /* glsl */`
   uniform sampler2D t; uniform vec2 src, dst; uniform float sharpen, grain, seed;
@@ -140,9 +141,18 @@ export const OUTPUT = /* glsl */`
   vec3 cr( vec2 uv ) { vec2 p = uv * src, c = floor( p - 0.5 ) + 0.5, f = p - c, w0 = f * ( -0.5 + f * ( 1.0 - 0.5 * f ) ), w1 = 1.0 + f * f * ( -2.5 + 1.5 * f ), w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), w3 = f * f * ( -0.5 + 0.5 * f ), w12 = w1 + w2, i = 1.0 / src, a = ( c - 1.0 ) * i, b = ( c + w2 / w12 ) * i, d = ( c + 2.0 ) * i;
     vec3 s = textureLod( t, vec2( b.x, b.y ), 0.0 ).rgb * w12.x * w12.y + textureLod( t, vec2( a.x, b.y ), 0.0 ).rgb * w0.x * w12.y + textureLod( t, vec2( d.x, b.y ), 0.0 ).rgb * w3.x * w12.y + textureLod( t, vec2( b.x, a.y ), 0.0 ).rgb * w12.x * w0.y + textureLod( t, vec2( b.x, d.y ), 0.0 ).rgb * w12.x * w3.y; float w = w12.x * w12.y + ( w0.x + w3.x ) * w12.y + w12.x * ( w0.y + w3.y ); return clamp( s / w, 0.0, 1.0 ); }
   void main() {
-    vec2 e = 1.0 / src; vec3 c = src.x + 0.5 < dst.x ? cr( vUv ) : textureLod( t, vUv, 0.0 ).rgb;
-    vec3 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ).rgb, s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ).rgb, w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ).rgb, g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ).rgb;
-    vec3 mn = min( c, min( min( n, s ), min( w, g ) ) ), mx = max( c, max( max( n, s ), max( w, g ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n + s + w + g ) * a ) / ( 1.0 + 4.0 * a ), max( mn - 0.05, 0.0 ), min( mx + 0.05, 1.0 ) );
-    vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
+    vec2 e = 1.0 / src; vec4 m = textureLod( t, vUv, 0.0 ); vec3 c = m.rgb;
+    vec4 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ), s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ), w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ), g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ), f = vec4( n.a, s.a, w.a, g.a );
+    float same = 1.0 - smoothstep( 0.05, 0.4, max( max( f.x, f.y ), max( f.z, max( f.w, m.a ) ) ) - min( min( f.x, f.y ), min( f.z, min( f.w, m.a ) ) ) ); // 0 across the outline of the gun: its coverage is already right
+    if ( LITE == 1 && max( max( f.x, f.y ), max( f.z, max( f.w, m.a ) ) ) > 0.05 ) { // weapon and hands: smooth along the edge
+      #define Y( v ) dot( v, vec3( 0.3, 0.59, 0.11 ) )
+      vec3 A = textureLod( t, vUv + e * vec2( -0.5, 0.5 ), 0.0 ).rgb, B = textureLod( t, vUv + e * 0.5, 0.0 ).rgb, C = textureLod( t, vUv - e * 0.5, 0.0 ).rgb, D = textureLod( t, vUv + e * vec2( 0.5, -0.5 ), 0.0 ).rgb; vec4 l = vec4( Y( A ), Y( B ), Y( C ), Y( D ) ); float yc = Y( c ), lo = min( yc, min( min( l.x, l.y ), min( l.z, l.w ) ) ), hi = max( yc, max( max( l.x, l.y ), max( l.z, l.w ) ) );
+      if ( hi - lo > max( 0.025, hi * 0.10 ) ) { vec2 d = vec2( l.z + l.w - l.x - l.y, l.x + l.z - l.y - l.w ); d = clamp( d / ( min( abs( d.x ), abs( d.y ) ) + max( ( l.x + l.y + l.z + l.w ) * 0.03, 0.004 ) ), -6.0, 6.0 ) * e;
+        vec3 p = 0.5 * ( textureLod( t, vUv - d / 6.0, 0.0 ).rgb + textureLod( t, vUv + d / 6.0, 0.0 ).rgb ), q = 0.5 * p + 0.25 * ( textureLod( t, vUv - d * 0.5, 0.0 ).rgb + textureLod( t, vUv + d * 0.5, 0.0 ).rgb ); float yq = Y( q ); c = yq < lo || yq > hi ? p : q; same = 0.0; }
+    }
+    if ( same > 0.0 ) {
+      if ( src.x + 0.5 < dst.x ) c = mix( c, cr( vUv ), same );
+      vec3 mn = min( m.rgb, min( min( n.rgb, s.rgb ), min( w.rgb, g.rgb ) ) ), mx = max( m.rgb, max( max( n.rgb, s.rgb ), max( w.rgb, g.rgb ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen * same ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n.rgb + s.rgb + w.rgb + g.rgb ) * a ) / ( 1.0 + 4.0 * a ), mn, mx ); }
+    vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = LITE == 1 ? h( p + seed * 61.7 ) * 1.4 - 0.7 : h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( LITE == 1 ? 0.4 : 1.0 ) * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
     o = vec4( c, 1.0 );
   }`;
