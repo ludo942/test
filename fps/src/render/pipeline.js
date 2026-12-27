@@ -121,7 +121,7 @@ export async function createPipeline(ctx) {
       if (cut) { history.btHistorySize.value.z = 0; for (let i = ctx.headless ? api.converge : tier.ssr ? 1 : 0; i > 0; i--) worldPass(); renderer.info.reset(); } // seed reflections and anti-aliasing after a teleport
       worldPass();
       // viewmodel over the finished world
-      lighting.beforeView?.(); shared.btWorld.value.set(camera.matrixWorld.elements); screen.material = m.copy; if (screen.parent !== ctx.viewScene) ctx.viewScene.add(screen); renderer.setRenderTarget(rt.view); renderer.clear(true, true, false); renderer.render(ctx.viewScene, viewCamera); // the world is the first thing drawn, so a multisampled target is resolved once shared.btWorld.value.set(IDENTITY);
+      lighting.beforeView?.(); shared.btWorld.value.set(camera.matrixWorld.elements); screen.material = m.copy; if (screen.parent !== ctx.viewScene) ctx.viewScene.add(screen); renderer.setRenderTarget(rt.view); renderer.clear(true, true, false); renderer.render(ctx.viewScene, viewCamera); shared.btWorld.value.set(IDENTITY); // the world is the first thing drawn
       let src = rt.view; const ads = player?.ads ?? 0, l = m.lens.uniforms, useDof = tier.dof && rt.lens && ads > .02 && api.dof.amount > 0 && ctx.settings.dof !== false, blurOn = tier.blur && !cut && ctx.settings.motionBlur !== false;
       reproj.copy(prevVP); if (api.worldVelocity.lengthSq() > 0) reproj.multiply(slide.makeTranslation(-api.worldVelocity.x * dt, -api.worldVelocity.y * dt, -api.worldVelocity.z * dt)); reproj.multiply(ivp.copy(vp).invert());
       if (tier.viewAO) { const a = m.vao.uniforms; a.tDepth.value = rt.view.depthTexture; a.res.value.set(rt.hw, rt.hh); blit(renderer, m.vao, rt.vao); blur(m.blurA, rt.vao, rt.vao2, rt.vao, rt.hw, rt.hh); }

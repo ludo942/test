@@ -11,7 +11,7 @@ const BLASTS = {
   frag: { fire: 1, flash: 1, ring: .8, jets: 1, dust: 1, column: 1, sparks: 1, chips: 1, light: 1, reach: 1, parts: 0, glass: 0 },
   rocket: { fire: .78, flash: 1.3, ring: 1.05, jets: .8, dust: .6, column: .4, sparks: 1.3, chips: .8, light: 1.2, reach: 1.1, parts: 0, glass: 0 },
   c4: { fire: .9, flash: 1.6, ring: 1.35, jets: 1.1, dust: .8, column: .6, sparks: .9, chips: 1, light: 1.5, reach: 1.35, parts: 0, glass: 0 },
-  vehicle: { fire: 1, flash: 1.1, ring: .9, jets: .45, dust: .3, column: 0, sparks: 1.3, chips: .35, light: 1.3, reach: 1.1, parts: 6, glass: 1, wreck: true },
+  vehicle: { fire: 1, flash: 1.1, ring: .9, jets: .45, dust: .3, column: 0, sparks: 1.3, chips: .35, light: 1.3, reach: 1.1, parts: 0, glass: 1, wreck: true },
 };
 const COLUMN = { time: 16, far: 130, rate: 8, rateLow: 4.2 };   // seconds a wreck smokes, cut-off distance, puffs per second
 

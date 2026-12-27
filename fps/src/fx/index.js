@@ -1,3 +1,4 @@
+import { screen } from '../render/fullscreen.js';
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js';
 import { bakeAtlas } from './atlas.js';
@@ -24,9 +25,9 @@ export async function createFx(ctx) {
   const W = createSprites(frame, atlas, cfg.sprites, { thinnest: cfg.half ? .045 : .012 }), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals, cfg.marks), motes = createMotes(ctx, frame, rng, cfg.motes), rings = createRings(frame);
 
   // Transparent layer. Drawn over the finished world (after its occlusion and fog) and under the weapon, by riding on the
-  // first moment of the view-model pass. Depth against the world is tested in the shaders with the copy taken in the main pass.
-  const layer = new THREE.Scene(); layer.add(motes.mesh, rings.mesh, W.mesh, K.mesh); const before = ctx.viewScene.onBeforeRender;
-  ctx.viewScene.onBeforeRender = function (r, s, c, t) { before.call(this, r, s, c, t); if (c !== ctx.viewCamera || !frame.u.uHasDepth.value) return; const a = r.autoClear; r.autoClear = false; r.render(layer, camera); r.autoClear = a; };
+  // backdrop, the first thing drawn in the view-model pass: earlier than that it would be painted over. Depth against the world is tested in the shaders with the copy taken in the main pass.
+  const layer = new THREE.Scene(); layer.add(motes.mesh, rings.mesh, W.mesh, K.mesh);
+  screen.onAfterRender = (r, s, c) => { if (c !== ctx.viewCamera || !frame.u.uHasDepth.value) return; const a = r.autoClear; r.autoClear = false; r.render(layer, camera); r.autoClear = a; };
   const vroot = new THREE.Group(); ctx.viewScene.add(vroot); vroot.add(V.mesh);
 
   // Local lights: 0 muzzle, 1 blast, 2 persistent fire or arc. The count never changes, so materials never recompile.

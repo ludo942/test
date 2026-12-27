@@ -8,6 +8,7 @@ import { createGlass } from '../vehicles/glass.js';
 import { createShell } from '../vehicles/shell.js';
 import { createPanels } from '../vehicles/panels.js';
 import { createPlates } from './trim.js';
+import { createSkids } from './skids.js';
 
 // Pursuers. Driving is simulated along the road (distance s, lateral x) with a spring body on top, then thrown into free spin, roll or wreck when it goes wrong.
 const puff = () => BOOK.smoke + Math.floor(Math.random() * BOOK.smokeV) * BOOK.smokeN;
@@ -37,7 +38,7 @@ export function createCars(ctx, K, road) {
   for (const k in kinds) { const q = kinds[k], lo = new V3(9, 9, 9), hi = new V3(-9, -9, -9), bike = k === 'moto'; for (const m of q.lamps) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { P.fromBufferAttribute(a, i); if (P.z < -q.spec.L * .3 && (bike || P.x > .2)) { lo.min(P); hi.max(P); } } } q.lens = hi.x < lo.x ? new V3(bike ? 0 : q.spec.W / 2 - .3, .68, -q.spec.L / 2) : new V3(bike ? 0 : (lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z); }
   for (const k in kinds) kinds[k].glow = kinds[k].lamps.map((m) => dimmed(m));
   const plates = createPlates(kinds, CAP); root.add(plates.mesh);
-  const panels = createPanels(ctx, K, kinds, root, glass, CAP), bk = ctx.lighting.lamps, white = new THREE.Color(), away = new V3();
+  const skids = createSkids(root), panels = createPanels(ctx, K, kinds, root, glass, CAP), bk = ctx.lighting.lamps, white = new THREE.Color(), away = new V3();
 
   // Each headlamp of each car can flicker or go dark on its own: two shares of light per instance.
   function dimmed(mesh) {
@@ -67,8 +68,8 @@ export function createCars(ctx, K, road) {
       const was = c.state; ctx.vehicles?.grade(c); if (c.state !== was) worsen(c, z, h);
     },
     explode(c, launch = 1) {
-      if (c.blown) return; c.blown = true; c.tint.setHex(BURNT).multiplyScalar(PAINT); c.burnt = true; c.engine = 0; burst(c, 1); c.man?.gone(); A.copy(c.pos); A.y += .5; ctx.weapons.explode(A, { radius: 6.5, inner: 1.6, damage: 70, source: 'chase', kind: 'vehicle' }); for (const m of c.lamps) m.remove(); c.lamps.length = 0; for (const z of c.zones) z.alive = z.id === 'body';
-      c.motion = 'roll'; c.t = 0; c.vy = (c.kind === 'moto' ? 6 : 6.4) * launch; c.wr = rnd(2.2, 4.6) * (Math.random() < .5 ? -1 : 1); c.wp = rnd(-1.6, .4); c.wy = rnd(-1.5, 1.5); strip(c); wrecked(c, 'explosion');
+      if (c.blown) return; c.blown = true; if (c.kind === 'moto') c.tint.setHex(BURNT).multiplyScalar(PAINT); c.burnt = true; c.engine = 0; burst(c, 1); c.man?.gone(); A.copy(c.pos); A.y += .5; ctx.weapons.explode(A, { radius: 6.5, inner: 1.6, damage: 70, source: 'chase', kind: 'vehicle' }); for (const m of c.lamps) m.remove(); c.lamps.length = 0; for (const z of c.zones) z.alive = z.id === 'body';
+      c.motion = 'roll'; c.t = 0; c.vy = (c.kind === 'moto' ? 6 : 5) * launch; c.wr = (c.kind === 'moto' ? rnd(2.2, 4.6) : rnd(.9, 3)) * (Math.random() < .5 ? -1 : 1); c.wp = c.kind === 'moto' ? rnd(-1.6, .4) : rnd(-1.1, -.3); c.wy = rnd(-1.2, 1.2); strip(c); panels.drop(c); wrecked(c, 'explosion');
     },
     // Nearest vehicle zone along a ray.
     raycast(o, d, max) {
@@ -82,7 +83,7 @@ export function createCars(ctx, K, road) {
       if (!best) return null; hitBest.enemy = best; hitBest.point.copy(o).addScaledVector(d, hitBest.distance); return { ...hitBest, point: hitBest.point.clone(), normal: hitBest.normal.clone() };
     },
     remove(c) { for (const m of c.lamps) m.remove(); c.lamps.length = 0; const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); ctx.vehicles?.drop(c); c.man?.gone(); glass.give(c); panels.drop(c); },
-    clear() { while (list.length) api.remove(list[0]); panels.clear(); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps, ...kinds[k].glass]) m.count = 0; },
+    clear() { while (list.length) api.remove(list[0]); panels.clear(); skids.clear(); for (const k in kinds) for (const m of [...kinds[k].body, ...kinds[k].lamps, ...kinds[k].glass]) m.count = 0; },
     update(dt, van) {
       if (!(dt > 0)) { for (const c of list) pose(c, 0); return; }
       const n = Math.max(1, Math.ceil(dt / (1 / 60) - .01)), h = dt / n; for (let i = 0; i < n; i++) { for (const c of list) step(c, h, van); collide(h, van); }
@@ -90,18 +91,18 @@ export function createCars(ctx, K, road) {
     },
     // Writes every instance: pursuers first, then the parked ones of the road.
     draw() {
-      for (const k in kinds) { const q = kinds[k]; q.n = q.lit = q.count[0] = q.count[1] = 0; } rank(); wn[0] = wn[1] = wn[2] = bn = 0; plates.begin(); panels.begin(); for (const c of list) { panels.car(c); emit(c.kind, c.mat, c.burnt ? BURNT : c.color, c.spin, c.steer, !c.blown && c.motion !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1, c); }
+      for (const k in kinds) { const q = kinds[k]; q.n = q.lit = q.count[0] = q.count[1] = 0; } rank(); wn[0] = wn[1] = wn[2] = bn = 0; plates.begin(); panels.begin(); for (const c of list) { panels.car(c); emit(c.kind, c.mat, c.burnt && c.kind === 'moto' ? BURNT : c.color, c.spin, c.steer, !c.blown && c.motion !== 'wreck', c.flat, c.tyres, c.y > .3 ? 0 : 1, c); }
       for (const d of road.dress) { path.point(d.s, d.x, 0, P); M.compose(P, Q.setFromEuler(E.set(0, path.heading(d.s) + d.ry, 0)), S1); emit(d.kind, M, COLORS[d.seed % COLORS.length], 0, .1, false, 0, null, 1); }
       plates.end(); panels.end((m, rr, w) => { if (wn[2] < CAPS[2]) { W.copy(m).scale(A.set(w / .24, rr / .35, rr / .35)); for (const x of wheels[2]) x.setMatrixAt(wn[2], W); wn[2]++; } });
       for (const k in kinds) { const q = kinds[k]; for (let i = 0; i < q.body.length; i++) { const m = q.body[i], n = q.lod ? q.count[i] : q.n; if (m.geometry.attributes.aPick) m.geometry.attributes.aPick.needsUpdate = true; m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } for (const m of q.glass) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aSlot.needsUpdate = true; } for (const m of q.lamps) { m.count = q.lit; m.visible = q.lit > 0; m.instanceMatrix.needsUpdate = m.geometry.attributes.aGlow.needsUpdate = true; } } for (let i = 0; i < 3; i++) for (const m of wheels[i]) { m.count = wn[i]; m.visible = wn[i] > 0; m.instanceMatrix.needsUpdate = true; } blob.count = bn; blob.visible = bn > 0; blob.instanceMatrix.needsUpdate = true;
     },
-    dispose() { api.clear(); glass.dispose(); panels.dispose(); plates.dispose(); for (const m of glows) m.dispose(); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); blob.material.dispose(); root.removeFromParent(); },
+    dispose() { api.clear(); glass.dispose(); panels.dispose(); skids.dispose(); plates.dispose(); for (const m of glows) m.dispose(); root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); blob.material.dispose(); root.removeFromParent(); },
   };
   // Squared distance up to which cars are drawn dense: never more than a few at once.
   const near3 = new Float64Array(DETAILED); let cut = 0; const toEye = (m) => { const e = m.elements, p = ctx.camera.position; return (e[12] - p.x) ** 2 + (e[14] - p.z) ** 2; }, take = (d) => { for (let i = 0; i < DETAILED; i++) if (d < near3[i]) { near3.copyWithin(i + 1, i); near3[i] = d; return; } };
   function rank() { near3.fill(NEAR * NEAR); for (const c of list) if (c.kind !== 'moto') take(toEye(c.mat)); for (const d of road.dress) { path.point(d.s, d.x, 0, P); take((P.x - ctx.camera.position.x) ** 2 + (P.z - ctx.camera.position.z) ** 2); } cut = near3[DETAILED - 1] * 1.0001; }
   function emit(kind, mat, color, spin, steer, lit, flat, tyres, ground, c = null) {
-    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++, far = k.lod && toEye(mat) > cut ? 1 : 0; for (let b = k.lod ? far : 0; b < (k.lod ? far + 1 : k.body.length); b++) { const m = k.body[b]; const i = k.lod ? k.count[far]++ : k.n - 1; m.setMatrixAt(i, mat); if (m.geometry.attributes.aPick) m.geometry.attributes.aPick.array[i] = c ? c.off : 0; if (m.userData.tint) m.setColorAt(i, col.setHex(color).multiplyScalar(PAINT)); } for (const m of k.glass) { m.setMatrixAt(i, mat); m.geometry.attributes.aSlot.array[i] = c ? c.slot : glass.blank; } if (c && !c.burnt) plates.add(kind, mat, c.id, c.off >> 4 & 1 ? c.parts.find((p) => p.r === 4)?.m ?? GONE : null); if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); for (const a of k.glow) { a.array[k.lit * 2] = c ? c.glow[0] : DEAD; a.array[k.lit * 2 + 1] = c ? c.glow[1] : DEAD; } k.lit++; }
+    const k = kinds[kind], s = k.spec; if (k.n >= CAP) return; const i = k.n++, far = k.lod && toEye(mat) > cut ? 1 : 0; for (let b = k.lod ? far : 0; b < (k.lod ? far + 1 : k.body.length); b++) { const m = k.body[b]; const i = k.lod ? k.count[far]++ : k.n - 1; m.setMatrixAt(i, mat); if (m.geometry.attributes.aPick) m.geometry.attributes.aPick.array[i] = c ? c.off + (c.burnt ? 32 : 0) : 0; if (m.userData.tint) m.setColorAt(i, col.setHex(color).multiplyScalar(PAINT)); } for (const m of k.glass) { m.setMatrixAt(i, mat); m.geometry.attributes.aSlot.array[i] = c ? c.slot : glass.blank; } if (c && !c.burnt) plates.add(kind, mat, c.id, c.off >> 4 & 1 ? c.parts.find((p) => p.r === 4)?.m ?? GONE : null); if (lit) { for (const m of k.lamps) m.setMatrixAt(k.lit, mat); for (const a of k.glow) { a.array[k.lit * 2] = c ? c.glow[0] : DEAD; a.array[k.lit * 2 + 1] = c ? c.glow[1] : DEAD; } k.lit++; }
     const bike = kind === 'moto' ? 1 : 0, sc = bike ? 1 : s.r / .35, wk = bike || far * 2, cap = CAPS[wk], W0 = wheels[wk];
     for (let w = 0; w < spots[kind].length; w++) { if (wn[wk] >= cap) break; if (c && c.lost === w) continue; const [x, y, z, q, steers] = spots[kind][w], dead = tyres && tyres[bike ? w * 2 : w] <= 0, f = sc * (dead ? .86 : 1); E.set(-spin * q, (q < 0 ? Math.PI : 0) + (steers ? steer : 0), 0); P.set(x, y - (dead ? s.r * .22 : 0), z); T.compose(P, Q.setFromEuler(E), A.set(bike ? 1 : s.tw / .24, f, f)); W.multiplyMatrices(mat, T); for (const m of W0) m.setMatrixAt(wn[wk], W); wn[wk]++; }
     if (ground && bn < CAP * 2) { T.makeScale(s.W * 1.28, 1, s.L * 1.12); W.multiplyMatrices(mat, T); W.elements[13] = .012; blob.setMatrixAt(bn++, W); }
@@ -115,7 +116,7 @@ export function createCars(ctx, K, road) {
     if (c.kind === 'moto' || c.blown) return; const q = h?.point ? A.copy(h.point).applyMatrix4(c.inv).x < 0 ? 1 : 2 : 1 + (Math.random() < .5 ? 0 : 1);
     if (c.state === 'damaged' && z.id === 'engine' && Math.random() < .5) panels.open(c, 0); if (c.state === 'damaged' && Math.random() < .6) panels.open(c, 4); if (c.state === 'critical') { panels.open(c, 4); panels.open(c, 0); c.tearAt = c.t + rnd(1.5, 4); if (c.spec.boss || Math.random() < .5) panels.open(c, q); }
   }
-  function strip(c) { if (c.kind === 'moto') return; panels.tear(c, 0, 1.6); if (Math.random() < .6) panels.tear(c, 4, 1.1); else panels.open(c, 4); for (const q of [1, 2, 3]) { const k = Math.random(); if (k < .5) panels.tear(c, q, 1.3); else if (k < .9) panels.open(c, q, undefined, 6); } if (Math.random() < .7) panels.wheel(c, Math.floor(Math.random() * 4), spots[c.kind]); }
+  function strip(c) { if (c.kind === 'moto') return; const q = Math.random() < .5 ? 1 : 2; panels.open(c, 0, .95, 5); panels.fold(c); panels.open(c, q, 1.2, 6); if (Math.random() < .5) panels.open(c, 3, 1.1, 4); if (Math.random() < .5) panels.tear(c, 4); else panels.open(c, 4); panels.chips(c); if (Math.random() < .35) panels.wheel(c, Math.floor(Math.random() * 4), spots[c.kind]); }
   const dirNormal = (c, h) => h.normal ? h.normal.clone() : A.copy(h.direction).negate().clone();
   function crewOut(c, dir) { for (const m of c.crew) if (m.e.alive) m.kill(dir); }
   function wrecked(c, why) { if (c.done) return; c.done = true; api.stats.wrecked++; crewOut(c, why); const by = c.by && ctx.time - c.byAt < 8 ? c.by : why === 'explosion' ? 'explosion' : 'crash'; ctx.vehicles?.grade(c); ctx.events.emit('chase:wreck', { car: c, why, point: c.pos.clone(), by, close: c.pos.distanceTo(ctx.camera.position) < CLOSE }); }
@@ -127,7 +128,7 @@ export function createCars(ctx, K, road) {
     const s = c.spec; c.t += h; c.modeT += h; const v0 = c.v, vx0 = c.vx;
     if (c.motion === 'drive') {
       // speed: hold the wanted gap behind the van; brake hard for anything in the way
-      const lim = c.mode === 'flee' ? 12 : 60; let want = van.v + clamp((van.s - c.gap - c.s) * .55, -8, c.mode === 'ram' ? 7 : 8.5), tx = c.lane + Math.sin(c.bob * .7) * .35, urgent = 1; if (c.mode === 'flee') want = Math.min(want, lim); const hurt = c.state === 'critical' && c.kind !== 'moto'; if (hurt) { if (!s.boss) want = Math.min(want, van.v * LIMP + Math.sin(c.bob * 2.3) * 2); tx += Math.sin(c.bob * 1.9) * (s.boss ? .5 : 1.1); if (!c.fire && (c.engine -= s.engine * (s.boss ? BLEED * .15 : BLEED) * h) <= 0) api.damage(c, c.zones[0], 0, null); if (c.tearAt && c.t > c.tearAt) { c.tearAt = 0; panels.tear(c, 0, .9); } }
+      const lim = c.mode === 'flee' ? 12 : 60; let want = van.v + clamp((van.s - c.gap - c.s) * .55, -8, c.mode === 'ram' ? 7 : 8.5), tx = c.lane + Math.sin(c.bob * .7) * .35, urgent = 1; if (c.mode === 'flee') want = Math.min(want, lim); const hurt = c.state === 'critical' && c.kind !== 'moto'; if (hurt) { if (!s.boss) want = Math.min(want, van.v * LIMP + Math.sin(c.bob * 2.3) * 2); tx += Math.sin(c.bob * 1.9) * (s.boss ? .5 : 1.1); if (!c.fire && (c.engine -= s.engine * (s.boss ? BLEED * .15 : BLEED) * h) <= 0) api.damage(c, c.zones[0], 0, null); if (c.tearAt && c.t > c.tearAt) { c.tearAt = 0; panels.fold(c); } }
       for (const o of list) { if (o === c) continue; const ds = o.s - c.s, close = c.v - o.v, need = (s.W + o.spec.W) / 2 + .45, dx = c.x - o.x; if (ds > 0 && ds < 7 + Math.max(0, close) * 1.7 && Math.abs(tx - o.x) < need) { const side = Math.abs(dx) > .2 ? Math.sign(dx) : c.id % 2 ? 1 : -1; let to = o.x + side * (need + .3); if (Math.abs(to) > WALL - s.W / 2) to = o.x - side * (need + .3); tx = to; urgent = close > 8 ? 3 : 1.3; if (Math.abs(dx) < need && ds < 4.5 + (s.L + o.spec.L) / 2 && o.v > 5) want = Math.min(want, o.v - 1.5); } }
       const a = clamp((want - c.v) * 2.4, -10, 6.5 * s.grip); c.v = Math.max(0, c.v + a * h); const lim2 = WALL - s.W / 2 - .1; tx = clamp(tx, -lim2, lim2);
       c.vx += clamp((tx - c.x) * 1.9 * urgent - c.vx * 2.3, -5.5 * s.grip * urgent, 5.5 * s.grip * urgent) * h; c.vx = clamp(c.vx, -3.4 * urgent, 3.4 * urgent); c.yaw += (-Math.atan2(c.vx, Math.max(c.v, 9)) * 1.5 - c.yaw) * (1 - Math.exp(-9 * h)); c.steer += (clamp(-(c.vx - vx0) / h * .045, -.4, .4) - c.steer) * (1 - Math.exp(-8 * h)); c.brake = a < -3.5;
@@ -172,8 +173,13 @@ export function createCars(ctx, K, road) {
     const sn = Math.sin(hd), cs = Math.cos(hd); c.vel.set(-sn * c.v + cs * c.vx, c.vy, -cs * c.v - sn * c.vx); if (c.motion !== 'roll') c.vel.y = 0;
     for (const m of c.lamps) { const e = kinds[c.kind].lens, i = m.side > 0 ? 1 : 0; m.position.set(m.side * e.x, e.y, e.z - .02).applyMatrix4(c.mat); m.direction.set(0, -.06, -1).transformDirection(c.mat); const k = c.motion === 'wreck' || c.out >> i & 1 ? 0 : c.motion === 'drive' ? (c.state !== 'intact' && m.side === c.dim ? (Math.sin(c.bob * 37) + Math.sin(c.bob * 91) > .9 ? .65 : 0) : 1) : Math.random() < .8 ? 1 : .1; m.intensity = 46 * k; c.glow[i] = Math.max(DEAD, k); }
   }
+  // Sliding wheels leave rubber: all four of a car, the two of a motorcycle; a rolling shell scrapes one wide line.
+  function rubber(c) {
+    const roll = c.motion === 'roll', on = c.v > 5 && c.y < .06 && (c.motion === 'loose' || c.motion === 'spin' || roll); if (!on) { if (c.rubber) for (const f of c.rubber) f.set = false; return; } const at = spots[c.kind]; c.rubber ||= at.map(() => ({ x: 0, z: 0, set: false }));
+    if (roll) { skids.lay(c.rubber[0], c.pos.x, c.pos.z, 3.2); return; } for (let i = 0; i < at.length; i++) { P.set(at[i][0], 0, at[i][2]).applyMatrix4(c.mat); skids.lay(c.rubber[i], P.x, P.z); }
+  }
   function effects(c, dt, van) {
-    const near = van.s - c.s < 110; if (c.sparks > 1) { sparks(c, 2, .5, Math.sign(c.x)); c.sparks = 0; } if (!near) return; const E = ctx.fx.sys.W;
+    const near = van.s - c.s < 110; if (c.sparks > 1) { sparks(c, 2, .5, Math.sign(c.x)); c.sparks = 0; } if (!near) return; const E = ctx.fx.sys.W; rubber(c);
     // tyre spray off the wet road
     if (c.v > 8 && c.motion !== 'roll' && (c.wet += dt * (K.low ? 14 : 34)) > 1) { c.wet = 0; for (const q of [-1, 1]) { P.set(q * c.spec.W * .42, .12, c.spec.L * .42).applyMatrix4(c.mat); E.emit({ x: P.x, y: P.y, z: P.z, vx: c.vel.x * .72 + rnd(-.5, .5), vy: rnd(.7, 1.6), vz: c.vel.z * .72 + rnd(-.5, .5), drag: .9, wind: .2, size0: .12, size1: rnd(.7, 1.2), grow: 1.4, life: rnd(.4, .75), alpha: c.motion === 'drive' ? .13 : .3, tin: .05, fall: 1.4, layer: puff(), roll: rnd(0, 6), spin: rnd(-1, 1), r: .62, g: .66, b: .72, soft: .3 }); } }
     // a bumper hanging by one end strikes sparks off the road

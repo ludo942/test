@@ -4,13 +4,13 @@ import { createRoad, inTunnel, kindAt, BEATS, START, STOP, SEG, RAMP } from './r
 import { createCars, KINDS } from './cars.js';
 import { buildVan, VAN } from './van.js';
 import { createMate, loadMate } from './mate.js';
+import { createDress } from './dress.js';
 import { loadHold } from './cabin.js';
 import { loadVehicles } from '../vehicles/models.js';
 import { createChaseSound } from './sound.js';
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
-const DASH = '.55, .78, .95';                                                  // light of the instruments on the driver
 const SEE = { glass: 27, open: 48, body: 45 };                          // metres: driver behind glass, driver behind a hole, body on the road
 const CUSHION = .01;                                                   // hip point of a seat above its cushion
 export const SPEED = 27.5, BURST = { rifle: [4, 6, .095, 6], breach: [2, 3, .3, 9], marks: [1, 2, .5, 13] };
@@ -53,7 +53,7 @@ export function createChase(ctx) {
     stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
     // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
-    dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); for (const m of dash.values()) m.dispose(); dash.clear(); for (const k in ctx.carModels) { const m = ctx.carModels[k], q = m.material || m; if (m.shared) continue; for (const n of ['map', 'normalMap', 'aoMap', 'orm']) q[n]?.dispose?.(); } api.loaded = false; road = cars = body = null; },
+    dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); dress.dispose(); for (const k in ctx.carModels) { const m = ctx.carModels[k], q = m.material || m; if (m.shared) continue; for (const n of ['map', 'normalMap', 'aoMap', 'orm']) q[n]?.dispose?.(); } api.loaded = false; road = cars = body = null; },
   };
 
   function drive(dt) {
@@ -69,25 +69,21 @@ export function createChase(ctx) {
   function arrive(kind, gap, lane) {
     const spec = KINDS[kind], c = cars.spawn(kind, van.s - gap, lane ?? rnd(-5.6, 5.6), van, { v: van.v + (gap > 40 ? 9 : 0) }); c.home = c.gap = kind === 'moto' ? rnd(9, 15) : spec.boss ? 15 : rnd(12, 19); c.laneAt = rnd(1.5, 4); if (lane == null) c.lane = c.x; if (kind !== 'moto') driver(c);
     for (const [pose, at, type] of spec.crew) {
-      const [x, y, z] = spec.seats[at], e = ctx.enemies.createSoldier({ kind: type, seat: pose, anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, rider = pose === 'rider'; e.health = e.maxHealth = rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c;
+      const [x, y, z] = spec.seats[at], e = ctx.enemies.createSoldier({ kind: type, seat: pose, anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, rider = pose === 'rider'; e.health = e.maxHealth = rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c; e.garb = kind === 'moto' ? 'rider' : 'crew';
       const m = { e, c, rider, tall: kind === 'moto' ? .72 : .78, aim: new V3(), position: e.position, alive: true, cool: rnd(.6, 1.6) + (cars.stats.spawned === 1 ? 0 : .8), left: 0, next: 0, wind: 0, kill() { if (e.alive) { if (c.v > 6 || c.blown) e.eject(B.copy(c.vel).add(C.set(rnd(-2, 2), rnd(2, 4), 0))); else hurt(1e4, { part: 'torso', point: e.position, direction: A.copy(c.vel).normalize().clone(), kind: 'crash', weapon: ctx.weapons.current.def }); } after(); } };
       const after = () => { if (e.alive) return; m.alive = false; if (m.held) { m.held = false; tokens--; } if (rider) cars.lose(c, 'rider'); };
       e.damage = (n, hit) => { if (hit?.kind === 'explosion' && hit.source === 'chase' && n < 999) n *= .5; hurt(n, hit); m.wind = Math.max(m.wind, .35); after(); }; c.crew.push(m); marks.push(m);
     }
     return c;
   }
-  // The man at the wheel is lit by his instruments: faint, cold, from below and in front, which is where the rider looks from.
-  const dash = new Map(), lit = new Map(), byDash = (m) => {
-    let c = dash.get(m); if (c) return c; const keep = m.userData; m.userData = {}; c = m.clone(); m.userData = keep; c.userData = {}; c.defines = { ...m.defines }; const prev = m.onBeforeCompile, was = m.customProgramCacheKey.call(m);
-    c.onBeforeCompile = function (s, r) { prev.call(this, s, r); Object.assign(s.uniforms, { uFade: { value: 1 } }); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(${DASH}) * pow(max(0., dot(normal, vec3(.12, -.42, .90))), 1.5);`); };
-    c.customProgramCacheKey = () => `${was}|dash`; dash.set(m, c); return c;
-  };
+  const dress = createDress(), lit = new Map(), wear = (e, who) => { if (lit.has(e.mesh)) return; lit.set(e.mesh, e.mesh.material); e.mesh.material = dress.get(e.mesh.material, who); };
   // One draw call each: drivers behind far glass and bodies left on the road are not worth theirs.
   // Soldiers are pooled: whatever is hidden here is shown again on the next frame and when the chase ends, or it would come back invisible on foot.
   const show = () => { for (const m of hidden) m.visible = true; hidden.clear(); for (const [m, was] of lit) m.material = was; lit.clear(); }, hide = (m) => { m.visible = false; hidden.add(m); };
   function sight() {
     const p = ctx.camera.position; show(); for (const e of ctx.enemies.list) if (e.mesh && !e.alive && e.position.distanceToSquared(p) > SEE.body * SEE.body) hide(e.mesh);
-    for (const c of cars.list) { const e = c.man?.e; if (!e?.mesh || c.kind === 'moto') continue; const d = c.gone ? SEE.open : SEE.glass; if (c.pos.distanceToSquared(p) > d * d) hide(e.mesh); else if (e.alive) { lit.set(e.mesh, e.mesh.material); e.mesh.material = byDash(e.mesh.material); } }
+    for (const c of cars.list) { const e = c.man?.e; if (!e?.mesh || c.kind === 'moto') continue; const d = c.gone ? SEE.open : SEE.glass; if (c.pos.distanceToSquared(p) > d * d) hide(e.mesh); else if (e.alive) wear(e, 'driver'); }
+    for (const e of ctx.enemies.list) if (e.garb && e.mesh && !hidden.has(e.mesh)) wear(e, e.garb);
   }
   // The man at the wheel. He shares the health of the driver's zone and can be hit directly once the glass is gone.
   function driver(c) {
