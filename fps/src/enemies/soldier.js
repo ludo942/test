@@ -18,7 +18,7 @@ function geometries(buf) {
     let o = base + l.o; const take = (T, c) => { const a = new T(buf.slice(o, o + c * T.BYTES_PER_ELEMENT)); o += Math.ceil(c * T.BYTES_PER_ELEMENT / 4) * 4; return a; };
     const q = take(Uint16Array, l.v * 3), pos = new Float32Array(l.v * 3); for (let i = 0; i < pos.length; i++) { const a = i % 3; pos[i] = l.lo[a] + q[i] / 65535 * (l.hi[a] - l.lo[a]); }
     put('position', Float32Array, 3, false, pos, v0); put('normal', Int8Array, 4, true, take(Int8Array, l.v * 4), v0); put('tangent', Int8Array, 4, true, take(Int8Array, l.v * 4), v0); put('uv', Uint16Array, 2, true, take(Uint16Array, l.v * 2), v0); put('skinWeight', Uint8Array, 4, true, take(Uint8Array, l.v * 4), v0); put('skinIndex', Uint8Array, 4, false, take(Uint8Array, l.v * 4), v0);
-    const ix = take(l.v < 65536 ? Uint16Array : Uint32Array, l.i); for (let i = 0; i < l.i; i++) I[at++] = ix[i] + v0; const r = { start, count: l.i, v0, v1: v0 + l.v, tris: l.i / 3 }; v0 += l.v; start += l.i; return r;
+    const ix = take(l.v < 65536 ? Uint16Array : Uint32Array, l.i); for (let i = 0; i < l.i; i++) I[at++] = ix[i] + v0; if (l.t == null) put('tint', Uint8Array, 4, true, new Uint8Array(l.v * 4).fill(255), v0); else { const c = new Uint8Array(buf, base + l.t, l.v * 3), a = new Uint8Array(l.v * 4); for (let i = 0; i < l.v; i++) { a[i * 4] = c[i * 3]; a[i * 4 + 1] = c[i * 3 + 1]; a[i * 4 + 2] = c[i * 3 + 2]; a[i * 4 + 3] = 0; } put('tint', Uint8Array, 4, true, a, v0); } const r = { start, count: l.i, v0, v1: v0 + l.v, tris: l.i / 3 }; v0 += l.v; start += l.i; return r;
   });
   const geometry = new THREE.BufferGeometry(); for (const k in parts) geometry.setAttribute(k, new THREE.BufferAttribute(parts[k].a, parts[k].size, parts[k].norm)); geometry.setIndex(new THREE.BufferAttribute(I, 1)); geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3);
   return { bones: head.bones, points: head.points, dens: head.dens, lods, geometry };
@@ -37,6 +37,12 @@ export async function loadSoldiers(ctx) {
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; { vec3 w = texture2D(uWeave, vNormalMapUv * uTile).xyz; mapN.xy += (w.xy * 2. - 1.) * gWeave * .85; gThread = mix(1., .55 + .82 * w.z, gWeave); } normal = normalize(tbn * mapN); diffuseColor.rgb *= gThread;')
         // cloth fibres and creases scatter most of the grazing highlight; without this every dark material turns the same pale tan in low sun
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ float k = mix(1., .3, gWeave) * mix(.3, 1., smoothstep(.2, .85, texelRoughness.r)); if (metalnessFactor < .5) { material.specularColor *= k; material.specularColorBlended *= k; } }');
+      // detail fades with distance; the farthest level carries its colours in the vertices (tint.a = 0) and uses no maps
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint; varying vec4 vTint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <map_fragment>', '#include <map_fragment>\nif (vTint.a < .5) diffuseColor.rgb = vTint.rgb;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vTint.a < .5) { texelRoughness = vec4(1., .8, .3, 1.); roughnessFactor = .8; }')
+        .replace('normal = normalize(tbn * mapN);', 'mapN.xy *= vTint.a < .5 ? 0. : 1. - .75 * smoothstep(4., 14., length(vViewPosition)); normal = normalize(tbn * mapN);')
+        .replace('#include <aomap_fragment>', 'if (vTint.a > .5) {\n#include <aomap_fragment>\n}');
     };
     mat.userData.uni = uni; out[k] = { kind: k, ...d, material: mat };
   }));
