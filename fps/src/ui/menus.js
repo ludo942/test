@@ -36,8 +36,8 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
   const nav = () => [['↑', '↓'], t('move')], ok = () => [t('k.enter'), t('select')];
 
   // List with a hull draught scale: the waterline settles on the focused entry.
-  function drafts(items) {
-    const wl = h('i.wl'), list = h('div.drafts', h('div.scale', Array.from({ length: 25 }, (_, i) => h(i % 4 ? 'i' : 'i.n', i % 4 ? '' : h('b', String(24 - i))))), wl, h('div.items', items)); water = wl; return list;
+  function drafts(items, d) {
+    const wl = h('i.wl'), list = h('div.drafts', h('div.scale', Array.from({ length: 25 }, (_, i) => h(i % 4 ? 'i' : 'i.n', i % 4 ? '' : h('b', String(24 - i))))), wl, h('div.items', items), d); water = wl; return list;
   }
   const settle = (e) => { if (!water || !e.closest('.items')) return; const y = e.offsetTop + e.offsetHeight / 2 - water.offsetHeight / 2; water.style.transform = `translateY(${y}px)`; };
 
@@ -46,14 +46,14 @@ export function createMenus(ctx, { settings, profile, stage, chart, actions }) {
     title() {
       const d = h('p.desc'), r = profile.rank;
       const it = (k, to) => btn('item', t(`title.${k}`), () => api.open(to || k), t(`title.${k}.d`));
-      return h('section.title', h('header.word', h('span.emblem', { html: mark }), h('h1', 'BLACKTIDE')), drafts([btn('item', t('title.mission'), () => actions.mission(), t('title.mission.d')), it('play'), it('loadout'), it('settings'), it('controls')]), d,
+      return h('section.title', h('header.word', h('span.emblem', { html: mark }), h('h1', 'BLACKTIDE')), drafts([btn('item', t('title.mission'), () => actions.mission(), t('title.mission.d')), it('play'), it('loadout'), it('settings'), it('controls')], d),
         h('div.rank', h('div.rk-row', h('b', t('level', { n: r.rank })), h('span', t('level.next', { n: r.need - r.into, m: r.rank + 1 }))), h('div.xp', h('i', { style: `transform:scaleX(${r.k.toFixed(3)})` }))),
         h('div.place', t('title.place')), foot(nav(), ok()));
     },
     pause() {
       const d = h('p.desc'), m = ctx.match, cv = h('canvas.plan');
       const s = h('section.pause', h('h2', t('pause.title')), h('p.sub', `${t(`mode.${m.mode}`)}, ${t(`diff.${m.difficulty.id}`)}`),
-        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))]), muteBtn(), d,
+        drafts([btn('item', t('pause.resume'), () => actions.resume(), t('pause.resume.d')), ...(ctx.chase?.active && seenChase() ? [btn('item', t('pause.skip'), () => actions.skip(), t('pause.skip.d'))] : []), btn('item', t('title.settings'), () => api.open('settings'), t('title.settings.d')), btn('item', t('title.controls'), () => api.open('controls'), t('title.controls.d')), btn('item', t('pause.restart'), () => actions.restart(), t('pause.restart.d')), btn('item', t('pause.quit'), () => actions.quit(), t('pause.quit.d'))], d), muteBtn(),
         h('div.pl', cv, h('div.pl-s', stat('end.score', num(m.score)), stat('end.kills', num(m.kills)), stat('end.acc', pct(m.accuracy)), stat('end.deaths', num(m.deaths)))), foot(nav(), ok(), [t('k.esc'), t('pause.resume'), () => actions.resume()]));
       after(() => drawPlan(cv, chart(), (g, at, r, k) => { const p = ctx.player, [x, y] = at(p.position.x, p.position.z); if (m.zone) { const [a, b] = at(m.zone.position.x, m.zone.position.z); g.strokeStyle = zoneColor(m.zone.state); g.lineWidth = 2 * r; g.beginPath(); g.arc(a, b, m.zone.radius * k, 0, 7); g.stroke(); } g.save(); g.translate(x, y); g.rotate(-p.yaw); g.fillStyle = colors.friend; g.beginPath(); g.moveTo(0, -9 * r); g.lineTo(6.5 * r, 7 * r); g.lineTo(0, 3 * r); g.lineTo(-6.5 * r, 7 * r); g.fill(); g.restore(); }));
       return s;
