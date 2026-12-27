@@ -59,7 +59,7 @@ export async function createMatch(ctx) {
       return { result, mode: m.mode, difficulty: m.difficulty.id, score: m.score, kills: m.kills, deaths: m.deaths, shots: m.shots, hits: m.hits, accuracy: m.accuracy, headshots: m.headshots, bestStreak: m.bestStreak, time: ctx.time - startAt, wave: m.wave, waves: m.waves, you: Math.floor(m.you), them: Math.floor(m.them), medals: { ...scoring.medals }, weapon: scoring.weapon, xp: Math.max(0, sum + ex), parts, best: m.score };
     },
     props(on) { ring.group.visible = crate.group.visible = on; },
-    update(dt) { ring.update(dt, zone.state); crate.update(dt); if (m.state === 'ended') { if (ctx.time > endAt) { ctx.timeScale = 1; m.state = 'over'; const s = m.summary(); clear(); events.emit('match:summary', s); } return; } if (m.state !== 'playing') return; streaks.update(); reinforce(); if (m.respawnAt && ctx.time > m.respawnAt) { m.respawnAt = 0; if (m.mode === 'mission') retry(); else respawn(); } modes[m.mode](dt); },
+    update(dt) { scoring.update(dt); ring.update(dt, zone.state); crate.update(dt); if (m.state === 'ended') { if (ctx.time > endAt) { ctx.timeScale = 1; m.state = 'over'; const s = m.summary(); clear(); events.emit('match:summary', s); } return; } if (m.state !== 'playing') return; streaks.update(); reinforce(); if (m.respawnAt && ctx.time > m.respawnAt) { m.respawnAt = 0; if (m.mode === 'mission') retry(); else respawn(); } modes[m.mode](dt); },
   });
   function clear() { enemies.clear(); pending = 0; queue = []; crate.hide(); ring.hide(); m.zone = null; m.prompt = null; m.respawnAt = 0; }
   function reinforce() { while (queue.length && queue[0] <= ctx.time) { queue.shift(); spawn(); } }

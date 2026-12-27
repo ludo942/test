@@ -6,7 +6,7 @@ const CAP = 4;
 export function createRings(frame) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
   const at = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), hot = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 2), 2); for (const a of [at, look, hot]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', at); g.setAttribute('look', look); g.setAttribute('hot', hot); g.instanceCount = 0;
-  const mat = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, transparent: true, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u },
+  const mat = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, transparent: true, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u },
     vertexShader: /* glsl */`
 #include <common>
 #include <fog_pars_vertex>

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { cabinLight } from './cabin.js';
 import { fetchModel } from '../vehicles/models.js';
 
-// Sarcelle: canvas shirt, plate carrier with a day pack, padded jeans, covered helmet over a headset, teal bands on both arms. Her body is baked (see build/mate.py) for the skeleton of the soldiers and stands in for the mesh of one of them.
-const SWAY = .011, TURN = .22, SIZE = .89, FACE = .4, KICK = .02, RIM = { cool: 0x5f86c4, warm: 0xff9a4a, power: 2.6, gain: .55 };   // RIM: edge light, cool from the inside of the van, warm from the road
+// Sarcelle: creased canvas shirt with turned-back cuffs, dark gloves with a pale leather back, grey balaclava and neck roll, plate carrier with a day pack, padded jeans, covered helmet over a headset, teal bands on both arms. Her body is baked (see build/mate.py) for the skeleton of the soldiers and stands in for the mesh of one of them.
+const SWAY = .011, TURN = .22, SIZE = .89, FACE = .4, KICK = .02, EDGE = .3, RIM = { cool: 0x5f86c4, warm: 0xff9a4a, power: 2.6, gain: .55 };   // EDGE: share of the colour left where a form turns away, so that hand, rifle and sleeve stay apart. RIM: edge light, cool from the inside of the van, warm from the road
 const files = import.meta.glob('./assets/mate*.{bin,webp}', { query: '?url', import: 'default', eager: true });
 export async function loadMate(ctx) {
   const tl = new THREE.TextureLoader(), aniso = Math.min(ctx.settings.quality === 'low' ? 2 : 8, ctx.renderer.capabilities.getMaxAnisotropy()), tex = async (k, srgb) => { const t = await tl.loadAsync(files[`./assets/mate_${k}.webp`]); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
@@ -16,6 +16,7 @@ export async function loadMate(ctx) {
 function dress(mesh, k) {
   const m = mesh.material, keep = m.userData; m.userData = {}; const c = m.clone(); m.userData = keep; c.userData = {}; c.name = 'companion'; c.defines = { ...m.defines }; c.map = k.map; c.normalMap = k.normalMap; c.aoMap = c.roughnessMap = c.metalnessMap = k.orm; const prev = m.onBeforeCompile, was = m.customProgramCacheKey.call(m), u = { uCool: { value: new THREE.Color(RIM.cool) }, uWarm: { value: new THREE.Color(RIM.warm) } };
   c.onBeforeCompile = function (s, r) { prev.call(this, s, r); Object.assign(s.uniforms, u, { uFade: { value: 1 } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCool, uWarm;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+diffuseColor.rgb *= mix(${EDGE}, 1., smoothstep(.04, .5, abs(dot(normal, normalize(vViewPosition)))));
 { float e = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), ${RIM.power.toFixed(1)}), ao = texture2D(aoMap, vAoMapUv).r; totalEmissiveRadiance += (uCool * smoothstep(.1, -.8, normal.x) + uWarm * smoothstep(-.1, .8, normal.x)) * e * ao * (.12 + diffuseColor.rgb) * ${RIM.gain.toFixed(2)}; }`); };
   c.customProgramCacheKey = () => `${was}|companion`; mesh.material = cabinLight(c, .8, .55, .75); mesh.geometry = k.geometry;
 }
