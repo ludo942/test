@@ -1,7 +1,7 @@
 // Measures every touch button against every other one and against the text the player must read, on the built game. node tools/touch-layout.mjs OUT PORT
 // Everything that can show at once is shown at once: live charge, low ammo, low health, subtitle, points, use prompt, both streaks.
 import { createRequire } from 'module'; import { spawn } from 'child_process'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [,, out = '/tmp/layout', port = '8123'] = process.argv, SIZES = [[800, 730], [860, 400], [390, 780]];
+const [,, out = '/tmp/layout', port = '8123'] = process.argv, SIZES = [[800, 730], [860, 400], [390, 800]];
 const srv = spawn('python3', ['-m', 'http.server', port, '-d', 'dist', '--bind', '127.0.0.1'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800));
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
 const c = await b.newContext({ viewport: { width: 800, height: 730 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, locale: 'fr-FR' }), p = await c.newPage(); p.setDefaultTimeout(300000);
@@ -19,7 +19,7 @@ const measure = (ride) => p.evaluate((ride) => {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i].r, b = list[j].r, d = Math.max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3]); if (d < (list[i].k === 'text' && list[j].k === 'text' ? -1.5 : 0)) bad.push(`${list[i].n} / ${list[j].n} by ${(-d).toFixed(1)} px`); else if ((list[i].k === 'button' || list[j].k === 'button') && d < gap) { gap = d; pair = `${list[i].n} / ${list[j].n}`; } }
   const small = list.filter((e) => e.k === 'button').reduce((m, e) => Math.min(m, e.r[2] - e.r[0]), 1e9);
   const tiny = [], tw = document.createTreeWalker(U, 4); let least = 99; while (tw.nextNode()) { const n = tw.currentNode, e = n.parentElement; if (!n.data.trim() || !shown(e)) continue; const f = parseFloat(getComputedStyle(e).fontSize); least = Math.min(least, f); if (f < 10.95) tiny.push(`${n.data.trim().slice(0, 24)} ${f.toFixed(1)} (${e.className || e.tagName} in ${e.parentElement.className})`); }
-  window.__undo = () => { const i = g.c4.charges.indexOf(live); if (i >= 0) g.c4.charges.splice(i, 1); q.forEach((s, k) => { s.ready = ready[k]; }); g.ui.hud.setPrompt(null); g.player.health = was.hp; }; return { list, bad, gap: +gap.toFixed(1), pair, small: +small.toFixed(0), tiny, least: +least.toFixed(1) };
+  window.__undo = () => { const i = g.c4.charges.indexOf(live); if (i >= 0) g.c4.charges.splice(i, 1); q.forEach((s, k) => { s.ready = ready[k]; }); g.ui.hud.setPrompt(null); g.player.health = was.hp; }; return { list, bad, gap: +gap.toFixed(1), pair, small: +small.toFixed(1), tiny, least: +least.toFixed(1) };
 }, ride);
 try {
   await p.goto(`http://127.0.0.1:${port}/?q=low&touch`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__game?.frame > 6 && !document.querySelector('.boot'));
@@ -27,7 +27,7 @@ try {
     await p.evaluate((ride) => { const g = __game; g.ui.hideMenu(); g.input.enabled = true; g.match.start(ride ? { mode: 'mission', checkpoint: 0, primary: 'kestrel', secondary: 'pelican' } : { mode: 'holdout' }); g.player.invulnerable = true; g.timeScale = 0; }, ride); await p.waitForTimeout(1500);
     for (const [w, h] of SIZES) {
       await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(600); const r = await measure(ride); await p.screenshot({ path: `${out}_${ride ? 'ride' : 'foot'}_${w}x${h}.png` }); await p.evaluate(() => window.__undo());
-      for (const m of r.tiny) r.bad.push(`text under 11 px: ${m}`); const need = ride ? ['subtitle', 'low ammo', 'take cover', 't-tactical', 't-detonate', 't-swap'] : ['low ammo', 'take cover', 't-tactical', 't-detonate', 't-swap']; for (const n of need) if (!r.list.some((e) => e.n === n)) r.bad.push(`${n} not shown`);
+      if (r.small < 44) r.bad.push(`touch area of ${r.small} px`); for (const m of r.tiny) r.bad.push(`text under 11 px: ${m}`); const need = ride ? ['subtitle', 'low ammo', 'take cover', 't-tactical', 't-detonate', 't-swap'] : ['low ammo', 'take cover', 't-tactical', 't-detonate', 't-swap']; for (const n of need) if (!r.list.some((e) => e.n === n)) r.bad.push(`${n} not shown`);
       console.log(r.bad.length ? 'FAIL' : 'PASS', `${ride ? 'van' : 'street'} ${w}x${h}`, `${r.list.length} boxes, smallest gap to a button ${r.gap} px (${r.pair}), smallest button ${r.small} px, smallest text ${r.least} px`); for (const m of r.bad) console.log('   ', m); bad += r.bad.length; if (process.argv.includes('-v')) for (const e of r.list) console.log('   ', e.n.padEnd(16), e.r.join(' '), e.t || '');
     }
   }
