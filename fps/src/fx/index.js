@@ -11,6 +11,7 @@ import { createEffects } from './effects.js';
 import { createArsenalFx } from './arsenal.js';
 import { createMotes, createEmitters, createFixtures } from './ambient.js';
 
+import { screen } from '../render/fullscreen.js';
 const Q = {
   low: { atlas: 96, blast: 160, half: true, marks: 128, sprites: 160, streaks: 360, motes: 60, scale: .4, decals: 40, budget: 2.2 },
   medium: { atlas: 128, blast: 256, sprites: 520, streaks: 1100, motes: 220, scale: .7, decals: 96, budget: 7 },
@@ -24,9 +25,9 @@ export async function createFx(ctx) {
   const W = createSprites(frame, atlas, cfg.sprites, { thinnest: cfg.half ? .045 : .012 }), V = createSprites(frame, atlas, 64, { view: true }), K = createStreaks(frame, cfg.streaks), D = createDebris(ctx, frame, rng, cfg.scale), C = createDecals(ctx, frame, atlas.noise, cfg.decals, cfg.marks), motes = createMotes(ctx, frame, rng, cfg.motes), rings = createRings(frame);
 
   // Transparent layer. Drawn over the finished world (after its occlusion and fog) and under the weapon, by riding on the
-  // first moment of the view-model pass. Depth against the world is tested in the shaders with the copy taken in the main pass.
-  const layer = new THREE.Scene(); layer.add(motes.mesh, rings.mesh, W.mesh, K.mesh); const before = ctx.viewScene.onBeforeRender;
-  ctx.viewScene.onBeforeRender = function (r, s, c, t) { before.call(this, r, s, c, t); if (c !== ctx.viewCamera || !frame.u.uHasDepth.value) return; const a = r.autoClear; r.autoClear = false; r.render(layer, camera); r.autoClear = a; };
+  // backdrop, the first thing drawn in the view-model pass: earlier than that it would be painted over. Depth against the world is tested in the shaders with the copy taken in the main pass.
+  const layer = new THREE.Scene(); layer.add(motes.mesh, rings.mesh, W.mesh, K.mesh);
+  screen.onAfterRender = (r, s, c) => { if (c !== ctx.viewCamera || !frame.u.uHasDepth.value) return; const a = r.autoClear; r.autoClear = false; r.render(layer, camera); r.autoClear = a; };
   const vroot = new THREE.Group(); ctx.viewScene.add(vroot); vroot.add(V.mesh);
 
   // Local lights: 0 muzzle, 1 blast, 2 persistent fire or arc. The count never changes, so materials never recompile.
@@ -56,12 +57,13 @@ export async function createFx(ctx) {
   const muzzleView = () => { const vm = ctx.weapons?.viewmodel; if (vm?.muzzleView) return vm.muzzleView(m); if (!vm) return null; vm.muzzleWorld(m); return camera.worldToLocal(m); };
   const fire = (e) => {
     const c = e.weapon?.class === 'Sidearm', s = (c ? .72 : 1) * rng.range(.86, 1.16), ads = e.ads || 0; camera.updateMatrixWorld(); camera.matrixWorld.extractBasis(right, upv, dir); dir.negate(); const p = muzzleView();
-    if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 + .35 * ads), 1); vl.position.copy(p); vl.position.z -= .05; vl.position.y += .03; vpeak = 1.5 * lumK(); vt = .045; }
+    if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 - .4 * ads), 1, undefined, ads); vl.position.copy(p); vl.position.z += .30 * ads - .05; vl.position.y += .03 + .11 * ads; vl.position.x -= .07 * ads; vpeak = (1.5 + .5 * ads) * lumK(); vt = .045; }
     const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); vent = veil; fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
     tmp.copy(e.end).sub(w); const d = tmp.length();
     // Against a wall the light backs off toward the shooter and dims, or the inverse square burns every raised edge white.
-    const gap = THREE.MathUtils.clamp(Math.pow(d / 4.5, 1.4), .05, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, 9 * s * gap, 11, .05); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
-    const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; fxs.brass(q.x, q.y, q.z, u.x + (v?.x || 0), u.y + 1.1, u.z + (v?.z || 0), ej.length / .045, ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z, veil); }
+    const gap = THREE.MathUtils.clamp(Math.pow(d / 4.5, 1.4), .05, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, (9 + 15 * ads) * s * gap, 11, .06); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, (1 - .45 * ads) * veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
+    // while aiming the case sits right in front of the eye: smaller, and thrown clear of the view
+    const ej = ctx.weapons.viewmodel.eject, v = ctx.player?.velocity; if (ej) { const q = ej.position, u = ej.velocity; const k = 1 - .5 * ads, side = 2.6 * ads; fxs.brass(q.x + right.x * .05 * ads, q.y + right.y * .05 * ads, q.z + right.z * .05 * ads, u.x + right.x * side + (v?.x || 0), u.y + 1.1 - .7 * ads, u.z + right.z * side + (v?.z || 0), k * ej.length / .045, k * ej.radius / .0048); fxs.port(q.x, q.y, q.z, u.x, u.y, u.z, veil); }
     heat = Math.min(1, heat + .11); last = sys.time;
   };
   const enemyFire = (e) => { const o = e.muzzle || e.origin; tmp.copy(e.end).sub(o); const d = tmp.length(); if (d < .5) return; tmp.divideScalar(d); const k = e.muzzle ? 0 : .55, x = o.x + tmp.x * k, y = o.y + tmp.y * k - (e.muzzle ? 0 : .12), z = o.z + tmp.z * k; dir.copy(tmp); fxs.flash(W, x, y, z, dir.x, dir.y, dir.z, rng.range(1.5, 2.1), 1.1); if (e.muzzle) fxs.brass(x - dir.x * .45 - dir.z * .05, y + .03, z - dir.z * .45 + dir.x * .05, -dir.z * 2.6, 1.6, dir.x * 2.6, 1, 1); fxs.gas(x, y, z, dir.x, dir.y, dir.z, 1.3, 1, .6); fxs.muzzleSparks(x, y, z, dir.x, dir.y, dir.z, 4); lights.flash(0, x + dir.x * .3, y + .1, z + dir.z * .3, 1, .62, .30, 14, 10, .05); m.set(x, y, z); K.tracer(m, dir, d + 12, { speed: 300, length: 8, width: .026, r: 1, g: .42, b: .16 }); };
