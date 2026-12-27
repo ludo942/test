@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sheen } from './sheen.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 
 // Baked vehicles (see build/): one atlas each, a near and a far level, panes and lamps. The colour map holds everything but the paint; its alpha says how much paint shows, so one instance colour tints every panel alike.
@@ -24,8 +25,8 @@ export async function loadAtlas(ctx, name, o = {}) {
 }
 // Tint only where paint shows. Works with an instance colour or, without one, with material.color.
 export function painted(m) {
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pt = texture2D(map, vMapUv); vec3 tint = diffuse;\n#ifdef USE_COLOR\n tint *= vColor.rgb;\n#endif\ndiffuseColor = vec4(pt.rgb + pt.a * tint, 1.);').replace('#include <color_fragment>', ''); };
-  m.customProgramCacheKey = () => 'baked-paint'; return m;
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 pt = texture2D(map, vMapUv); vec3 tint = diffuse;\n#ifdef USE_COLOR\n tint *= vColor.rgb;\n#endif\ndiffuseColor = vec4(pt.rgb + pt.a * tint, 1.);').replace('#include <color_fragment>', ''); sheen(s, 'pt.a * (1. - smoothstep(.35, .75, roughnessFactor))'); };
+  m.customProgramCacheKey = () => 'baked-paint-night'; return m;
 }
 export async function loadMeshes(name) { return readMeshes(await fetchModel(url(`${name}.bin`))); }
 export async function loadVehicles(ctx, kinds) {                          // kinds: names of the atlases, 'street' holds the panel van, the moped and the car wheel

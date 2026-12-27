@@ -52,6 +52,12 @@ function verge(b) {
   b.box('concrete', [36, .2, L], [27.3, -.35, 0], { c: 0 }); b.box('concrete', [40, .2, L], [-46.6, -.35, 0], { c: 0 });
 }
 function wall(b, x, h) { b.box('concrete_wall', [.24, h, L], [x, 0, 0], { c: 0 }); for (let i = -1; i < 2; i++) b.box('metal', [.34, h + .15, .22], [x, 0, i * 8], { c: 0 }); b.box('metal', [.4, .1, L], [x, h, 0], { c: 0 }); }
+// Jet fan slung between two ceiling beams: silencer drum with flared rims, dark throat behind a grille, hub, four straps to the slab.
+function fan(b, x, y, z) {
+  b.cyl('metal', .40, 2.1, [x, y, z], { axis: 'z', seg: 14 }); b.cyl('metal_dark', .345, 2.24, [x, y, z], { axis: 'z', seg: 14 });
+  for (const q of [-1, 1]) { b.cyl('metal', .45, .10, [x, y, z + q * 1.02], { axis: 'z', seg: 14 }); b.cyl('metal', .11, .05, [x, y, z + q * 1.13], { axis: 'z', seg: 8 }); for (const w of [0, Math.PI / 3, -Math.PI / 3]) { const c = Math.cos(w) * .36, d = Math.sin(w) * .36; b.beam('metal', [x - c, y - d, z + q * 1.135], [x + c, y + d, z + q * 1.135], .022, .022); }
+    for (const u of [-1, 1]) b.beam('metal', [x + u * .40, y + .08, z + q * .72], [x + u * .52, 5.66, z + q * .72], .06, .05); b.box('metal', [1.2, .05, .16], [x, 5.60, z + q * .72], { c: 0 }); }
+}
 const PROTO = {
   open(b) { carriage(b); verge(b); lampPost(b); wall(b, 11.2, 3.4); },
   over(b) {
@@ -60,7 +66,7 @@ const PROTO = {
   },
   tunnel(b) {
     carriage(b, false); for (const q of [-1, 1]) { const x = q * 9.35; b.box('concrete_barrier', [.9, .85, L], [q * 9, 0, 0], { c: 0 }); b.box('tile_orange', [.3, 3.1, L], [x, .85, 0], { c: 0 }); b.box('car_white', [.32, .22, L], [x, 2.3, 0], { c: 0 }); b.box('concrete', [.3, 1.7, L], [x, 3.95, 0], { c: 0 }); b.box('metal', [.5, .16, L], [q * 8.5, 5.0, 0], { c: 0 }); for (const z of [-6, 6]) { b.box('metal', [.55, .1, 2.8], [q * 5.2, 5.42, z], { c: 0 }); b.box('lamp_warm', [.4, .05, 2.5], [q * 5.2, 5.38, z], { c: 0 }); } b.box('lamp_green', [.08, .26, .7], [q * 9.14, 3.2, -10], { c: 0 }); }
-    b.box('concrete', [19.4, .4, L], [0, 5.65, 0], { c: 0 }); for (const z of [-10, -2, 6]) b.box('concrete', [18.6, .32, .5], [0, 5.36, z + 1], { c: 0 }); b.cyl('metal', .62, 2.6, [0, 4.95, -9], { axis: 'z', seg: 12 });
+    b.box('concrete', [19.4, .4, L], [0, 5.65, 0], { c: 0 }); for (const z of [-10, -2, 6]) b.box('concrete', [18.6, .32, .5], [0, 5.36, z + 1], { c: 0 }); fan(b, 0, 5.02, -5);
   },
   portal(b) { carriage(b); verge(b); b.box('concrete_wall', [38, 3.6, 1.2], [0, 5.6, 0], { c: .06 }); for (const x of [-14.4, 14.4]) b.box('concrete_wall', [9.6, 5.6, 1.2], [x, 0, 0], { c: 0 }); b.box('car_white', [18.8, .35, 1.3], [0, 5.55, 0], { c: 0 }); for (const z of [-1, 1]) for (const x of [-6, -2, 2, 6]) b.box('lamp_amber', [.5, .18, .08], [x, 6.3, z * .66], { c: 0 }); b.box('concrete', [50, .4, 4], [0, 9, 0], { c: 0 }); },
   ramp(b) { b.box('asphalt', [HALF * 2 + 1.6, .3, L], [0, -.3, 0], { c: 0 }); for (const x of [-7.35, 7.35]) dash(b, x, 0, L, .22); for (const z of [-6, 6]) dash(b, 0, z, 3.4); for (const q of [-1, 1]) { b.prism('concrete_barrier', JERSEY, L, [q * 8.85, 0, 0]); b.box('concrete_wall', [.5, 4.2, L], [q * 9.7, 0, 0], { c: 0 }); b.box('concrete', [36, .2, L], [q * 28, -.35, 0], { c: 0 }); } b.cyl('metal', .1, 8.6, [-9.05, 0, 0], { seg: 8 }); b.beam('metal', [-9, 8.9, 0], [-6.8, 8.9, 0], .09, .09); b.box('lamp_warm', [.7, .04, .22], [-6.8, 8.82, 0], { c: 0 }); },

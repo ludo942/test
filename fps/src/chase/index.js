@@ -7,7 +7,10 @@ import { createMate, loadMate } from './mate.js';
 import { createDress } from './dress.js';
 import { loadHold } from './cabin.js';
 import { loadVehicles } from '../vehicles/models.js';
+import { setNight } from '../vehicles/sheen.js';
 import { createChaseSound } from './sound.js';
+const NIGHT = 1;                                                       // strength of the lamps and house fronts mirrored in paint and glass
+const READY = [.95, .62], OUT = [[.09, .03, 1.12], [.12, .04, 1.05]];   // where a gunman points between bursts, sideways and up, for each metre of distance. OUT: how much further than seated he hangs out of a car and of the armoured one [m, m, times the lean]
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rnd = (a, b) => a + Math.random() * (b - a), smooth = THREE.MathUtils.smoothstep;
@@ -50,7 +53,7 @@ export function createChase(ctx) {
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
     raycast(o, d, max) { const e = ctx.enemies.raycast(o, d, max); return cars.raycast(o, d, e ? e.distance : max) || e; },
     sound(dt, eng) { sound?.update(dt, eng); },
-    stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
+    stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; setNight(0); Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
     // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
     dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); dress.dispose(); for (const k in ctx.carModels) { const m = ctx.carModels[k], q = m.material || m; if (m.shared) continue; for (const n of ['map', 'normalMap', 'aoMap', 'orm']) q[n]?.dispose?.(); } api.loaded = false; road = cars = body = null; },
@@ -69,7 +72,7 @@ export function createChase(ctx) {
   function arrive(kind, gap, lane) {
     const spec = KINDS[kind], c = cars.spawn(kind, van.s - gap, lane ?? rnd(-5.6, 5.6), van, { v: van.v + (gap > 40 ? 9 : 0) }); c.home = c.gap = kind === 'moto' ? rnd(9, 15) : spec.boss ? 15 : rnd(12, 19); c.laneAt = rnd(1.5, 4); if (lane == null) c.lane = c.x; if (kind !== 'moto') driver(c);
     for (const [pose, at, type] of spec.crew) {
-      const [x, y, z] = spec.seats[at], e = ctx.enemies.createSoldier({ kind: type, seat: pose, anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, rider = pose === 'rider'; e.health = e.maxHealth = rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c; e.garb = kind === 'moto' ? 'rider' : 'crew';
+      const [x, y, z] = spec.seats[at], e = ctx.enemies.createSoldier({ kind: type, seat: pose, anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, rider = pose === 'rider'; e.health = e.maxHealth = rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c; e.garb = kind === 'moto' ? 'rider' : 'crew'; if (e.rig.seat.roll) { const q = e.rig.seat, o = OUT[spec.boss ? 1 : 0]; e.rig.seat = { ...q, hip: [q.hip[0] + Math.sign(q.hip[0]) * o[0], q.hip[1] + o[1], q.hip[2]], roll: q.roll * o[2] }; }
       const m = { e, c, rider, tall: kind === 'moto' ? .72 : .78, aim: new V3(), position: e.position, alive: true, cool: rnd(.6, 1.6) + (cars.stats.spawned === 1 ? 0 : .8), left: 0, next: 0, wind: 0, kill() { if (e.alive) { if (c.v > 6 || c.blown) e.eject(B.copy(c.vel).add(C.set(rnd(-2, 2), rnd(2, 4), 0))); else hurt(1e4, { part: 'torso', point: e.position, direction: A.copy(c.vel).normalize().clone(), kind: 'crash', weapon: ctx.weapons.current.def }); } after(); } };
       const after = () => { if (e.alive) return; m.alive = false; if (m.held) { m.held = false; tokens--; } if (rider) cars.lose(c, 'rider'); };
       e.damage = (n, hit) => { if (hit?.kind === 'explosion' && hit.source === 'chase' && n < 999) n *= .5; hurt(n, hit); m.wind = Math.max(m.wind, .35); after(); }; c.crew.push(m); marks.push(m);
@@ -116,14 +119,15 @@ export function createChase(ctx) {
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i], { e, c } = m; if (!e.alive || !cars.list.includes(c)) { if (m.held) tokens--; m.held = false; m.alive = false; marks.splice(i, 1); continue; }
       const r = e.rig; if (r.chest?.x && r.sh.ix.Spine2 != null) m.aim.copy(r.P[r.sh.ix.Spine2]); else m.aim.copy(r.bp).add(A.set(0, m.tall - .25, 0)); if (m.rider) { e.steer(clamp(-c.roll * 2, -1, 1)); continue; }
-      D.subVectors(C, m.aim); const flatD = Math.hypot(D.x, D.z), fit = dt && player.alive && c.motion === 'drive' && flatD < 46 && van.s < STOP - 60; e.aimAt(c.motion === 'drive' && flatD < 60 ? C : null);
+      D.subVectors(C, m.aim); const flatD = Math.hypot(D.x, D.z), fit = dt && player.alive && c.motion === 'drive' && flatD < 46 && van.s < STOP - 60; const sd = Math.sign(A.setFromMatrixColumn(c.mat, 0).dot(D.subVectors(m.aim, c.pos))) || 1; D.subVectors(C, m.aim);
+      m.up = (m.up ?? 1) + ((m.left || m.cool < .35 && tokens < cap ? 0 : 1) - (m.up ?? 1)) * (1 - Math.exp(-7 * dt)); e.aimAt(c.motion === 'drive' && flatD < 60 ? A.multiplyScalar(sd * flatD * READY[0] * m.up).add(C).setY(C.y + flatD * READY[1] * m.up) : null);      // between bursts the muzzle goes up and out beside the car: the whole gun shows, and it comes down before he fires
       if (!fit) { m.left = 0; if (m.held) { m.held = false; tokens--; } continue; }
       m.cool -= dt; m.wind = Math.max(0, m.wind - dt); const [lo, hi, every, dmg] = BURST[e.kind] || BURST.rifle;
       if (!m.left && m.cool < 0 && tokens < cap) { m.held = true; tokens++; m.left = lo + Math.floor(Math.random() * (hi - lo + 1)); m.shot = 0; m.next = .28; }
       if (m.left && m.wind <= 0 && (m.next -= dt) <= 0) {
         r.point('muzzle', B); const diff = ctx.match.difficulty?.id, hard = { recruit: .7, regular: 1, hardened: 1.25, blacktide: 1.5 }[diff] || 1, hit = Math.random() < clamp(lerp(.34, .12, smooth(flatD, 8, 40)) * hard * (m.shot < 1 ? .4 : 1) * [.6, .75, .9][beat], 0, .7) && ctx.time > safe;
         const end = C.clone(); if (hit) end.y -= rnd(.1, .4); else { const a = Math.random() * 6.283, q = rnd(.5, 1.5); end.x += Math.cos(a) * q; end.y += Math.sin(a) * q * .8 + .1; end.z += Math.cos(a) * q * .4; if (Math.abs(end.y - 1.7) > .3) end.addScaledVector(D.subVectors(end, B).normalize(), 3); }
-        if (!e.fire(end, hit, dmg)) { m.next = .06; continue; } m.next += every; m.left--; m.shot++; if (hit) { safe = ctx.time + .22; api.stats.damage += dmg; } else if (Math.random() < .3) { D.subVectors(end, B).normalize(); events.emit('bullet:impact', { point: end, normal: D.clone().negate(), surface: 'metal', direction: D.clone(), enemy: e, shooter: e }); }
+        if (!e.fire(end, hit, dmg)) { m.next = .06; continue; } m.next += every; r.recoil?.(1.3); m.left--; m.shot++; if (hit) { safe = ctx.time + .22; api.stats.damage += dmg; } else if (Math.random() < .3) { D.subVectors(end, B).normalize(); events.emit('bullet:impact', { point: end, normal: D.clone().negate(), surface: 'metal', direction: D.clone(), enemy: e, shooter: e }); }
         if (!m.left) { m.held = false; tokens--; m.cool = rnd(1.1, 2.4) * [1.25, 1.1, .95][beat]; if (Math.random() < .35) { e.reload(); m.cool += 1.6; } }
       }
     }
@@ -135,7 +139,7 @@ export function createChase(ctx) {
     // the lamp row follows the chord of the road behind the van
     const R = rhythm, t = api.tunnel, inside = t > .5, k = kindAt(Math.floor(van.s / SEG)), sp = inside ? SEG / 2 : SEG, s0 = (Math.floor(van.s / sp) + .5) * sp; road.path.point(s0, 0, 0, A); road.path.point(s0 - 96, 0, 0, B); R.origin.copy(A); R.axis.subVectors(A, B).setY(0).normalize(); R.offset = 0; R.spacing = sp; R.gain = Math.abs(2 * t - 1);
     const street = k === 'street', xs = inside ? [-5.2, 5.2] : street ? [-8.6, 8.6] : k === 'ramp' ? [-6.8, -6.8] : [-6.8, -11.3]; R.rows.forEach((w, i) => { w.x = -xs[i]; w.y = inside ? 5.2 : street ? 6.1 : 8.6; w.intensity = inside ? 95 : street ? 90 : k === 'ramp' && i ? 0 : 230; w.range = inside ? 17 : street ? 20 : 34; }); const px = R.axis.z, pz = -R.axis.x; if (px * Math.cos(road.path.heading(s0)) + pz * -Math.sin(road.path.heading(s0)) > 0) for (const w of R.rows) w.x = -w.x;
-    R.rows.forEach((w, i) => { w.at = xs[i]; }); body.cabin.update(dt, van, R.rows, van.s - s0 + (van.s < s0 ? sp : 0), sp, R.gain);
+    R.rows.forEach((w, i) => { w.at = xs[i]; }); setNight(NIGHT, t, R); body.cabin.update(dt, van, R.rows, van.s - s0 + (van.s < s0 ? sp : 0), sp, R.gain);
   }
 
   // Things that happen to the van by distance, so the pace changes even when the player is winning.
