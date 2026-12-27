@@ -149,7 +149,7 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
           high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) ); far = smoothstep( 4.0, 18.0, length( vViewPosition ) );
         #endif
         vec3 warm = btBounce / max( lit, 1e-3 );
-        iblIrradiance += btCount.w * high * ( mix( vec3( 7.0, 8.0, 9.5 ), warm * 16.0, pool ) + far * ( 1.0 - smoothstep( 0.10, 0.22, lit ) ) * vec3( 46.0, 41.0, 33.0 ) );
+        iblIrradiance += btCount.w * high * ( mix( vec3( 15.0, 17.0, 20.0 ), warm * 26.0, pool ) + far * mix( vec3( 58.0, 54.0, 46.0 ), warm * 34.0, smoothstep( 0.10, 0.40, lit ) ) );
         vec3 ln = normalize( mat3( btWorld ) * transformNormalByInverseViewMatrix( normalize( vNormal ), viewMatrix ) ), ld = btD / max( length( btD ), 1e-3 ); float e = 1.0 - clamp( dot( normalize( vNormal ), geometryViewDir ), 0.0, 1.0 ); // the smooth normal: folds and pouches stay out of it
         totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, length( vViewPosition ) ) ) * high; }
     #endif

@@ -98,9 +98,23 @@ def bake(kind, TEX=2048, SS=2):
     lods = [mesh(lo)]
     n0 = len(lods[0]['idx']) // 3
     for r in LODS: o = dup(lo); mod(o, 'DECIMATE', ratio=r / n0, use_collapse_triangulate=True); freeze(o); lods.append(mesh(o)); bpy.data.objects.remove(o)
+    lods[-1] = painted(lo, lods[0], [i for i, p in enumerate(P) if p['name'] in ('gun', 'gunmag')])
     lods.append(proxy(lo, lods[0], [i for i, p in enumerate(P) if p['name'] in ('gun', 'gunmag')]))
     log('lods', [len(l['idx']) // 3 for l in lods], [len(l['pos']) for l in lods]); pickle.dump({'maps': R, 'lods': lods, 'points': {a: (np.array(b) + GUNREST).tolist() for a, b in pts.items()}, 'gunrest': GUNREST, 'dens': dens, 'mats': MATS, 'eyes': EYES.tolist()}, open(f'{WORK}/{kind}.pkl', 'wb')); log('done')
 LODS = (16000, 9200, 4400, 2600)                          # the last entry of the file is a closed low shadow hull
+def painted(lo, full, guns, body=1900, gun=620):
+    """Far level: body and kit fused into one skin, the gun kept apart. Every corner remembers a few spots of the atlas, from which pack.py takes its colour."""
+    r, g = dup(lo), dup(lo); q = np.empty(len(lo.data.vertices), np.int32); lo.data.attributes['pid'].data.foreach_get('value', q); gw = np.isin(full['j'][:, 0], [ALL.index(x) for x in ('weapon', 'mag')]); out = {k: [] for k in ('pos', 'nrm', 'suv', 'w', 'j', 'idx')}; off = 0; I = full['idx'].reshape(-1, 3); rng = np.random.default_rng(3)
+    for o, keep, n, isgun in ((r, ~np.isin(q, guns), body, False), (g, np.isin(q, guns), gun, True)):
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(~keep)[0]], context='VERTS')
+        if isgun: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bm.to_mesh(o.data); bm.free()
+        if not isgun: mod(o, 'REMESH', mode='VOXEL', voxel_size=.011); freeze(o); smooth(o, 3, .5)
+        freeze(o); mod(o, 'DECIMATE', ratio=min(1, n / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))), use_collapse_triangulate=True); mod(o, 'TRIANGULATE'); freeze(o); f = np.array([list(p.vertices) for p in o.data.polygons], np.int32); a, nn = co(o), normals(o); fn = np.cross(a[f[:, 1]] - a[f[:, 0]], a[f[:, 2]] - a[f[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+        T = I[(gw[I[:, 0]] == isgun)]; ar = np.linalg.norm(np.cross(full['pos'][T[:, 1]] - full['pos'][T[:, 0]], full['pos'][T[:, 2]] - full['pos'][T[:, 0]]), axis=1); pick = rng.choice(len(T), 160000, p=ar / ar.sum()); b = rng.random((160000, 2)); b[b.sum(1) > 1] = 1 - b[b.sum(1) > 1]; b = np.column_stack([1 - b.sum(1), b]); mixv = lambda x: (x[T[pick]] * b[..., None]).sum(1)
+        sp, sn, su = mixv(full['pos']), mixv(full['nrm']), mixv(full['uv']); tree = cKDTree(sp); cor = a[f] * .7 + a[f].mean(1, keepdims=True) * .3; cn = np.repeat(fn[:, None], 3, 1) if isgun else nn[f]; d, i = tree.query(cor.reshape(-1, 3), k=40); fit = d + .05 * (1 - np.einsum('ijk,ik->ij', sn[i], cn.reshape(-1, 3))); best = np.take_along_axis(i, np.argsort(fit, 1)[:, :8], 1); vi = np.nonzero(gw == isgun)[0]; _, near = cKDTree(full['pos'][vi]).query(a); near = vi[near]
+        c = f.ravel(); out['pos'].append(a[c]); out['nrm'].append(cn.reshape(-1, 3)); out['suv'].append(su[best]); out['w'].append(full['w'][near][c]); out['j'].append(full['j'][near][c]); out['idx'].append(np.arange(len(c)) + off); off += len(c); bpy.data.objects.remove(o)
+    z = {k: np.concatenate(v) for k, v in out.items()}; n = len(z['pos']); return {**z, 'idx': z['idx'].astype(np.int32), 'tan': np.tile([1., 0, 0, 1], (n, 1)), 'uv': np.zeros((n, 2)), 'bones': ALL}
 def proxy(lo, full, guns):
     r = dup(lo); q = np.empty(len(r.data.vertices), np.int32); r.data.attributes['pid'].data.foreach_get('value', q); g = dup(lo); parts = []
     for o, keep, n in ((r, ~np.isin(q, guns), 760), (g, np.isin(q, guns), 130)):
