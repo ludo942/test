@@ -12,10 +12,10 @@ def pack(kind):
 def tinted(l, kind):
     """Corner colours of the far level, taken from the painted atlas and cut down to a small palette so that corners of one colour share a vertex."""
     from PIL import Image; rd = lambda x: np.asarray(Image.open(f'{OUT}/{kind}_{x}.webp').convert('RGB'), np.float32) / 255; C, M = rd('c') ** 2.2, rd('m'); T = len(C); uv = l['suv']; x, y = np.clip((uv[..., 0] * T).astype(int), 0, T - 1), np.clip(((1 - uv[..., 1]) * T).astype(int), 0, T - 1)
-    c = np.median(C[y, x], 1) * (.45 + .55 * np.median(M[y, x, 0], 1))[:, None]; f = c.reshape(-1, 3, 3).mean(1); s = f ** .4545; rng = np.random.default_rng(1); k = s[rng.choice(len(s), 16, replace=False)]
+    c = np.median(C[y, x], 1) * (.45 + .55 * np.median(M[y, x, 0], 1))[:, None]; f = c.reshape(-1, 3, 3).mean(1); s = f ** .4545; bl = np.median(M[y, x, 2], 1).reshape(-1, 3).mean(1); cls = np.where((bl > .17) & (bl < .27), 60, np.where((bl >= .27) & (bl < .36), 100, 0)); rng = np.random.default_rng(1); k = s[rng.choice(len(s), 22, replace=False)]
     red = (s[:, 0] > s[:, 1] * 1.8); k[0] = s[red].mean(0) if red.any() else k[0]
     for _ in range(25): a = ((s[:, None] - k[None]) ** 2 * [1, 1, 1]).sum(2).argmin(1); k = np.array([s[a == i].mean(0) if (a == i).any() else k[i] for i in range(len(k))])
-    t = np.repeat((k[a] * 255).round().astype(int), 3, 0); key = np.concatenate([np.round(l['pos'] * 20000), np.round(l['nrm'] * 60), t], 1).astype(np.int32); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); return {**{n: l[n][first] for n in ('pos', 'nrm', 'tan', 'uv', 'w', 'j')}, 'tint': t[first], 'idx': inv.astype(np.int32).ravel()[l['idx']], 'bones': l['bones']}
+    t = np.repeat(np.column_stack([(k[a] * 255).round().astype(int), cls]), 3, 0); key = np.concatenate([np.round(l['pos'] * 20000), np.round(l['nrm'] * 60), t], 1).astype(np.int32); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); return {**{n: l[n][first] for n in ('pos', 'nrm', 'tan', 'uv', 'w', 'j')}, 'tint': t[first], 'idx': inv.astype(np.int32).ravel()[l['idx']], 'bones': l['bones']}
 def write(kind, lods, bones, P, d, rm, order):
     H, B = {'bones': bones, 'points': P, 'dens': d['dens'], 'lods': []}, b''
     for l in lods:
