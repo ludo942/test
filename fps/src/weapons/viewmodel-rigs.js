@@ -94,3 +94,15 @@ export const RIGS = {
   },
 };
 export { rifleActions, OPEN, NADE, RELAX, POUCH, stow };
+
+// Phones: where the hip pose moves so the gun stays between the ammo plate and the thumb, for three screen shapes (width / height).
+// On top of hip: right, up, back, yaw, pitch. Then: how much further from the eye when aimed (along the sight line, so the aim point does not move).
+// Last two: sideways and back, for what the left hand holds up. The launcher tips up so the round in its mouth shows.
+const SHAPES = [.49, 1.10, 2.15], PHONE = {
+  rifle: [[-.099, -.051, -.098, -.055, 0, -.07, .085, -.07], [-.040, -.041, -.078, 0, 0, -.035, .035, -.04], [-.022, 0, -.02, 0, 0, 0, -.012, 0]],
+  marten: [[-.074, -.034, -.06, -.03, 0, -.09, .085, -.07], [-.044, -.028, -.05, 0, 0, -.05, .035, -.04], [-.004, 0, -.01, 0, 0, 0, -.012, 0]],
+  pelican: [[-.156, -.182, -.19, -.095, .12, -.18, .085, -.07], [-.136, -.106, -.11, -.06, .12, -.15, .035, -.04], [-.066, -.094, -.05, 0, .12, -.10, -.012, 0]],
+};
+export function phoneFrame(id, aspect, out) {
+  const T = PHONE[id] || PHONE.rifle, i = aspect < SHAPES[1] ? 0 : 1, k = Math.min(1, Math.max(0, (aspect - SHAPES[i]) / (SHAPES[i + 1] - SHAPES[i]))); for (let n = 0; n < 8; n++) out[n] = T[i][n] + (T[i + 1][n] - T[i][n]) * k; return out;
+}
