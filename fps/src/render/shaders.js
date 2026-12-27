@@ -151,11 +151,19 @@ export const OUTPUT = /* glsl */`
   uniform sampler2D t; uniform vec2 src, dst; uniform float sharpen, grain, seed;
   float h( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
   void main() {
-    vec2 e = 1.0 / src; vec4 m = textureLod( t, vUv, 0.0 ); vec3 c = m.rgb;
-    vec4 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ), s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ), w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ), g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ), f = vec4( n.a, s.a, w.a, g.a );
-    float same = 1.0 - smoothstep( 0.05, 0.4, max( max( f.x, f.y ), max( f.z, max( f.w, m.a ) ) ) - min( min( f.x, f.y ), min( f.z, min( f.w, m.a ) ) ) ); // 0 across the outline of the gun: its coverage is already right
-    if ( same > 0.0 ) {
-      vec3 mn = min( m.rgb, min( min( n.rgb, s.rgb ), min( w.rgb, g.rgb ) ) ), mx = max( m.rgb, max( max( n.rgb, s.rgb ), max( w.rgb, g.rgb ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen * same ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n.rgb + s.rgb + w.rgb + g.rgb ) * a ) / ( 1.0 + 4.0 * a ), mn, mx ); }
+    vec2 e = 1.0 / src; vec3 c;
+    if ( src.x < dst.x - 0.5 ) { // enlarged: a cubic in five reads keeps what a straight stretch blurs away, and sharpens by the depth of its lobes
+      vec2 p0 = vUv * src, k = floor( p0 - 0.5 ) + 0.5, f = p0 - k; float S = 0.5 + 0.5 * sharpen;
+      vec2 w0 = f * ( -S + f * ( 2.0 * S - S * f ) ), w3 = f * f * ( S * f - S ), w2 = f * ( S + f * ( 3.0 - 2.0 * S + ( S - 2.0 ) * f ) ), w12 = 1.0 - w0 - w3, a = ( k - 1.0 ) * e, b = ( k + w2 / w12 ) * e, d = ( k + 2.0 ) * e;
+      vec4 m = textureLod( t, b, 0.0 ), n = textureLod( t, vec2( b.x, d.y ), 0.0 ), s = textureLod( t, vec2( b.x, a.y ), 0.0 ), w = textureLod( t, vec2( a.x, b.y ), 0.0 ), g = textureLod( t, vec2( d.x, b.y ), 0.0 ), l = vec4( n.a, s.a, w.a, g.a ), q = vec4( w12.x * w3.y, w12.x * w0.y, w0.x * w12.y, w3.x * w12.y );
+      float same = 1.0 - smoothstep( 0.05, 0.4, max( max( l.x, l.y ), max( l.z, max( l.w, m.a ) ) ) - min( min( l.x, l.y ), min( l.z, min( l.w, m.a ) ) ) ), q0 = w12.x * w12.y; // 0 across the outline of the gun: its coverage is already right
+      vec3 mn = min( m.rgb, min( min( n.rgb, s.rgb ), min( w.rgb, g.rgb ) ) ), mx = max( m.rgb, max( max( n.rgb, s.rgb ), max( w.rgb, g.rgb ) ) ), over = 0.25 * ( mx - mn ); c = mix( m.rgb, clamp( ( m.rgb * q0 + n.rgb * q.x + s.rgb * q.y + w.rgb * q.z + g.rgb * q.w ) / ( q0 + q.x + q.y + q.z + q.w ), mn - over, mx + over ), same );
+    } else {
+      vec4 m = textureLod( t, vUv, 0.0 ); c = m.rgb;
+      vec4 n = textureLod( t, vUv + vec2( 0.0, e.y ), 0.0 ), s = textureLod( t, vUv - vec2( 0.0, e.y ), 0.0 ), w = textureLod( t, vUv - vec2( e.x, 0.0 ), 0.0 ), g = textureLod( t, vUv + vec2( e.x, 0.0 ), 0.0 ), f = vec4( n.a, s.a, w.a, g.a );
+      float same = 1.0 - smoothstep( 0.05, 0.4, max( max( f.x, f.y ), max( f.z, max( f.w, m.a ) ) ) - min( min( f.x, f.y ), min( f.z, min( f.w, m.a ) ) ) ); // 0 across the outline of the gun: its coverage is already right
+      if ( same > 0.0 ) {
+        vec3 mn = min( m.rgb, min( min( n.rgb, s.rgb ), min( w.rgb, g.rgb ) ) ), mx = max( m.rgb, max( max( n.rgb, s.rgb ), max( w.rgb, g.rgb ) ) ), a = sqrt( clamp( min( mn, 1.0 - mx ) / max( mx, 1e-3 ), 0.0, 1.0 ) ) * -mix( 0.0, 0.2, sharpen * same ) * smoothstep( 0.02, 0.09, max( mx.r - mn.r, max( mx.g - mn.g, mx.b - mn.b ) ) ); c = clamp( ( c + ( n.rgb + s.rgb + w.rgb + g.rgb ) * a ) / ( 1.0 + 4.0 * a ), mn, mx ); } }
     vec2 p = gl_FragCoord.xy; float y = dot( c, vec3( 0.3, 0.59, 0.11 ) ), q = LITE == 1 ? h( p + seed * 61.7 ) * 1.4 - 0.7 : h( p + seed * 61.7 ) + h( p + seed * 31.3 + 71.0 ) - 1.0; c += q * ( grain * ( LITE == 1 ? 0.4 : 1.0 ) * ( 0.35 + 0.65 * ( 1.0 - y ) ) + 0.5 / 255.0 );
     o = vec4( c, 1.0 );
   }`;
