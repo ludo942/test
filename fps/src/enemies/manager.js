@@ -5,6 +5,8 @@ import { Rig, SEATS, prepare, clamp, ss } from './rig.js';
 import { Ragdoll, boneOwners, bulk } from './ragdoll.js';
 import { Brain, Squad, KINDS } from './brain.js';
 import { buildCover } from './cover.js';
+// jacket and trouser dyes: men of one kind share maps, not wardrobes
+const DYE = [[1, 1, 1], [1.16, 1.04, .9], [.88, .93, 1.07], [1.26, 1.25, 1.22], [.96, 1, .9], [.8, .78, .78]], DYE2 = [[1, 1, 1], [1.32, 1.22, 1.06], [.82, .84, .9], [1.08, 1.1, 1]];
 const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: 'regular', aim: 1, react: 1 }, hardened: { id: 'hardened', aim: 1.25, react: .8 }, blacktide: { id: 'blacktide', aim: 1.5, react: .6 } };
 // [part, bone, end bone, radius, extension past the end bone]
 const CAPS = [['head', 'Head', null, .118, 0], ['torso', 'Spine1', 'Neck', .185, -.06], ['torso', 'Hips', 'Spine1', .17, 0], ['arms', 'LeftArm', 'LeftForeArm', .068, 0], ['arms', 'LeftForeArm', 'LeftHand', .055, .1], ['arms', 'RightArm', 'RightForeArm', .068, 0], ['arms', 'RightForeArm', 'RightHand', .055, .1], ['legs', 'LeftUpLeg', 'LeftLeg', .098, 0], ['legs', 'LeftLeg', 'LeftFoot', .075, .05], ['legs', 'RightUpLeg', 'RightLeg', .098, 0], ['legs', 'RightLeg', 'RightFoot', .075, .05]];
@@ -18,8 +20,9 @@ export async function createEnemies(ctx) {
 
   function body(kind) {
     const b = pool[kind].pop(); if (b) { b.rig.reset(); return b; } const md = models[kind], rig = new Rig(md.shared), root = new THREE.Group(); root.name = `enemy_${kind}`;
-    const g = md.geometry, m = new THREE.SkinnedMesh(g, md.material), n = md.lods.length, uni = md.material.userData.uni.uFade, use = (k) => { const l = md.lods[Math.max(0, n - k)]; g.setDrawRange(l.start, l.count); }; m.name = `enemy_${kind}`; m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.userData.lod = 4;
-    m.onBeforeRender = () => { use(m.userData.lod); if (uni.value !== root.userData.fade) { uni.value = root.userData.fade; md.material.uniformsNeedUpdate = true; } }; m.onBeforeShadow = (...a) => { THREE.Object3D.prototype.onBeforeShadow.apply(m, a); use(SHADOW[ctx.settings.quality] || 2); };
+    const g = md.geometry, m = new THREE.SkinnedMesh(g, md.material), n = md.lods.length, { uFade: uni, uDye, uDye2 } = md.material.userData.uni, use = (k) => { const l = md.lods[Math.max(0, n - k)]; g.setDrawRange(l.start, l.count); }; m.name = `enemy_${kind}`; m.bindMode = 'detached'; m.bind(rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.35); m.castShadow = m.receiveShadow = true; m.userData.lod = 4;
+    m.onBeforeRender = () => { use(m.userData.lod); uni.value = root.userData.fade; uDye.value.fromArray(DYE[(root.userData.dye | 0) % 6]); uDye2.value.fromArray(DYE2[(root.userData.dye | 0) % 4]); md.material.uniformsNeedUpdate = true; };
+    m.onAfterRender = () => { uni.value = 1; uDye.value.set(1, 1, 1); uDye2.value.set(1, 1, 1); };   // other modules draw with copies of this material m.onBeforeShadow = (...a) => { THREE.Object3D.prototype.onBeforeShadow.apply(m, a); use(SHADOW[ctx.settings.quality] || 2); };
     return { rig, root, mesh: m };
   }
   function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); scene.remove(e.mesh); if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, mesh: e.mesh }); }
@@ -51,7 +54,7 @@ export async function createEnemies(ctx) {
     // opts: { frozen, yaw, kind: 'rifle' | 'breach' | 'marks', difficulty, pose: { aim, crouch, carry, lean, velocity } }
     spawn(pos, opts = {}) {
       const n = ids++, w = opts.wave || ctx.match?.wave || 1, kind = models[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', base = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty, ease = opts.ease || 1, diff = ease === 1 ? base : { id: base.id, aim: base.aim * ease, react: base.react / ease }; if (!opts.rides) { if (!squad) newSquad(); squad.diff = diff; } const { rig, root, mesh } = body(kind);
-      root.position.copy(pos); root.userData.fade = 1; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; mesh.castShadow = true; scene.add(mesh);
+      root.position.copy(pos); root.userData.fade = 1; root.userData.dye = n; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; mesh.castShadow = true; scene.add(mesh);
       const e = { id: ids, isEnemy: true, kind, root, rig, mesh, health: KINDS[kind].hp, maxHealth: KINDS[kind].hp, weapon: KINDS[kind].weapon, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
         eye(o) { return rig.local(rig.sh.ix.Head, 0, .09, -.11, o); }, muzzle(o = new THREE.Vector3()) { return rig.point('muzzle', o); },
         damage(amount, hit) {

@@ -72,16 +72,17 @@
 .sk{position:relative;display:grid;justify-items:center;gap:.05rem;width:3.1rem;padding:.3rem 0 .26rem;background:rgba(7,16,19,.55)}
 .sk span{width:1.7rem;height:1.7rem;opacity:.62}.sk b{font-size:.9375rem;font-weight:600;opacity:.8}.sk.ready{background:var(--friend);color:var(--ink);text-shadow:none}.sk.ready span{opacity:1}.sk.ready kbd{background:var(--ink);color:var(--foam);height:1.2rem;font-size:.8125rem}.sk.active{box-shadow:inset 0 0 0 2px var(--friend)}.sk.active span{opacity:1;color:var(--friend)}
 
-.gun{position:absolute;right:0;bottom:0;width:24rem;padding:.6rem .9rem .8rem 1.4rem;background:linear-gradient(270deg,rgba(7,16,19,.62) 60%,transparent);display:grid;justify-items:end}
-.g-top{display:flex;align-items:center;gap:1rem}.g-sil{width:8.6rem;height:2.58rem;filter:drop-shadow(0 0 2px rgba(3,8,10,.7))}
+/* no plate: bare numerals with a dark halo, so the weapon behind stays whole */
+.gun{position:absolute;right:-.6rem;bottom:-.4rem;width:17rem;padding:0;text-shadow:0 0 1px rgba(7,16,19,.9),0 1px 2px rgba(7,16,19,.95),0 0 4px rgba(7,16,19,.9),0 0 9px rgba(7,16,19,.65);display:grid;justify-items:end}
+.g-top{display:flex;align-items:center;gap:1rem}.g-sil{width:6.6rem;height:1.98rem;filter:drop-shadow(0 0 2px rgba(3,8,10,.7))}
 .g-name{text-align:right;font-size:1rem;line-height:1.15}.g-name b{display:block;font-size:1.125rem;font-weight:600;white-space:nowrap}.g-name span{opacity:.82;white-space:nowrap}
-.g-row{display:flex;align-items:flex-end;justify-content:flex-end;gap:1.5rem;margin-top:.1rem}
-.g-ammo{display:flex;align-items:baseline;gap:.55rem}.g-ammo b{font-size:4.7rem;line-height:.95;font-weight:600;font-stretch:62.5%}.g-ammo b.low{color:var(--amber)}.g-ammo span{font-size:1.75rem;font-weight:500;opacity:.85}
-.nade{display:flex;align-items:center;gap:.3rem;padding-bottom:.65rem;font-size:1.375rem}.nade span{width:1.8rem;height:1.8rem}.nade.none{opacity:.38}.nade kbd{font-size:.8125rem;margin-left:.2rem;background:rgba(238,244,240,.9)}
-.g-alt{display:flex;align-items:center;gap:.6rem;opacity:.7;font-size:1.1875rem;font-weight:600;margin-bottom:.35rem}.g-alt div{width:5.4rem;height:1.62rem}
+.g-row{display:flex;align-items:flex-end;justify-content:flex-end;gap:1.1rem;margin-top:.1rem}
+.g-ammo{display:flex;align-items:baseline;gap:.55rem}.g-ammo b{font-size:3.5rem;line-height:.95;font-weight:600;font-stretch:62.5%}.g-ammo b.low{color:var(--amber)}.g-ammo span{font-size:1.4rem;font-weight:600;opacity:.9}
+.nade{display:flex;align-items:center;gap:.25rem;padding-bottom:.35rem;font-size:1.25rem;font-weight:600}.nade span{width:1.5rem;height:1.5rem;filter:drop-shadow(0 0 1px rgba(3,8,10,.9)) drop-shadow(0 0 2px rgba(3,8,10,.8))}.nade.none{opacity:.38}.nade kbd{font-size:.8125rem;margin-left:.2rem;background:rgba(238,244,240,.9)}
+.g-alt{display:flex;align-items:center;gap:.6rem;opacity:.8;font-size:1.1rem;font-weight:600;margin-bottom:.1rem}.g-alt div{width:4.4rem;height:1.32rem;filter:drop-shadow(0 0 2px rgba(3,8,10,.8))}
 .det{position:absolute;right:0;bottom:15.4rem;display:flex;align-items:center;gap:.55rem;padding:.45rem .9rem .45rem .7rem;font-size:1.375rem;font-weight:600;background:rgba(7,16,19,.66);border-right:.22rem solid var(--steel)}.det span{width:2rem;height:2rem}.det.lit{border-color:var(--hostile)}.det.lit span{color:var(--hostile)}.det.close em{color:var(--amber)}
 .weak{position:absolute;left:0;top:0;width:3.6rem;height:3.6rem;margin:-1.8rem 0 0 -1.8rem;color:var(--amber);filter:drop-shadow(0 0 1px rgba(3,8,10,.9))}.weak .w-t{stroke:rgba(7,16,19,.6)}.weak.low .w-a{stroke:var(--hostile)}
-.rounds{width:100%;height:.62rem;overflow:hidden;margin-top:.35rem;background:rgba(7,16,19,.45)}
+.rounds{width:12rem;height:.42rem;overflow:hidden;margin-top:.15rem;background:rgba(7,16,19,.5);box-shadow:0 0 0 1px rgba(7,16,19,.5)}
 .rounds i{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--foam) calc(100% - 2px),transparent 0) 0 0/3.333% 100%}.rounds i.low{background-image:linear-gradient(90deg,var(--amber) calc(100% - 2px),transparent 0)}
 
 .banner{position:absolute;left:50%;top:6.4rem;transform:translateX(-50%);text-align:center;width:44rem}
@@ -107,7 +108,7 @@
 .hint{transform:translateX(-50%);margin-top:3.6rem;display:flex;align-items:center;gap:.5rem;white-space:nowrap;font-size:1.125rem;font-weight:600}.hint.low{color:var(--amber)}.hint.empty,.hint.reload{color:var(--foam)}.hint.empty{color:var(--hostile)}.hint.reload{width:auto;margin-left:0}
 .pts{margin-top:6.4rem}.pts>div{position:absolute;left:0;top:0;white-space:nowrap;font-size:1.1875rem;font-weight:600;display:flex;gap:.55rem;align-items:baseline}.pts b{font-size:1.5rem;color:var(--friend)}
 .prompt{transform:translateX(-50%);margin-top:13rem;display:flex;align-items:center;gap:.7rem;white-space:nowrap;font-size:1.25rem;font-weight:600}.prompt kbd{font-size:1.1875rem;height:2.1rem;min-width:2.1rem;overflow:hidden}.prompt kbd span{position:relative;z-index:1}.prompt kbd i{position:absolute;inset:0;background:var(--friend);transform-origin:bottom;transform:scaleY(0)}.prompt.nokey kbd{display:none}
-.zone{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:.1rem;font-size:1.0625rem;font-weight:600;color:var(--amber)}.zn-i{width:2.3rem;height:2.3rem;padding:.3rem;color:var(--ink);background:var(--amber);border-radius:50%}.zone.you{color:var(--friend)}.zone.you .zn-i{background:var(--friend)}.zone.them{color:var(--hostile)}.zone.them .zn-i{background:var(--hostile)}.zone.contested{color:var(--foam)}.zone.contested .zn-i{background:var(--foam)}.zone.crate .zn-i{border-radius:.2rem}
+.zone{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:.1rem;font-size:1.0625rem;font-weight:600;color:var(--amber)}.zone>b,.zone>span:last-child{padding:.02rem .5rem;border-radius:.3rem;background:rgba(7,16,19,.78)}.zn-i{width:2.3rem;height:2.3rem;padding:.3rem;color:var(--ink);background:var(--amber);border-radius:50%}.zone.you{color:var(--friend)}.zone.you .zn-i{background:var(--friend)}.zone.them{color:var(--hostile)}.zone.them .zn-i{background:var(--hostile)}.zone.contested{color:var(--foam)}.zone.contested .zn-i{background:var(--foam)}.zone.crate .zn-i{border-radius:.2rem}
 
 /* ---------- down */
 .dead{position:absolute;inset:0;background:radial-gradient(ellipse 46rem 34rem at 50% 50%,rgba(7,16,19,.72),rgba(7,16,19,.18));opacity:0}
@@ -205,9 +206,9 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 /* The button is the touch area; the ring drawn inside it (::before) is smaller. Never under 44 px. */
 #ui .t-b{--g:.55rem;--ring:rgba(238,244,240,.62);position:absolute;display:grid;place-items:center;width:max(44px,5.6rem);height:max(44px,5.6rem);padding:1.6rem;border-radius:50%;color:var(--foam);background:none;transition:opacity .15s}
 #ui .t-b::before{content:'';position:absolute;inset:var(--g);border-radius:50%;background:rgba(7,16,19,.22);box-shadow:inset 0 0 0 1.5px var(--ring)}#ui .t-b>*{position:relative}#ui .t-b svg{filter:drop-shadow(0 0 2px rgba(3,8,10,.75))}
-#ui .t-b.idle{opacity:.5}#ui .t-b.none{opacity:.3}
+#ui .t-b.idle{--ring:rgba(238,244,240,.5);opacity:.78}#ui .t-b.idle::before{background:rgba(7,16,19,.5)}#ui .t-b.none{opacity:.45}
 #ui .t-b.down::before{background:rgba(238,244,240,.42)}#ui .t-b.on{color:var(--ink)}#ui .t-b.on::before{background:var(--foam)}#ui .t-b.on svg{filter:none}#ui .t-b.want{--ring:var(--amber);color:var(--amber);opacity:1}
-#ui .t-fire{--g:.7rem;--ring:rgba(238,244,240,.8);width:9.6rem;height:9.6rem;padding:2.7rem;right:1.2rem;bottom:6.2rem}#ui .t-fire::before{background:rgba(255,81,69,.26)}#ui .t-fire.down::before{background:var(--hostile)}
+#ui .t-fire{--g:.7rem;--ring:rgba(238,244,240,.8);width:9.6rem;height:9.6rem;padding:2.7rem;right:1.2rem;bottom:6.2rem}#ui .t-fire::before{background:radial-gradient(rgba(255,81,69,.42),rgba(150,30,26,.5))}#ui .t-fire.down::before{background:var(--hostile)}
 #ui .t-ads{width:7rem;height:7rem;padding:1.9rem;right:.4rem;bottom:16rem}
 #ui .t-jump{right:.2rem;bottom:.2rem}#ui .t-crouch{right:6.1rem;bottom:.2rem}#ui .t-reload{right:12.05rem;bottom:1rem}#ui .t-grenade{right:11.4rem;bottom:7rem}#ui .t-tactical{right:11rem;bottom:12.9rem}#ui .t-melee{right:.8rem;bottom:23.2rem}
 #ui .t-swap{left:calc(50% - 14.8rem);bottom:.5rem}
@@ -222,17 +223,20 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 .touching .vital{display:contents}.touching .map{position:absolute;left:0;top:0}
 .touching .gauges{position:absolute;left:14.4rem;top:7.6rem;height:5.4rem;margin:0}.touching .v-info{position:absolute;left:17.4rem;top:9.7rem;padding:0}.touching .streaks{display:none}
 .touching .match{left:14rem;top:0}.touching .feed{right:6rem}
-.touching .gun{width:12.6rem;right:auto;left:calc(50% - 2.6rem);bottom:0;transform:translateX(-50%);padding:.35rem 1rem .6rem;background:rgba(7,16,19,.7);justify-items:center}
-.touching .g-alt,.touching .g-sil,.touching .g-name span{display:none}.touching .g-row{margin:0}.touching .g-ammo b{font-size:5rem;line-height:.9}.touching .g-ammo span{font-size:2rem}.touching .rounds{height:.42rem;margin-top:.25rem}
+.touching .gun{width:9.4rem;right:auto;left:calc(50% - 4.4rem);bottom:.4rem;transform:translateX(-50%);justify-items:center}
+.touching .g-alt,.touching .g-sil,.touching .g-name span{display:none}.touching .g-row{margin:0}.touching .g-ammo b{font-size:3.75rem;line-height:.95}.touching .g-ammo span{font-size:max(12px,1.5rem)}.touching .rounds{width:100%;height:.36rem;margin-top:.15rem}
 .touching .g-top{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:.35rem 1.6rem .45rem;opacity:0;transition:opacity .22s;background:linear-gradient(90deg,transparent,rgba(7,16,19,.6) 25%,rgba(7,16,19,.6) 75%,transparent)}.touching .g-top.named{opacity:1;transition-duration:.05s}.touching .g-name b{font-size:max(11px,1.3rem)}
 .touching .medal{top:16vh}.touching .medal div>span,.touching .v-hp span,.touching .reload,.touching .fuse,.touching .hint,.touching .pts>div{font-size:max(11px,1.1875rem)}
 /* nothing a phone player has to read goes below 11 px */
 .touching .m-title,.touching .m-side,.touching .m-wave,.touching .m-wave i,.touching .m-wave b,.touching .feed,.touching .zone,.touching .nd b{font-size:max(11px,1.125rem)}#ui.touching .t-b b{font-size:max(11px,1.1rem)}#ui.touching .t-detonate b{font-size:max(11px,1.15rem)}#ui.touching .prompt,#ui.touching .t-tip{font-size:max(11px,1.3rem)}
 #ui.touching .det,#ui.touching .nade,#ui.touching .mute kbd,#ui.touching .hint kbd,#ui.touching .prompt kbd{display:none}
+.touching .pause footer{display:none}
 .touching footer span.fk,.touching .fk kbd{display:none!important}#ui.touching button.fk{padding:.9rem 1.8rem;margin:-1rem 0;background:rgba(238,244,240,.14);font-size:1.3rem;color:var(--foam)}
 .touching .top{display:none}
 
 /* riding in the van: nothing to walk with, bigger things to shoot with */
+/* below the striped door beam */
+.riding .banner{top:12.6rem}
 .riding .map,.riding .gSt,.riding .t-stick,.riding .t-jump,.riding .t-crouch,.riding .t-melee{display:none!important}
 #ui.riding .t-fire{width:12.2rem;height:12.2rem;padding:3.5rem;right:.8rem;bottom:.8rem}
 #ui.riding .t-ads{width:8.4rem;height:8.4rem;padding:2.2rem;right:1rem;bottom:13.4rem}
@@ -242,10 +246,10 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 /* subtitles sit between the gun panel and the sights, clear of both thumbs; points move beside the crosshair for them */
 .touching .say{bottom:9.8rem;width:29rem;font-size:max(12px,1.4rem);line-height:1.3}.touching .prompt{margin-top:7.4rem}.touching .pts{margin:calc(-34vh + 5.3rem) 0 0}
 /* held upright: the thumbs own the bottom, so the gun panel and subtitles move above them */
-@media (max-aspect-ratio:4/3){.touching .gun{left:calc(50% - 9.4rem)}#ui .t-swap{left:calc(50% - 21.36rem)}}
-@media (max-aspect-ratio:3/4){.touching .gun{bottom:19rem;left:12.8rem}#ui .t-swap{left:.4rem;bottom:19rem}.touching .say{bottom:42.4rem;width:46rem}#ui .t-stick{left:8.4rem}.touching .banner{top:15rem}.touching .medal{top:23rem}.touching .pts{margin-top:calc(-50vh + 29rem)}#ui .t-streak2{left:7.8rem}#ui .t-detonate b{bottom:.8rem}#ui .mute{left:auto;right:3rem}}
+@media (max-aspect-ratio:4/3){.touching .gun{left:calc(50% - 11rem)}#ui .t-swap{left:calc(50% - 21.36rem)}}
+@media (max-aspect-ratio:3/4){.touching .gun{bottom:19.6rem;left:11.2rem}#ui .t-swap{left:.4rem;bottom:19rem}.touching .say{bottom:42.4rem;width:46rem}#ui .t-stick{left:8.4rem}.touching .banner{top:15rem}.riding.touching .banner{top:18.6rem}.touching .medal{top:23rem}.touching .pts{margin-top:calc(-50vh + 29rem)}#ui .t-streak2{left:7.8rem}#ui .t-detonate b{bottom:.8rem}#ui .mute{left:auto;right:3rem}}
 /* pause held upright: the list takes the width, the plan and the figures go under it */
-@media (max-aspect-ratio:3/4){#ui .pause .scale b{display:none}#ui .pause>h2{left:3rem;font-size:5rem}.pause .sub{left:3.1rem;top:8.6rem;font-size:1.7rem}.pause .drafts{left:3rem;top:13.5rem;width:auto;right:3rem}#ui .pause .item{font-size:3rem;padding:.95rem 1.5rem;min-width:24rem}.pause .wl{left:-3rem;width:7.8rem}.pause .desc{font-size:1.65rem;max-width:40rem}.pause .pl{left:3rem;right:3rem;width:auto;top:50.5rem;bottom:13.5rem;gap:1.8rem}.pause .plan{background:none}.pause .pl-s{justify-content:space-between;gap:1rem}#ui .pause .pl-s b{font-size:2.6rem}#ui .pause .pl-s span{font-size:1.6rem}#ui .pause footer{left:3rem;bottom:3rem}#ui .pause footer .fk{font-size:2rem;padding:1.2rem 2.4rem}#ui .pause .mute{font-size:1.65rem;padding:1.1rem 1.6rem;top:2.6rem}}
+@media (max-aspect-ratio:3/4){#ui .pause .scale b{display:none}#ui .pause>h2{left:3rem;font-size:5rem}.pause .sub{left:3.1rem;top:8.6rem;font-size:1.7rem}.pause .drafts{left:3rem;top:13.5rem;width:auto;right:3rem}#ui .pause .item{font-size:3rem;padding:.95rem 1.5rem;min-width:24rem}.pause .wl{left:-3rem;width:7.8rem}.pause .desc{font-size:1.65rem;max-width:40rem}.pause .pl{left:3rem;right:3rem;width:auto;top:50.5rem;bottom:5rem;gap:1.8rem}.pause .plan{background:none}.pause .pl-s{justify-content:space-between;gap:1rem}#ui .pause .pl-s b{font-size:2.6rem}#ui .pause .pl-s span{font-size:1.6rem}#ui .pause footer{left:3rem;bottom:3rem}#ui .pause footer .fk{font-size:2rem;padding:1.2rem 2.4rem}#ui .pause .mute{font-size:1.65rem;padding:1.1rem 1.6rem;top:2.6rem}}
 /* five entries on the title: the description sits beside the list on short screens */
 @media (max-height:520px){.title .desc,.pause .desc{left:22.4rem;top:.6rem;max-width:19rem}}
 
@@ -258,3 +262,5 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 .place{font-size:1.6rem}#ui .title .item{font-size:3rem;padding:.95rem 1.5rem;min-width:24rem}.title .desc{font-size:1.65rem;max-width:36rem}.title .scale b{display:none}.rank{width:26rem}.rk-row{font-size:1.5rem}
 #ui .loadout .arsenal{left:3rem;right:3rem;top:8rem;width:auto;bottom:auto;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;padding:0}#ui .arsenal h4{grid-column:1/-1;font-size:1.5rem;margin-top:.5rem!important}#ui .wp{min-height:5.8rem}.wp b{font-size:1.6rem}.wp em{font-size:1.45rem}#ui .loadout .turn{left:0;right:0;top:40rem;bottom:auto;height:15.5rem}.turn span{font-size:1.45rem}
 #ui .loadout .sheet{transform:none;left:3rem;right:3rem;top:57rem;bottom:auto;width:auto}#ui .sh p,#ui .st{font-size:1.6rem}#ui .loadout .cmp,#ui .loadout .tq-d{font-size:1.5rem}#ui .loadout .eq.big{font-size:2rem;padding:1.2rem}#ui.touching .loadout footer{left:3rem;bottom:2.4rem}}
+/* a phone held upright leaves two pixels per round: a thinner gap keeps the count legible */
+@media (max-aspect-ratio:3/4){.touching .rounds i{background-image:linear-gradient(90deg,var(--foam) calc(100% - 1px),transparent 0)}.touching .rounds i.low{background-image:linear-gradient(90deg,var(--amber) calc(100% - 1px),transparent 0)}}

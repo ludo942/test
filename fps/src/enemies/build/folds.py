@@ -27,7 +27,7 @@ def slim(n, a, f=()):
         for _ in range(45): Q = np.zeros_like(a); np.add.at(Q, E[:, 0], a[E[:, 1]]); np.add.at(Q, E[:, 1], a[E[:, 0]]); a = a * (1 - k) + Q / dg * k
     for sd, sg in (('Left', 1), ('Right', -1)):
         if n == 'shirt':
-            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'Arm'), H(sd + 'ForeArm'), H(sd + 'Hand')); m = (a[:, 0] * sg > .17) & (r < .16); k = np.interp(s / L1, [-.1, .1, .4, .8, 1., 1.3, 1.9, 2.], [1.03, 1., .92, .91, .92, .88, .9, .95]); k = 1 + (k - 1) * ss(.175, .215, a[:, 0] * sg); a[m] = (f + rv * k[:, None])[m]
+            s, phi, r, f, rv, L1, L = limb(a, H(sd + 'Arm'), H(sd + 'ForeArm'), H(sd + 'Hand')); m = (a[:, 0] * sg > .17) & (r < .16); k = np.interp(s / L1, [-.1, .1, .4, .8, 1., 1.3, 1.9, 2.], [1.0, .96, .87, .86, .88, .84, .87, .95]); k = 1 + (k - 1) * ss(.175, .215, a[:, 0] * sg); a[m] = (f + rv * k[:, None])[m]
         else:
             s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = (a[:, 0] * sg > 0) & (s > .12); k = np.interp(s / L1, [.25, .5, .9, 1.1, 1.5, 1.85, 2], [1, .97, .99, .99, .97, 1.05, 1]); a[m] = (f + rv * k[:, None])[m]
     return a
@@ -37,9 +37,9 @@ def trousers(o, seed, pads=True, blouse=1.):
     a = co(o).astype(float); n = normals(o); h = np.zeros(len(a)); panel = np.zeros(len(a)); tot = np.zeros(len(a))
     for sd, sg in (('Left', 1), ('Right', -1)):
         s, phi, r, f, rv, L1, L = limb(a, H(sd + 'UpLeg'), H(sd + 'Leg'), H(sd + 'Foot')); m = a[:, 0] * sg > 0; phi = phi * sg; D = Folds(a, seed + (sg > 0)); q = D.many   # phi: 0 front, + outside, pi back
-        q(6, s, phi, L1 - .10, L1 + .10, np.pi, .5, 1.25, .025, .0075, .0105); q(4, s, phi, L1 + .05, L1 + .16, .4, 1.4, 1.0, .03, .0055, .010)
+        q(6, s, phi, L1 - .10, L1 + .10, np.pi, .5, 1.25, .025, .0098, .0115); q(4, s, phi, L1 + .05, L1 + .16, .4, 1.4, 1.0, .03, .0055, .010)
         q(4, s, phi, L1 + .16, L - .075, 0, 3.1, 1.5, .05, .0095, .021)                             # stacked above the boot
-        q(5, s, phi, .02, .17, -.5, .5, 1.0, -.055, .0075, .012); q(4, s, phi, .10, .27, np.pi, .8, 1.0, .03, .0055, .012); q(4, s, phi, L1 - .22, L1 - .085, .6, 1.8, 1.0, .03, .0065, .011)
+        q(5, s, phi, .02, .17, -.5, .5, 1.0, -.055, .0075, .012); q(4, s, phi, .10, .27, np.pi, .8, 1.0, .03, .0055, .012); q(4, s, phi, L1 - .22, L1 - .085, .6, 1.8, 1.0, .03, .0085, .012)
         mask = np.where(pads, 1 - .8 * np.exp(-((s - L1) / .085) ** 4) * (np.cos(phi) > -.2) - .55 * np.exp(-((np.abs(s - L1 - .005) - .073) / .016) ** 2), 1 - .3 * np.exp(-((s - L1) / .07) ** 2) * (np.cos(phi) > .3)).clip(.12, 1) * ss(L - .012, L - .04, s) * ss(-.06, .02, s) * ss(1.04, .97, a[:, 2])
         drape = fbm(a * [1, 1, .6], 9, 3, seed + 4) * .0065 * ss(L - .02, L - .08, s) * np.where(np.exp(-((s - L1) / .085) ** 4) > .4, .3, 1); arc = np.maximum(r, .03)
         g = groove((np.abs(phi) - 1.62) * arc, .002) * (s > .0) + groove((s - L1 * .30 - .25 * phi * r), .0013) * (np.cos(phi) < -.3)   # side seams and seat yoke
@@ -53,10 +53,10 @@ def combat_shirt(o, seed):
     for sd, sg in (('Left', 1), ('Right', -1)):
         s, phi, r, f, rv, L1, L = limb(a, H(sd + 'Arm'), H(sd + 'ForeArm'), H(sd + 'Hand')); phi = phi * sg; m = (a[:, 0] * sg > .165) & (r < .15); D = Folds(a, seed + (sg > 0)); q = D.many
         # phi: 0 faces forward, + outwards/up, - towards the body. The elbow closes forwards and up.
-        q(5, s, phi, -.005, .115, -1.7, .5, 1.15, -.045, .0075, .0105); q(3, s, phi, .0, .11, 1.0, .7, .9, .04, .0045, .012)
-        q(7, s, phi, L1 - .095, L1 + .095, .2, .35, 1.25, .022, .0078, .0090); q(3, s, phi, L1 - .05, L1 + .06, np.pi, .5, .9, .03, .0045, .011)
-        q(7, s, phi, L1 + .085, L - .05, 0, 3.1, 1.2, -.03, .0062, .0090); q(3, s, phi, .11, L1 - .09, 0, 3.1, 1.2, -.05, .0055, .012)
-        cu = L - .038; arc = np.maximum(r, .02); mask = ss(cu, cu - .02, s); drape = fbm(a * [1, 1, 1], 24, 3, seed + 6) * .0035 * mask
+        q(5, s, phi, -.005, .105, -1.7, .5, 1.25, -.045, .0105, .0110); q(3, s, phi, .0, .11, 1.0, .7, .9, .04, .0045, .012)
+        q(6, s, phi, L1 - .095, L1 + .095, .2, .35, 1.35, .022, .0115, .0105); q(3, s, phi, L1 - .05, L1 + .06, np.pi, .5, .9, .03, .0045, .011)
+        q(6, s, phi, L1 + .085, L - .05, 0, 3.1, 1.3, -.03, .0092, .0105); q(3, s, phi, .16, L1 - .08, 0, 3.1, 1.3, -.05, .0085, .0125); D.h *= 1 - .8 * np.exp(-((s - .135) / .034) ** 4)
+        cu = L - .038; arc = np.maximum(r, .02); mask = ss(cu, cu - .02, s); drape = fbm(a * [1, 1, 1], 24, 3, seed + 6) * .0045 * mask
         band = .0022 * ss(cu, cu + .002, s) - .0012 * np.exp(-((s - cu - .005) / .0016) ** 2) - .0012 * np.exp(-((s - L + .007) / .0016) ** 2)
         el = np.maximum(np.abs(s - L1) / .085, np.abs(wrap(phi - np.pi)) * arc / .047); patch = .0014 * ss(1.0, .95, el) - .0011 * np.exp(-((el - .9) / .025) ** 2)
         g = groove(wrap(phi + 1.75) * arc, .0018) * mask + groove(s - .012 + .012 * np.cos(phi), .002) + patch + band; w = ss(.165, .20, a[:, 0] * sg)
