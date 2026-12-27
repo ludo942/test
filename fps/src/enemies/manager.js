@@ -9,7 +9,7 @@ const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: '
 // [part, bone, end bone, radius, extension past the end bone]
 const CAPS = [['head', 'Head', null, .118, 0], ['torso', 'Spine1', 'Neck', .185, -.06], ['torso', 'Hips', 'Spine1', .17, 0], ['arms', 'LeftArm', 'LeftForeArm', .068, 0], ['arms', 'LeftForeArm', 'LeftHand', .055, .1], ['arms', 'RightArm', 'RightForeArm', .068, 0], ['arms', 'RightForeArm', 'RightHand', .055, .1], ['legs', 'LeftUpLeg', 'LeftLeg', .098, 0], ['legs', 'LeftLeg', 'LeftFoot', .075, .05], ['legs', 'RightUpLeg', 'RightLeg', .098, 0], ['legs', 'RightLeg', 'RightFoot', .075, .05]];
 // Detail level counted back from the shadow hull (4: 9.2k triangles, 3: 4.4k, 2: 2.6k), and how far it reaches. Only the few nearest get the first one.
-const LOD = { low: [[4, 6.5], [3, 14.5], [2, 1e9]], medium: [[5, 8], [4, 15], [3, 30], [2, 1e9]], high: [[6, 7], [5, 14], [4, 26], [3, 45], [2, 1e9]], ultra: [[6, 13], [5, 28], [4, 48], [3, 1e9]] }, SHADOW = { low: 1, medium: 1, high: 2, ultra: 3 };
+const LOD = { low: [[4, 5], [3, 9.5], [2, 1e9]], medium: [[5, 8], [4, 15], [3, 30], [2, 1e9]], high: [[6, 7], [5, 14], [4, 26], [3, 45], [2, 1e9]], ultra: [[6, 13], [5, 28], [4, 48], [3, 1e9]] }, SHADOW = { low: 1, medium: 1, high: 2, ultra: 3 };
 export async function createEnemies(ctx) {
   const { scene, events, player, physics, nav } = ctx, { RAPIER } = physics, models = await loadSoldiers(ctx), kinds = Object.keys(models), list = [], pool = {}, blasts = []; let ids = 0, cover = null, squad = null;
   for (const k of kinds) { const md = models[k]; md.shared = prepare(md); md.shared.owners = boneOwners(md.shared); md.shared.bulk = bulk(md); pool[k] = []; md.shared.caps = CAPS.map(([part, a, b, r, x]) => ({ part, a: md.shared.ix[a], b: b ? md.shared.ix[b] : -1, r, x })); }
@@ -77,9 +77,9 @@ export async function createEnemies(ctx) {
       } return best;
     },
     update(dt) {
-      ctx.frame & 1 || (pm.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse), frustum.setFromProjectionMatrix(pm)); squad?.update(); const lim = LOD[ctx.settings.quality] || LOD.high, cam = ctx.camera.position, zoom = 65 / ctx.camera.fov;
+      ctx.frame & 1 || (pm.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse), frustum.setFromProjectionMatrix(pm)); squad?.update(); const lim = LOD[ctx.settings.quality] || LOD.high, near = ctx.settings.quality === 'low' ? 1 : 2, cam = ctx.camera.position, zoom = 65 / ctx.camera.fov;
       for (let i = list.length - 1; i >= 0; i--) {
-        const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), rank = nearer(e), mesh = e.mesh; let l = 0; while (dist > lim[l][1] - (e.lod > l ? .8 : 0) || l === 0 && rank > 2) l++; e.lod = l; mesh.userData.lod = lim[l][0]; mesh.boundingSphere.center.copy(sph.center);
+        const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), rank = nearer(e), mesh = e.mesh; let l = 0; while (dist > lim[l][1] - (e.lod > l ? .8 : 0) || l === 0 && rank > near) l++; e.lod = l; mesh.userData.lod = lim[l][0]; mesh.boundingSphere.center.copy(sph.center);
         if (r.seat) { ride(e, dt); continue; }            // riding, or slumped in the seat until the vehicle goes
         if (!e.alive) {
           const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) e.mesh.castShadow = false; if (age > 13) { drop(e); list.splice(i, 1); } continue;
@@ -90,8 +90,9 @@ export async function createEnemies(ctx) {
         if (!e.frozen && (e.snap = (e.snap || 0) - dt) < 0) { e.snap = r.speed > .2 ? .1 : .5; const g = nav.closest(e.position); if (g) { const dx = g.x - e.position.x, dz = g.z - e.position.z; if (dx * dx + dz * dz > .0025) { e.position.x = g.x; e.position.z = g.z; } e.gy = ground(e.position.x, e.position.z, g.y); } }
         if (e.gy != null) e.position.y += (e.gy - e.position.y) * Math.min(1, dt * 12); r.pos.copy(e.position); e.yaw = r.yaw; e.root.rotation.y = r.yaw;
         if (r.toss >= 0) { const was = r.toss; r.toss += dt / 1.15; if (was < .56 && r.toss >= .56) toss(e, false); if (r.toss >= 1) r.toss = -1; }
+        { const alert = e.frozen ? e.posed : e.brain.aware > .7; r.gaze = alert && dist < 30 ? Math.atan2(e.position.x - player.position.x, e.position.z - player.position.z) : null; }
         // far or unseen soldiers solve their pose less often; the AI above always runs
-        e.acc += dt; const every = !seen ? 6 : dist < 26 ? 1 : dist < 45 ? 2 : 3; if (++e.skip >= every) { e.skip = 0; r.update(e.acc, ground, e.step ||= (p, sp) => { if (sp > .6) events.emit('enemy:footstep', { enemy: e, position: p, surface: under(p), sprinting: sp > 3.5 }); }); e.acc = 0; }
+        e.acc += dt; const every = !seen ? 6 : dist < 26 ? 1 : dist < 45 ? 2 : 3; if (++e.skip >= every) { e.skip = 0; r.big = 1 + .13 * ss(9, 22, dist); r.update(e.acc, ground, e.step ||= (p, sp) => { if (sp > .6) events.emit('enemy:footstep', { enemy: e, position: p, surface: under(p), sprinting: sp > 3.5 }); }); e.acc = 0; }
       }
       for (let i = blasts.length - 1; i >= 0; i--) { const b = blasts[i]; if ((b.fuse -= dt) > 0) continue; blasts.splice(i, 1); scene.remove(b.object); physics.remove(b.rec); boom(b.object.position.clone()); }
     } };

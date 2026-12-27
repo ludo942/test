@@ -37,6 +37,15 @@ def stock(hi, y, z, L=.17):
     pad = extrude([(y + L - .002, z + .021), (y + L + .02, z + .018), (y + L + .026, z - .05), (y + L + .022, z - .108), (y + L, z - .106)], .036, .006, 4 if hi else 1); o.append(pad)
     if hi: o += [box((.0375, .003, .0022), (0, y + L + .014, z + .01 - i * .009), .0008, 1) for i in range(13)]
     return [body], o
+def woodstock(hi, y0, y1, z, drop=.03, w=.036):         # solid wooden stock, the clearest part of the outline from the side
+    pts = [(y0, z + .012), (y0 + .05, z + .008), (y1 - .012, z + .004), (y1 - .012, z - .112 - drop * .2), (y1 - .05, z - .104), (y0 + .07, z - .052), (y0, z - .034)]
+    a = extrude(pts, w, .011, 5 if hi else 2); b = extrude([(y1 - .014, z + .003), (y1, z), (y1, z - .112), (y1 - .014, z - .117)], w * .98, .005, 3 if hi else 1); o = [a]
+    if hi: o += [box((w + .003, .003, .03), (0, y1 - .07, z - .05), .001, 1)]
+    return o, [b]
+def woodguard(hi, y0, y1, z, w=.044):                    # two-piece wooden handguard with finger grooves
+    lo = extrude([(y0, z - .026), (y0, z - .004), (y1, z - .002), (y1, z - .036), (y1 - .05, z - .038), (y0 + .03, z - .032)], w, .010, 4 if hi else 2); up = extrude([(y0 + .02, z + .004), (y0 + .03, z + .022), (y1 - .02, z + .024), (y1, z + .004)], w * .82, .008, 4 if hi else 2)
+    if hi: lo = cut(lo, [box((.006, (y1 - y0) * .7, .006), (sx * w / 2, (y0 + y1) / 2, z - .018), .002, 2) for sx in (-1, 1)])
+    return [lo, up]
 def optic_dot(hi, y, z):
     s = 28 if hi else 10; b = [box((.03, .05, .012), (0, y, z + .006), .002, 3 if hi else 1), box((.022, .036, .018), (0, y + .002, z + .02), .002, 2 if hi else 1), lathe([(y - .037, .0165), (y - .036, .0182), (y - .02, .0182), (y - .018, .0168), (y + .018, .0168), (y + .02, .018), (y + .034, .018), (y + .035, .0165), (y + .03, .0148)], s, (0, 0, z + .043), 'y'), lathe([(0, .008), (.012, .008), (.014, .0068)], 14 if hi else 7, (.015, y - .002, z + .043), 'x'), lathe([(0, .0075), (.009, .0075), (.011, .006)], 14 if hi else 7, (0, y - .002, z + .058), 'z')]
     g = [lathe([(y - .033, .0156), (y - .0325, .0156)], s, (0, 0, z + .043), 'y'), lathe([(y + .031, .0148), (y + .0315, .0148)], s, (0, 0, z + .043), 'y')]; return b, g
@@ -50,21 +59,23 @@ def rifle(kind, hi):
     M = {'gun': [], 'poly': [], 'steel': [], 'glass': [], 'rubber': []}; mg = {'poly': [], 'brass': []}; zb = .052; k = 3 if hi else 1; tan = 'polyt' if kind != 'breach' else 'poly'; M[tan] = M.get(tan, [])
     if kind == 'breach':                       # semi-automatic shotgun with a box magazine
         M['gun'] += [extrude([(-.17, .03), (-.17, .078), (.06, .078), (.085, .064), (.085, .028), (.03, .004), (-.03, .004), (-.075, .004), (-.082, .012), (-.17, .012)], .036, .003, k)]
-        M['poly'] += grip(hi, .032); M['poly'] += [extrude([(-.42, .034), (-.42, .078), (-.17, .08), (-.17, .014), (-.2, .008), (-.38, .01)], .046, .008, 4 if hi else 2)]
-        if hi: M['poly'] += [box((.0478, .008, .05), (0, -.4 + i * .016, .04), .002, 2) for i in range(13)]
+        M['poly'] += grip(hi, .032); M['polyt'] = [extrude([(-.42, .030), (-.42, .078), (-.18, .08), (-.18, .010), (-.2, .004), (-.38, .006)], .05, .010, 4 if hi else 2)]
+        if hi: M['polyt'] += [box((.0518, .006, .05), (0, -.4 + i * .016, .04), .002, 2) for i in range(13)]
         M['steel'] += [lathe([(-.62, .0098), (-.62, .0125), (-.17, .0135)], 24 if hi else 10, (0, 0, .062), 'y'), lathe([(-.59, .008), (-.59, .012), (-.42, .012)], 20 if hi else 8, (0, 0, .034), 'y'), lathe([(-.69, .0105), (-.69, .0175), (-.685, .0185), (-.625, .0185), (-.615, .016)], 24 if hi else 10, (0, 0, .062), 'y'), box((.014, .012, .046), (0, -.565, .048), .002, k)]
         if hi: M['steel'][2] = cut(M['steel'][2], [box((.05, .008, .012), (0, -.675 + i * .015, .066), .003, 2) for i in range(4)])
         M['gun'] += rail(-.17, .05, .08, hi); b, g = optic_dot(hi, -.055, .086); M['gun'] += b; M['glass'] += g
-        s, p = stock(hi, .075, .058, .155); M['poly'] += s; M['rubber'] += p; M['gun'] += [lathe([(.08, .0145), (.2, .0145)], 16 if hi else 8, (0, 0, .055), 'y')]; M['gun'] += guard_trigger(hi)
+        s, p = woodstock(hi, .08, .262, .060); M['polyt'] += s; M['rubber'] += p; M['gun'] += [lathe([(.08, .0145), (.2, .0145)], 16 if hi else 8, (0, 0, .055), 'y')]; M['gun'] += guard_trigger(hi)
         if hi: M['steel'] += [box((.003, .062, .02), (-.0178, -.06, .054), .001, 2), box((.02, .012, .008), (-.024, -.085, .05), .003, 3)] + screws([(.0182, y, z) for y, z in ((-.15, .02), (.05, .04), (.0, .02))])
         mg['poly'] += [place(o, (0, -.118, .014)) for o in magazine(hi, .15, .03, .078, .012)]
         P = {'muzzle': (0, -.69, .062), 'butt': (0, .255, .01), 'left': (0, -.27, .012), 'sight': (0, 0, .129), 'mag': (0, -.118, .01), 'eject': (-.02, -.06, .06)}
     else:
-        long = kind == 'marks'; hg = -.52 if long else -.41; bl = -.68 if long else -.5
+        long = kind == 'marks'; hg = -.52 if long else -.36; bl = -.70 if long else -.60
         M['gun'] += [extrude([(-.128, .032), (-.128, .066), (-.12, .072), (.07, .072), (.074, .066), (.074, .036), (.06, .03)], .0305, .0025, k),
                      extrude([(-.118, .034), (-.121, -.02), (-.117, -.026), (-.052, -.02), (-.05, .001), (-.026, .003), (.036, .003), (.045, .018), (.078, .024), (.08, .05), (.066, .036)], .0255, .0022, k)]
         if hi: M['gun'] += [box((.0275, .002, .036), (0, -.108 + i * .012, .004), .0008, 1) for i in range(5)]
-        M['gun'] += rail(-.125, .068, .072, hi) + rail(hg + .004, -.13, .0725, hi); M['gun' if long else tan] += handguard(hi, hg, -.128, zb - .001)
+        M['gun'] += rail(-.125, .068, .072, hi) + (rail(hg + .004, -.13, .0725, hi) if long else []); M['polyt'] += woodguard(hi, hg + (.12 if long else 0), -.13, zb - .001)
+        if long: M['gun'] += handguard(hi, hg, hg + .125, zb - .001)
+        else: M['steel'] += [lathe([(bl + .10, .0085), (bl + .10, .0125), (-.13, .0125)], 18 if hi else 8, (0, 0, zb + .021), 'y'), box((.011, .02, .052), (0, bl + .10, zb + .012), .002, k), extrude([(bl + .02, zb + .006), (bl + .02, zb + .05), (bl + .032, zb + .052), (bl + .06, zb + .006)], .009, .002, k)]
         M['steel'] += [lathe([(bl, .0062), (bl, .0085), (hg + .04, .0092)], 20 if hi else 8, (0, 0, zb), 'y')]
         if long:                               # suppressor
             M['gun'] += [lathe([(bl - .17, .006), (bl - .17, .018), (bl - .165, .0205), (bl - .005, .0205), (bl + .002, .017), (bl + .012, .013)], 32 if hi else 12, (0, 0, zb), 'y')]; mz = bl - .17
@@ -73,8 +84,8 @@ def rifle(kind, hi):
             h = lathe([(bl - .056, .0062), (bl - .056, .0105), (bl - .053, .0112), (bl - .012, .0112), (bl - .008, .0098), (bl, .0098)], 24 if hi else 10, (0, 0, zb), 'y'); mz = bl - .056
             if hi: h = cut(h, [box((.0045, .03, .04), (0, bl - .033, zb), .002, 2), box((.04, .03, .0045), (0, bl - .033, zb), .002, 2)])
             M['steel'] += [h]
-        M['poly'] += grip(hi); s, p = stock(hi, .085, .054, .155 if long else .13); M[tan] += s; M['rubber'] += p; by = .265 if long else .24
-        M['gun'] += [lathe([(.07, .0148), (.078, .016), (.082, .0148), (.2, .0148)], 18 if hi else 8, (0, 0, .054), 'y')] + guard_trigger(hi)
+        M['poly'] += grip(hi); s, p = woodstock(hi, .072, .27 if long else .25, .054); M['polyt'] += s; M['rubber'] += p; by = .27 if long else .25
+        M['gun'] += guard_trigger(hi)
         if long: b, g = optic_scope(hi, -.045, .079); M['gun'] += b; sz = .123
         else: b, g = optic_dot(hi, -.055, .079); M['gun'] += b; sz = .122
         M['glass'] += g
@@ -85,13 +96,12 @@ def rifle(kind, hi):
             for sx in (-1, 1): M['gun'] += [tube([(sx * .012, hg + .03, zb - .03), (sx * .02, hg + .17, zb - .036)], .0062, 1, 12 if hi else 6), lathe([(hg + .165, .009), (hg + .185, .009)], 12 if hi else 6, (sx * .021, 0, zb - .036), 'y')]
             M['gun'] += [box((.036, .03, .016), (0, hg + .035, zb - .03), .002, k)]; fy = -.24
         else:                                  # hand stop, laser unit, light
-            M['poly'] += [extrude([(-.31, .028), (-.305, -.0), (-.294, -.034), (-.276, -.034), (-.272, -.004), (-.26, .028)], .024, .006, 4 if hi else 1)]; M['gun'] += [box((.032, .075, .024), (0, -.35, .094), .003, k), lathe([(-.41, .0125), (-.405, .0135), (-.385, .0135), (-.375, .0098), (-.3, .0098)], 20 if hi else 8, (.033, 0, .055), 'y'), box((.014, .03, .012), (.022, -.335, .055), .002, k)]; fy = -.205
-            if hi: M['glass'] += [lathe([(-.389, .006), (-.3885, .006)], 14, (.007, 0, .096), 'y'), lathe([(-.389, .004), (-.3885, .004)], 14, (-.007, 0, .096), 'y')]
-        mg['poly'] += [place(o, (0, -.085, .0)) for o in magazine(hi, .145 if not long else .13, .023, .062, .028 if not long else .006)]
-        P = {'muzzle': (0, mz, zb), 'butt': (0, by, .008), 'left': (0, fy, zb - .024), 'sight': (0, 0, sz), 'mag': (0, -.085, -.02), 'eject': (-.018, -.03, .056)}
+            fy = -.235
+        mg['poly'] += [place(o, (0, -.085, .0)) for o in magazine(hi, .18 if not long else .14, .028, .066, .05 if not long else .01)]
+        P = {'muzzle': (0, mz, zb), 'butt': (0, by, .008), 'left': (0, fy, zb - .034), 'sight': (0, 0, sz), 'mag': (0, -.085, -.02), 'eject': (-.018, -.03, .056)}
     return {a: b for a, b in M.items() if b}, {a: b for a, b in mg.items() if b}, P
 if __name__ == '__main__':
-    cols = {'gun': (.03, .032, .036, .5, .6), 'poly': (.02, .02, .022, .6, 0), 'polyt': (.22, .17, .11, .65, 0), 'steel': (.08, .08, .085, .35, 1), 'glass': (.05, .1, .12, .05, 0), 'rubber': (.012, .012, .012, .85, 0), 'brass': (.6, .4, .15, .3, 1)}
+    cols = {'gun': (.03, .032, .036, .5, .6), 'poly': (.02, .02, .022, .6, 0), 'polyt': (.25, .11, .045, .5, 0), 'steel': (.08, .08, .085, .35, 1), 'glass': (.05, .1, .12, .05, 0), 'rubber': (.012, .012, .012, .85, 0), 'brass': (.6, .4, .15, .3, 1)}
     reset()
     for r, hi in ((0, True), (1, False)):
         for i, k in enumerate(('rifle', 'breach', 'marks')):
