@@ -48,7 +48,7 @@ export const AMBIENT_GLSL = /* glsl */`
 
 export const SUN_PCF_GLSL = /* glsl */`
   float btPcf( sampler2DShadow m, vec2 uv, float z, vec2 size, float quality ) {
-    if ( quality < 0.5 ) { vec2 e = 0.5 / size; return 0.25 * ( texture( m, vec3( uv + vec2( -e.x, -e.y ), z ) ) + texture( m, vec3( uv + vec2( e.x, -e.y ), z ) ) + texture( m, vec3( uv + vec2( -e.x, e.y ), z ) ) + texture( m, vec3( uv + e, z ) ) ); }
+    if ( quality < 0.5 ) { vec2 e = 1.1 / size; return 0.25 * ( texture( m, vec3( uv + vec2( -e.x, -e.y ), z ) ) + texture( m, vec3( uv + vec2( e.x, -e.y ), z ) ) + texture( m, vec3( uv + vec2( -e.x, e.y ), z ) ) + texture( m, vec3( uv + e, z ) ) ); }
     // 5x5 tent from 9 bilinear comparisons: fixed kernel, so no grain and no crawl
     vec2 q = uv * size, base = floor( q + 0.5 ), st = q + 0.5 - base, inv = 1.0 / size; base = ( base - 0.5 ) * inv;
     vec3 uw = vec3( 4.0 - 3.0 * st.x, 7.0, 1.0 + 3.0 * st.x ), vw = vec3( 4.0 - 3.0 * st.y, 7.0, 1.0 + 3.0 * st.y );
@@ -63,11 +63,23 @@ export const SUN_PCF_GLSL = /* glsl */`
 `;
 
 const C = THREE.ShaderChunk;
-C.common += '\nuniform highp vec2 btCover;\n#ifdef BT_BODY\nvarying float btTall;\n#endif\n';
+C.common += '\nuniform highp vec2 btCover;\n#ifdef BT_BODY\nvarying float btTall;\nvarying vec2 btBeside;\nfloat btDim = 1.0;\n#endif\n';
 C.begin_vertex += '\n#ifdef BT_BODY\nbtTall = position.y;\n#endif\n'; // height in the bind pose
+// What stands left and right of a soldier in the last frame, at his chest and at his knees: x = how bright it is on screen, y = the same in scene units.
+C.uv_pars_vertex += '\n#ifdef BT_BODY\nuniform sampler2D btHistory, btExposure; uniform mat4 btHistoryVP; uniform vec4 btHistorySize;\n#endif\n';
+C.project_vertex += /* glsl */`
+#ifdef BT_BODY
+  { vec3 at = modelMatrix[ 3 ].xyz + vec3( 0.0, position.y > 0.95 ? 1.35 : 0.45, 0.0 ), aside = 0.50 * vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] ); vec4 a = btHistoryVP * vec4( at - aside, 1.0 ), b = btHistoryVP * vec4( at + aside, 1.0 );
+    float w = max( a.w, 0.3 ), lod = clamp( log2( max( abs( b.x - a.x ) / w * 0.5 * btHistorySize.x * 0.30, 1.0 ) ), 0.0, btHistorySize.w );
+    const vec3 Y = vec3( 0.2126, 0.7152, 0.0722 ); float l = dot( min( textureLod( btHistory, a.xy / w * 0.5 + 0.5, lod ).rgb, 2.0 ), Y ), r = dot( min( textureLod( btHistory, b.xy / max( b.w, 0.3 ) * 0.5 + 0.5, lod ).rgb, 2.0 ), Y );
+    btBeside.y = 0.5 * ( l + r ); btBeside.x = ( btBeside.y + 0.6 * abs( l - r ) ) * ( position.y > 0.95 ? 1.0 : 1.35 ) * textureLod( btExposure, vec2( 0.5 ), 0.0 ).r; }
+#endif
+`;
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
-swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING // lifted with a neutral warm light, against the blue shade behind them
+swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_BODY
+  outgoingLight *= btDim; diffuseColor.a = 1.05 * btCover.y; // a mark of its own: the haze spares soldiers
+#elif defined( BT_MOVING ) // lifted with a neutral warm light, against the blue shade behind them
   diffuseColor.a = btCover.y;
 #else
   diffuseColor.a = btCover.x;
@@ -143,15 +155,20 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
-    #ifdef BT_MOVING // Bodies stand in the light of the place: warm in a lamp pool, cool and darker outside it, legs below chest. At distance the whole body moves away from what is behind it, never its lines.
-      { float lit = max( btBounce.r, max( btBounce.g, btBounce.b ) ), pool = smoothstep( 0.05, 0.50, lit ), high = 0.8, far = 0.0;
+    #ifdef BT_MOVING // Bodies stand in the light of the place: warm in a lamp pool, cool and darker outside it, legs below chest.
+      { float lit = max( btBounce.r, max( btBounce.g, btBounce.b ) ), pool = smoothstep( 0.05, 0.50, lit ), high = 0.8, away = length( vViewPosition );
         #ifdef BT_BODY
-          high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) ); far = smoothstep( 4.0, 18.0, length( vViewPosition ) );
+          high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) );
         #endif
-        vec3 warm = btBounce / max( lit, 1e-3 );
-        iblIrradiance += btCount.w * high * ( mix( vec3( 15.0, 17.0, 20.0 ), warm * 26.0, pool ) + far * mix( vec3( 58.0, 54.0, 46.0 ), warm * 34.0, smoothstep( 0.10, 0.40, lit ) ) );
+        vec3 warm = btBounce / max( lit, 1e-3 ); iblIrradiance += btCount.w * high * mix( vec3( 15.0, 17.0, 20.0 ), warm * 26.0, pool );
         vec3 ln = normalize( mat3( btWorld ) * transformNormalByInverseViewMatrix( normalize( vNormal ), viewMatrix ) ), ld = btD / max( length( btD ), 1e-3 ); float e = 1.0 - clamp( dot( normalize( vNormal ), geometryViewDir ), 0.0, 1.0 ); // the smooth normal: folds and pouches stay out of it
-        totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, length( vViewPosition ) ) ) * high; }
+        totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, away ) ) * high;
+        #ifdef BT_BODY // With distance the whole body steps away from the brightness beside it: darker than a lit front, lighter than a dark street. Never its lines.
+          float far = smoothstep( 5.0, 10.0, away ), dark = smoothstep( 0.086, 0.094, btBeside.x ); btDim = 1.0 - far * dark * mix( 0.5, 0.72, smoothstep( 12.0, 30.0, away ) );
+          float tone = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+          totalEmissiveRadiance += far * ( 1.0 - dark ) * mix( 0.28, 1.0, smoothstep( 0.7, 1.1, btTall ) ) * ( 3.8 * btBeside.y + 0.014 ) * mix( vec3( 1.16, 1.0, 0.74 ), warm, 0.5 * pool ) * ( 0.80 + 0.26 * ln.y + 0.30 * max( 0.0, dot( ln, ld ) ) ) * ( 0.20 + 9.0 * min( tone, 0.12 ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( tone, 0.004 ), 0.75 );
+        #endif
+      }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
@@ -181,8 +198,13 @@ swap('lights_fragment_maps', 'clearcoatRadiance += getIBLRadiance( geometryViewD
 // Both faces cast into the sun cascades: back faces alone leak light along the foot of anything standing on the ground.
 THREE.Object3D.prototype.onBeforeShadow = function (renderer, object, camera, shadowCamera, geometry, depthMaterial) { if (shadowCamera.isSunCascade) depthMaterial.side = THREE.DoubleSide; };
 
-export const history = { btHistory: { value: null }, btHistoryVP: { value: new THREE.Matrix4() }, btHistorySize: { value: new THREE.Vector4(1, 1, 0, 5) } };
+export const history = { btHistory: { value: null }, btHistoryVP: { value: new THREE.Matrix4() }, btHistorySize: { value: new THREE.Vector4(1, 1, 0, 5) }, btExposure: { value: null } };
 const done = new WeakSet();
+export function seeBeside(material) { // soldiers read the last frame around them
+  if (done.has(material)) return; done.add(material); const prev = material.onBeforeCompile, key = material.customProgramCacheKey;
+  material.onBeforeCompile = function (s, r) { prev.call(this, s, r); Object.assign(s.uniforms, history); };
+  material.customProgramCacheKey = () => prev.toString() + (key === THREE.Material.prototype.customProgramCacheKey ? '' : key.call(material));
+}
 export function enableReflections(material) {
   if (!material?.isMeshStandardMaterial || done.has(material)) return; done.add(material);
   const prev = material.onBeforeCompile, key = material.customProgramCacheKey;
