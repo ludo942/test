@@ -35,11 +35,21 @@ vec3 roomLight(vec2 mask) {
   else { vec2 c = vec2(fract(uv.x * 8.), uv.y * 4. - 3.); o = vec3((c.x - .5) * 1.12, c.y * 2.35, 0.); lo = vec3(-1.35, -.1, 0.); hi = vec3(1.35, 2.7, 2.6 + hue * .4); }
   vec3 tt = max((lo - o) / d, (hi - o) / d); float t = min(min(tt.x, tt.y), tt.z); vec3 p = o + d * t, c, glow = vec3(0.);
   vec3 paint = pic < 2. ? vec3(.42, .36, .26) : pic < 4. ? vec3(.34, .24, .17) : pic < 6. ? vec3(.36, .38, .37) : vec3(.40, .33, .26);
-  float l;
-  if (foyer) {
-    if (t == tt.z) c = mix(vec3(.30, .17, .08), vec3(.52, .33, .17), step(.22, fract(p.x * 3.2))) * (.75 + .25 * step(.03, fract(p.y * .42))) * mix(.25, 1., step(.5, abs(fract(p.x / 3.1) - .5) * 2.)); else if (t == tt.y) c = d.y > 0. ? vec3(.5, .42, .32) : vec3(.20, .15, .11); else c = vec3(.42, .33, .24);
-    vec2 q = abs(fract(vec2(p.x, p.z) / vec2(1.3, 1.6)) - .5) * vec2(1.3, 1.6); if (t == tt.y && d.y > 0.) glow = vec3(1., .82, .55) * smoothstep(.13, .08, length(q)) * 2.2; l = .55 + .5 * exp(-dot(q, q) * 3.) * (.4 + .6 * p.y / 5.2);
-    float dk = (3.4 - o.z) / d.z; vec3 e = o + d * dk; if (dk < t && e.y < 1.15 && abs(fract(e.x / 6.2) - .5) < .3) { c = e.y > 1.05 ? vec3(.6, .5, .38) : vec3(.16, .09, .05); l = .8; glow = vec3(0.); }
+  float l, cl = 0., sh = 1., gain = 1.; vec3 tint = vec3(.95, .84, .68);
+  if (foyer) { // a hall two storeys high: columns, a gallery with its lit edge across the back, desk and lift doors under it
+    float zg = 3.6, tg = (zg - o.z) / d.z, yg = o.y + d.y * tg, top = step(3.2, yg), tb = (8.5 - o.z) / d.z; vec2 g; lo.y = top * 3.2; hi.y = mix(2.86, 5.2, top); vec3 wood = vec3(.21, .125, .07);
+    if (yg > 2.86 && yg < 3.2) { t = tg; p = o + d * t; c = vec3(.42, .39, .34); glow = vec3(1., .86, .62) * smoothstep(.03, .015, abs(p.y - 2.91)) * 1.6; l = .55; }
+    else {
+      float yy = o.y + d.y * tb, ty = d.y > 0. ? (hi.y - o.y) / d.y : (lo.y - o.y) / d.y, tf = tb; bool flat_ = ty > 0. && ty < tb; if (flat_) tf = ty; p = o + d * tf; bool front = p.z < zg; if (front && flat_ && d.y > 0.) { tf = (5.2 - o.y) / d.y; p = o + d * tf; } if (front && flat_ && d.y < 0.) { tf = -o.y / d.y; p = o + d * tf; } t = tf; float bx = fract(p.x / 3.1) * 3.1 - 1.55;
+      if (flat_) { g = abs(fract(vec2(p.x / 1.55, p.z / 1.7)) - .5) * vec2(1.55, 1.7); if (d.y > 0.) { c = vec3(.34, .30, .24); glow = vec3(1., .84, .58) * smoothstep(.11, .07, length(g)) * 1.9; } else { c = vec3(.17, .15, .13) * (.8 + .2 * step(.02, abs(fract(p.x / .775) - .5)) ); glow = vec3(1., .82, .55) * exp(-dot(g, g) * 14.) * .10; } l = .4 + .6 * exp(-dot(g, g) * 2.5); }
+      else if (top > .5) { c = mix(wood * .8, vec3(.5, .44, .34), step(abs(bx), .8) * step(3.5, p.y) * step(p.y, 4.7)); c *= .8 + .2 * step(.05, fract(p.x * 2.6)); l = .7; }
+      else { c = wood * (.7 + .3 * step(.12, fract(p.x * 4.))); float lift = step(abs(bx), .62) * step(p.y, 2.15); c = mix(c, vec3(.42, .43, .43) * (.75 + .25 * step(.015, abs(bx))), lift); glow = vec3(.9, .95, 1.) * step(abs(bx), .16) * step(abs(p.y - 2.32), .05) * .9; l = .45 + .5 * exp(-bx * bx * 2.) * p.y / 2.86; }
+    }
+    if (yg > 3.2 && yg < 4.15) { float px = o.x + d.x * tg; float bar = max(step(4.08, yg), step(.94, fract(px * 4.))); c = mix(c, vec3(.03), bar * .85); glow *= 1. - bar; }
+    float tk = 5.1 / d.z; vec3 e = o + d * tk; float ex = abs(fract(e.x / 3.1) - .5) * 3.1; if (tk < t && e.y < 1.1 && ex > .75) { c = e.y > 1.02 ? vec3(.5, .46, .4) : vec3(.10, .06, .04); l = .8; glow = vec3(1., .8, .5) * smoothstep(.05, .0, abs(e.y - .12)) * .5; t = tk; p = e; }
+    tk = 1.9 / d.z; e = o + d * tk; ex = fract(e.x / 3.1) * 3.1 - .35; if (tk < t && abs(ex) < .2) { c = vec3(.46, .42, .35) * (1. - .65 * abs(ex + .05) / .2); l = .35 + .45 * smoothstep(0., 5., e.y); glow = vec3(0.); }
+    e = o + d * (.7 / d.z); vec2 pl = vec2(fract(e.x / 3.1) * 3.1 - 2.3, e.y - 1.15); float leaf = length(pl * vec2(1., .8)) - .24 - .2 * abs(sin(atan(pl.y, pl.x) * 5.5 + pic * 1.7 + pl.y * 2.)); if ((leaf < 0. && mod(k, 3.) < 1.) || (abs(pl.x) < .2 && e.y < .5 && mod(k, 3.) < 1.)) { c = vec3(.012, .017, .010) * (1. + leaf * 2.); l = .6; glow = vec3(0.); }
+    gain = .75 + .25 * mod(k, 4.) / 3.; lo = vec3(-1e3); hi = vec3(1e3);
   } else if (office) {
     if (t == tt.z) c = textureLod(tRooms, vec2((mod(floor(p.x / 3.1 + .5), 2.) + clamp(fract(p.x / 3.1 + .5), .01, .99)) * .25, .01 + .48 * p.y / 2.7), clamp(log2(length(vRay) * .3), 0., 4.)).rgb; else if (t == tt.y) c = d.y > 0. ? vec3(.62) * (.8 + .2 * step(.03, fract(p.x / .6)) * step(.03, fract(p.z / .6))) : vec3(.13, .14, .15); else c = paint;
     vec2 q = abs(fract(vec2(p.x, p.z) / vec2(1.55, 1.8)) - .5) * vec2(1.55, 1.8); if (t == tt.y && d.y > 0.) glow = vec3(1.7) * step(q.x, .09) * step(q.y, .62); l = .75;
@@ -48,9 +58,20 @@ vec3 roomLight(vec2 mask) {
     if (t == tt.z) c = textureLod(tRooms, vec2((mod(pic, 4.) + .01 + .98 * (p.x + 1.35) / 2.7) * .25, (1. - floor(pic / 4.)) * .5 + .005 + .49 * (p.y + .1) / 2.8), clamp(log2(length(vRay) * .25), 0., 4.)).rgb; else if (t == tt.y) c = d.y > 0. ? vec3(.62, .58, .5) * (.8 + .2 * smoothstep(.0, .12, min(min(p.x - lo.x, hi.x - p.x), hi.z - p.z))) : vec3(.2, .12, .07); else c = paint * (p.y < .9 ? .7 : 1.) * (.85 + .15 * step(.03, fract(p.z * 1.1)));
     vec3 L = vec3(.12 * (pic - 3.5), 2.0 - .16 * hue, 1.35), e = p - L, w = L - o; l = .22 + .75 / (.55 + dot(e, e)); float b = dot(w, d), r = length(w - d * b); if (b < t) glow = vec3(1., .84, .56) * (smoothstep(.17, .13, r) * 1.7 + .02 / (r * r + .03));
   }
+  if (!office) { // how each flat dresses its window: blind, lace, drawn curtains, plant, furniture, lamp by the glass, light left on next door, television
+    vec2 w = vec2(fract(uv.x * 8.), uv.y * 4. - 3.); float s = mod(k * 5. + floor(k / 8.) * 3., 8.), fw = fwidth(w.y) + .004;
+    if (s < 1.) { float y = .34 + .06 * pic; cl = smoothstep(y - fw, y + fw, w.y) * (.8 + .2 * step(.18, fract(w.y * 26.))); sh = 1. - .7 * smoothstep(fw * 2., 0., abs(w.y - y)); tint = vec3(.8, .62, .4); }
+    else if (s < 2.) { cl = smoothstep(.52 + fw, .52 - fw, w.y) * .82; tint = vec3(.8, .78, .7) * (.75 + .25 * sin(w.x * 60.)); }
+    else if (s < 3.) { float x = abs(w.x - .42 - .02 * pic); cl = smoothstep(.05, .08, x) * .97; tint = (mod(pic, 2.) < 1. ? vec3(.62, .13, .08) : vec3(.42, .36, .16)) * (.55 + .45 * abs(sin(w.x * 34. + sin(w.y * 3.)))); gain = .8; }
+    else if (s < 4.) { vec2 q = w - vec2(.66, .30); float r = length(q * vec2(1., 1.5)), a = atan(q.y, q.x); sh = 1. - .95 * max(step(r, .17 + .06 * sin(a * 7.) + .04 * sin(a * 3. + 1.)), step(abs(q.x), .07) * step(w.y, .2)); }
+    else if (s < 5.) { sh = 1. - .93 * max(step(w.y, .2 + .16 * step(w.x, .45)), max(step(abs(w.x - .72), .05) * step(w.y, .42), step(abs(length(w - vec2(.72, .5)) - .0), .09))); gain = .85; }
+    else if (s < 6.) { vec2 q = w - vec2(.3, .52); float sd = step(abs(q.x), .1 - q.y * .45) * step(abs(q.y), .08); glow = mix(glow, vec3(2.1, 1.5, .8), sd); sh = 1. - .9 * max(step(abs(q.x), .008) * step(q.y, -.08), step(w.y, .13)); sh = max(sh, sd); glow += vec3(.5, .3, .12) * exp(-dot(q, q) * 16.); gain = .7; }
+    else if (s < 7.) { float dr = step(abs(w.x - .6), .13) * step(w.y, .74); c = mix(c * .16, vec3(1.1, .85, .5), dr * .8); glow *= .0; gain = .6; }
+    else { warm = vec3(.35, .55, 1.); c *= .45; glow = vec3(.7, .9, 1.) * step(abs(w.x - .55), .2) * step(abs(w.y - .3), .1) * 1.1; gain = .8; }
+  }
   vec3 a = min(p - lo, hi - p); l *= .6 + .4 * min(1., min(max(a.x, 0.), max(a.y, 0.)) * 4. + .1);
   float cloth = (.42 + .3 * smoothstep(.0, 1., uv.y * 4. - floor(uv.y * 4.))) * (office ? .8 : 1.);
-  return warm * ((c * l + glow) * mask.r + vec3(.95, .84, .68) * cloth * mask.g) * mix(foyer ? .6 : office ? .52 : 1.05, .016, off);
+  vec3 inside = mix((c * l + glow) * sh, tint * .62, cl); return warm * (inside * mask.r + (mod(pic, 4.) < 1. ? vec3(.95, .84, .68) : mod(pic, 4.) < 2. ? vec3(.62, .30, .20) : mod(pic, 4.) < 3. ? vec3(.55, .56, .46) : vec3(.8, .62, .38)) * cloth * mask.g) * gain * mix(foyer ? .95 : office ? .52 : 1.05, .016, off);
 }`).replace('#include <emissivemap_fragment>', '{ vec4 em = texture2D(emissiveMap, vEmissiveMapUv); totalEmissiveRadiance *= vRoom.x >= 1. ? roomLight(em.rg) : em.rgb; }');
   };
   return m;

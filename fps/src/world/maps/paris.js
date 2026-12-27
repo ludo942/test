@@ -27,6 +27,7 @@ const SIGNS = ['MAISON ORVELLE', 'LIBRAIRIE TASSEL', 'BOULANGERIE VIREVAL', 'CHA
 
 function art({ c, R, reg, txt, wear }) {
   const serif = (s, x, y, size, col, max) => { c.fillStyle = col; c.font = `bold ${size}px Georgia, "Liberation Serif", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '3px'; c.fillText(s, x, y, max); c.letterSpacing = '0px'; };
+  reg('price', .15, .11, 192, 140, (w, h) => { c.fillStyle = '#f2e8cf'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6a34'; c.lineWidth = w * .012; c.strokeRect(w * .05, h * .06, w * .9, h * .88); serif('FEUTRE', w / 2, h * .27, h * .2, '#3a2a1c', w * .8); serif('fait main', w / 2, h * .48, h * .13, '#7a5a34', w * .8); serif('95 €', w / 2, h * .75, h * .3, '#7e1f28', w * .8); });
   SIGNS.forEach((s, i) => reg('sg' + i, 2, .36, 420, 72, (w, h) => { serif(s, w / 2 + 1, h * .55 + 2, h * .62, 'rgba(0,0,0,.6)', w * .94); serif(s, w / 2, h * .55, h * .62, '#e2c377', w * .94); }));
   CF.cafeArt({ c, R, reg, wear }); detailArt({ c, R, reg, txt });
   reg('sgcafe', 4, .5, 640, 78, (w, h) => { serif('CAFÉ LE CORMORAN', w / 2, h * .56, h * .74, '#f0d48c', w * .96); });
@@ -194,7 +195,7 @@ function perimeter(b, K) {
   const far = (p, q, s, o = {}) => facade(b, K, p, q, { far: true, seed: s, shopLit: .35, ...o }); far([-90, 14], [-48, 14], 41); far([40, 14], [82, 14], 42); far([B.x0 - 1.3, 30], [-90, 30], 43); far([82, 30], [B.x1 - .9, 30], 44); far([40, -32], [78, -32], 45); far([78, -20], [40, -20], 46); far([-90, 30], [-90, 14], 47); far([82, 14], [82, 30], 48); far([78, -32], [78, -20], 49);
   // arcade and the storeys above it
   arcade(b, K, 30, -14, 11); const p = ARC.pitch, xa = -14.5 * p, xb = 11.5 * p; facades(b, K, [[xb, 30], [xa, 30]], [{ bays: 26, y0: ARC.H, floors: [3.4, 3.5, 3.2, 3.1, 2.8], ground: 'none', seed: 51, lit: .4 }]);
-  facades(b, K, [[xb, 34.45], [xa, 34.45]], [{ bays: 26, floors: [5.4], seed: 52, sign: sign(2), shopLit: .5, roof: false, noBalc: true, kind: (i) => i % 9 === 4 ? 'door' : i % 5 === 3 ? 'roll' : 'shop' }]);
+  facades(b, K, [[xb, 34.45], [xa, 34.45]], [{ bays: 26, floors: [5.4], seed: 52, sign: Object.assign((b, i, ...q) => sign(i === 14 ? 5 : 2)(b, i, ...q), { type: sign(2).type }), star: 14, shopLit: .5, roof: false, noBalc: true, kind: (i) => i % 9 === 4 ? 'door' : i % 5 === 3 ? 'roll' : 'shop' }]);
   b.box('zinc', [xb - xa, .3, 5], [(xa + xb) / 2, 24, 33], { c: 0 }); core(b, xa, xb, 35, 36, 0, 22);
   const mass = (x0, x1, z0, z1, h = 20) => core(b, x0, x1, z0, z1, 0, h); mass(-54, -48.45, -34, 13.5); mass(40.45, 46, -19.5, 13.5); mass(-49, -24, -38, -32.5);
   // end walls of the arcade walk and the barricades that close the streets
