@@ -51,7 +51,7 @@ export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
   uniform sampler2D tColor, tAO, tFog; uniform vec4 on; uniform mat4 camWorld, sunMat, sunMat1; uniform sampler2DShadow sunMap; uniform vec2 lowRes;
   layout(location = 1) out vec4 hist;
   void main() {
-    float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec3 c = textureLod( tColor, vUv, 0.0 ).rgb; c = min( max( c, vec3( 0.0 ) ), vec3( 900.0 ) );
+    float z = textureLod( tDepth, vUv, 0.0 ).r, d = lin( z ); vec4 px = textureLod( tColor, vUv, 0.0 ); vec3 c = min( max( px.rgb, vec3( 0.0 ) ), vec3( 900.0 ) );
     if ( c.r != c.r || c.g != c.g || c.b != c.b ) c = vec3( 0.0 );
     vec2 st = vUv * lowRes - 0.5, b = floor( st ), f = st - b; float w = 0.0, ao = 0.0; vec4 fg = vec4( 0.0 );
     for ( int i = 0; i < 4; i ++ ) { vec2 q = vec2( i & 1, i >> 1 ), u = ( b + q + 0.5 ) / lowRes; vec2 g = textureLod( tAO, u, 0.0 ).rg; float k = ( q.x > 0.5 ? f.x : 1.0 - f.x ) * ( q.y > 0.5 ? f.y : 1.0 - f.y ) + 1e-3; k /= 1e-3 + abs( lin( z ) - g.g ) / d; ao += g.r * k; if ( on.y > 0.0 ) fg += textureLod( tFog, u, 0.0 ) * k; w += k; }
@@ -61,7 +61,7 @@ export const COMPOSITE = /* glsl */`${DEPTH} ${SUN_PCF_GLSL}
       if ( any( lessThan( q.xy, vec2( 0.004 ) ) ) || any( greaterThan( q.xy, vec2( 0.496 ) ) ) ) q = ( sunMat1 * vec4( p, 1.0 ) ).xyz;
       s = texture( sunMap, vec3( q.xy, q.z - 0.001 ) ); float a = mix( ao, 1.0, 0.6 * s ); vec3 alb = clamp( c * 1.2, 0.0, 0.6 ); c *= mix( vec3( a ), a / ( 1.0 - alb * ( 1.0 - a ) ), 0.7 );
     }
-    if ( on.y > 0.0 ) c = c * fg.a + fg.rgb;
+    if ( on.y > 0.0 ) { if ( px.a > 0.82 && px.a < 0.9 ) fg = mix( fg, vec4( 0.0, 0.0, 0.0, 1.0 ), 0.6 ); c = c * fg.a + fg.rgb; }
     o = vec4( c, 1.0 );
   }`;
 // Temporal resolve of the world (the viewmodel is drawn later). Alpha of the input is reactivity: soldiers and particles lean on the current frame.
@@ -72,13 +72,15 @@ export const TEMPORAL = /* glsl */`${DITHER}
   vec3 past( vec2 uv ) { vec2 p = uv * res, c = floor( p - 0.5 ) + 0.5, f = p - c, w0 = f * ( -0.5 + f * ( 1.0 - 0.5 * f ) ), w1 = 1.0 + f * f * ( -2.5 + 1.5 * f ), w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), w3 = f * f * ( -0.5 + 0.5 * f ), w12 = w1 + w2, i = 1.0 / res, a = ( c - 1.0 ) * i, b = ( c + w2 / w12 ) * i, d = ( c + 2.0 ) * i;
     vec4 s = vec4( enc( textureLod( tPrev, b, 0.0 ).rgb ), 1.0 ) * w12.x * w12.y + vec4( enc( textureLod( tPrev, vec2( a.x, b.y ), 0.0 ).rgb ), 1.0 ) * w0.x * w12.y + vec4( enc( textureLod( tPrev, vec2( d.x, b.y ), 0.0 ).rgb ), 1.0 ) * w3.x * w12.y + vec4( enc( textureLod( tPrev, vec2( b.x, a.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w0.y + vec4( enc( textureLod( tPrev, vec2( b.x, d.y ), 0.0 ).rgb ), 1.0 ) * w12.x * w3.y; return s.rgb / s.a; }
   void main() {
-    ivec2 p = ivec2( gl_FragCoord.xy ), hi = ivec2( res ) - 1; vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), mn = vec3( 9.0 ), mx = vec3( -9.0 ), now = vec3( 0.0 ); float ws = 0.0, react = 0.0, zn = 2.0; vec2 on = vec2( 0.0 );
-    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = 2.0, k = 0.0; if ( LITE == 0 || x == 0 || y == 0 ) { z = texelFetch( tDepth, q, 0 ).r; k = texelFetch( tWorld, q, 0 ).a; } vec2 d = vec2( x, y ) - jitter * res; float w = exp( -NARROW * dot( d, d ) );
+    ivec2 p = ivec2( gl_FragCoord.xy ), hi = ivec2( res ) - 1; vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), mn = vec3( 9.0 ), mx = vec3( -9.0 ), now = vec3( 0.0 ); float ws = 0.0, react = 0.0, zn = 2.0, body = 0.0, seen = 0.0; vec2 on = vec2( 0.0 );
+    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { ivec2 q = clamp( p + ivec2( x, y ), ivec2( 0 ), hi ); vec3 c = enc( texelFetch( tColor, q, 0 ).rgb ); float z = 2.0, k = 0.0; if ( LITE == 0 || x == 0 || y == 0 ) { z = texelFetch( tDepth, q, 0 ).r; k = texelFetch( tWorld, q, 0 ).a; if ( x == 0 && y == 0 ) body = step( 0.7, k ); } vec2 d = vec2( x, y ) - jitter * res; float w = exp( -NARROW * dot( d, d ) );
       m1 += c; m2 += c * c; mn = min( mn, c ); mx = max( mx, c ); now += c * w; ws += w; react = max( react, k * ( x == 0 && y == 0 ? 1.0 : 0.7 ) ); if ( z < zn ) { zn = z; on = vec2( x, y ); } }
     now /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ); vec2 uv = vUv + on / res; bool kin = riding > 0.0 && react > 0.45; vec4 cp = vec4( uv * 2.0 - 1.0, zn * 2.0 - 1.0, 1.0 ), h = kin ? ride * cp : reproj * cp; if ( kin ) react = 0.22; vec2 vel = uv - jitter - ( h.xy / h.w * 0.5 + 0.5 ), u = vUv - vel;
-    float px = length( vel * res ), a = max( blend, mix( 0.07, 0.5, react * react ) ); if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
+    float px = length( vel * res ), a = max( blend, mix( 0.07, 0.5, react * react ) );
+    seen = body; if ( ! kin ) { float was = textureLod( tPrev, u, 0.0 ).a; a = max( a, body > 0.5 ? 0.95 * smoothstep( 0.45, 0.05, was ) : react < 0.45 ? 0.95 * smoothstep( 0.05, 0.3, was ) : 0.0 ); seen = mix( was, body, max( a, 0.34 ) ); } // the history remembers where bodies stood: ground they have left and ground they step onto start afresh, so nobody trails or shines through
+    if ( h.w <= 0.0 || any( lessThan( u, vec2( 0.0 ) ) ) || any( greaterThan( u, vec2( 1.0 ) ) ) ) a = 1.0;
     if ( a < 1.0 ) { vec3 g = past( u ), e = sd * mix( 1.7, 1.1, clamp( px * 0.25, 0.0, 1.0 ) ) + 1e-4, lo = max( mn, m1 - e ), up = min( mx, m1 + e ), ce = 0.5 * ( lo + up ), ex = 0.5 * ( up - lo ) + 1e-4, dv = g - ce, r = abs( dv / ex ); g = ce + dv / max( 1.0, max( r.x, max( r.y, r.z ) ) ); if ( dot( g, g ) < 1e6 ) now = mix( g, now, a ); } // a bad frame must not live on in the history
-    now = dec( now ); if ( ! ( dot( now, now ) < 1e12 ) ) now = vec3( 0.0 ); o = vec4( dith( now ), 1.0 );
+    now = dec( now ); if ( ! ( dot( now, now ) < 1e12 ) ) now = vec3( 0.0 ); o = vec4( dith( now ), clamp( seen, 0.0, 1.0 ) );
   }`;
 // Hands the finished world to the viewmodel pass; at speed the static world smears away from the vanishing point near the borders. Whatever travels along (van, partner, cars) stays sharp.
 // Half a step of noise before the small float formats of the low tier (6 mantissa bits, 5 in blue), so dark gradients do not band.

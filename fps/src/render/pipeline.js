@@ -26,7 +26,7 @@ export async function createPipeline(ctx) {
   // Packed float halves the bandwidth of colour-only targets on the low tier.
   const packed = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }, canPack = renderer.extensions.has('EXT_color_buffer_float');
   const black = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); black.needsUpdate = true;
-  let q = null, tier = null, scale = 1, ceil = 1, boost = 0, climbed = 0, falls = 0, W = 1, H = 1, w = 0, h = 0, rt = null, mats = null, smaa = null, flip = 0, snap = 3, seed = 0, time = 0, age = 0, frames = 0, sightScan = 0;
+  let q = null, tier = null, scale = 1, ceil = 1, boost = 0, climbed = 0, falls = 0, W = 1, H = 1, w = 0, h = 0, rt = null, mats = null, smaa = null, flip = 0, snap = 3, seed = 0, time = 0, age = 0, frames = 0, sightScan = 0, shown = 0;
   const cam = new THREE.Vector4(), vcam = new THREE.Vector4(), reproj = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), vp = new THREE.Matrix4(), ivp = new THREE.Matrix4(), prevPos = new THREE.Vector3(), prevDir = new THREE.Vector3(), pos = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector4();
   const jit = new THREE.Vector2(), keepP = new THREE.Matrix4(), keepI = new THREE.Matrix4(), m4 = new THREE.Matrix4(), lastVP = new THREE.Matrix4(); const slide = new THREE.Matrix4(); let side = 0, sights = [], step = 1 / 60; const carrier = new THREE.Matrix4(); let rode = false, seenAt = 0;
   const casc = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()], IDENTITY = shared.btWorld.value.slice(), V2 = (x = 1, y = 1) => new THREE.Vector2(x, y);
@@ -90,7 +90,7 @@ export async function createPipeline(ctx) {
   ev.on('explosion', (e) => { if (!e?.point) return; const d = e.point.distanceTo(ctx.camera.position), r = e.radius || 6; fx.flash = Math.max(fx.flash, .5 * Math.max(0, 1 - d / (r * 1.8))); api.addHeatShimmer(e.point, r * .5, 1, 1.8); });
 
   const linear = (v, c) => v.set(c.near, c.far, Math.tan(THREE.MathUtils.degToRad(c.fov) * .5) / c.zoom * c.aspect, Math.tan(THREE.MathUtils.degToRad(c.fov) * .5) / c.zoom);
-  const worldPass = () => { shared.btWorld.value.set(IDENTITY); const P = ctx.camera.projectionMatrix, taa = ctx.settings.taa !== false, i8 = frames++ % 8; jit.set(taa ? HALTON[i8][0] / w : 0, taa ? HALTON[i8][1] / h : 0);
+  const worldPass = () => { shared.btWorld.value.set(IDENTITY); history.btExposure.value = exposureRt[flip].texture; const P = ctx.camera.projectionMatrix, taa = ctx.settings.taa !== false, i8 = frames++ % 8; jit.set(taa ? HALTON[i8][0] / w : 0, taa ? HALTON[i8][1] / h : 0);
     keepP.copy(P); keepI.copy(ctx.camera.projectionMatrixInverse); P.elements[8] -= jit.x * 2; P.elements[9] -= jit.y * 2; ctx.camera.projectionMatrixInverse.copy(P).invert(); shared.btCover.value[0] = 0; shared.btCover.value[1] = .8;
     renderer.setRenderTarget(rt.world); renderer.clear(); renderer.render(ctx.scene, ctx.camera); m4.multiplyMatrices(P, ctx.camera.matrixWorldInverse).invert(); P.copy(keepP); ctx.camera.projectionMatrixInverse.copy(keepI); shared.btCover.value.fill(1);
     const L = ctx.lighting, map = L.sun.shadow.map?.depthTexture ?? null; for (let i = 0; i < 3; i++) casc[i].copy(L.sun.shadow.getMatrix(i)); const D = rt.world.depthTexture, m = mats;
@@ -118,7 +118,8 @@ export async function createPipeline(ctx) {
       if (ctx.settings.quality !== q) { if (TIERS[ctx.settings.quality] && ctx.settings.quality !== 'rich') setQuality(ctx.settings.quality); else ctx.settings.quality = q; }
       rich.frame(scale > tier.scale - .01); adapt(); timer.begin(); renderer.info.reset(); const { camera, viewCamera, lighting, player } = ctx, m = mats, shadow = lighting.sun.shadow; time += dt; seed = ctx.headless ? .37 : (seed + .618) % 1; shadow.setSize(tier.shadow); shadow.plan = tier.plan; step = dt;
       camera.updateMatrixWorld(); vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); pos.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(dir); linear(cam, camera); linear(vcam, viewCamera);
-      const cut = snap > 0 || pos.distanceToSquared(prevPos) > 4 || dir.dot(prevDir) < .8; if (cut) { snap = Math.max(snap, 1); shadow.invalidate(); age = 0; }
+      const gap = ctx.headless && ctx.time - shown > .1; shown = ctx.time; // captures: the game went on unseen, so the last picture is of something else
+      const cut = snap > 0 || gap || pos.distanceToSquared(prevPos) > 4 || dir.dot(prevDir) < .8; if (cut) { snap = Math.max(snap, 1); shadow.invalidate(); age = 0; }
       if (cut) { history.btHistorySize.value.z = 0; for (let i = ctx.headless ? api.converge : tier.ssr ? 1 : 0; i > 0; i--) worldPass(); renderer.info.reset(); } // seed reflections and anti-aliasing after a teleport
       worldPass();
       // viewmodel over the finished world
