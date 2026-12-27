@@ -58,7 +58,7 @@ export async function createFx(ctx) {
   const fire = (e) => {
     const c = e.weapon?.class === 'Sidearm', s = (c ? .72 : 1) * rng.range(.86, 1.16), ads = e.ads || 0; camera.updateMatrixWorld(); camera.matrixWorld.extractBasis(right, upv, dir); dir.negate(); const p = muzzleView();
     if (p) { vroot.position.copy(p); fxs.flash(V, 0, 0, 0, 0, 0, -1, s * (1 - .4 * ads), 1, undefined, ads); vl.position.copy(p); vl.position.z += .30 * ads - .05; vl.position.y += .03 + .11 * ads; vl.position.x -= .07 * ads; vpeak = (1.5 - .9 * ads) * lumK(); vt = .045; }
-    const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); vent = veil; fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale));
+    const w = e.muzzle; const veil = 1 - ads * (/marksman|sniper/i.test(e.weapon?.class) ? .9 : .5); vent = veil; if (ads < .5) fxs.muzzleSparks(w.x, w.y, w.z, dir.x, dir.y, dir.z, Math.round(5 * cfg.scale)); // aimed, they would cross the sight brighter than its mark
     tmp.copy(e.end).sub(w); const d = tmp.length();
     // Against a wall the light backs off toward the shooter and dims, or the inverse square burns every raised edge white.
     const gap = THREE.MathUtils.clamp(Math.pow(d / 4.5, 1.4), .05, 1), off = Math.min(.25, d - .9); lights.flash(0, w.x + dir.x * off, w.y + dir.y * off + .05, w.z + dir.z * off, 1, .62, .30, (9 + 2 * ads) * s * gap, 11, .06); fxs.gas(w.x, w.y, w.z, dir.x, dir.y, dir.z, .9 * s * (.5 + .5 * gap), 1, (1 - .45 * ads) * veil * (.3 + .7 * gap) / (1 + heat * 2.5)); if (d > 4) K.tracer(w, tmp.divideScalar(d), d, { speed: 380, length: Math.min(9, d * .35), width: .022, delay: .004 });
