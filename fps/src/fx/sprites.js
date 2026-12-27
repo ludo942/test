@@ -33,20 +33,22 @@ precision highp sampler2DArray; precision highp sampler3D;
 ${SHADE} ${DEPTH}
 uniform sampler2DArray tLit, tAux, tBigL, tBigA; uniform float uNear;
 varying vec2 vUv; varying vec4 vFrame, vMix, vMisc; varying vec3 vSun, vTop, vBot, vSide, vPt, vL, vAlb; varying float vZ, vSeed; uniform sampler3D tNoise;
-vec3 fire(float e, float t){ vec3 c = mix(vec3(1., .085, .008), vec3(1., .24, .035), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 1.9, t)); c = mix(c, vec3(1., .90, .74), smoothstep(1.9, 3., t)); return c * e * e * 1.5; }
+vec3 fire(float e, float t){ vec3 c = mix(vec3(1., .17, .022), vec3(1., .27, .04), smoothstep(.05, .45, t)); c = mix(c, vec3(1., .44, .12), smoothstep(.4, .95, t)); c = mix(c, vec3(1., .74, .42), smoothstep(.95, 1.9, t)); c = mix(c, vec3(1., .90, .74), smoothstep(1.9, 3., t)); return c * e * e * 1.5; }
 void main(){
   float fade = 1.;
   #ifndef VIEW
   if (uHasDepth > .5) { float dz = sceneZ() - vZ; if (dz < 0.) discard; fade *= smoothstep(0., 1., dz / vFrame.w); }
   #endif
   fade *= smoothstep(uNear, uNear * 4., vZ);
-  vec4 A, B;
+  vec4 A, B; float under = 0.;
   // While the ball still doubles in size per frame a cross-fade would show both outlines, so early frames switch instead.
   // The simulated ball gives the shape. Noise finer than its grid tears the outline and decides what burns: white core first, then flame, then soot closing in from outside.
   if (vFrame.x > 999.) { float z = vFrame.x < 1010. ? step(.5, vFrame.z) : vFrame.z, F = vFrame.x - 1000. + vFrame.z, young = 1. - smoothstep(15., 21., F);
     vec4 n1 = texture(tNoise, vec3(vUv * 1.3, F * .012 + vSeed)), n2 = texture(tNoise, vec3(vUv * 3.6 + n1.ra * .12, F * .022 + vSeed * 1.7)), n3 = texture(tNoise, vec3(vUv * 8.5 + n2.ra * .10, F * .03 + vSeed * 2.3));
     vec2 w = ((n1.ra - .5) * .085 + (n2.ra - .5) * .045 + (n3.ra - .5) * .016) * smoothstep(2., 9., F) * (1. - .6 * smoothstep(24., 40., F)); w.y *= smoothstep(.02, .2, vUv.y);
     vec3 p = vec3(vUv + w, vFrame.x - 1000.), q = vec3(vUv + w, vFrame.y - 1000.); A = mix(texture(tBigL, p), texture(tBigL, q), z); B = mix(texture(tBigA, p), texture(tBigA, q), z); B.a = pow(B.a, 1.8);
+    // The ball leaves soot lit by what still burns under it: warm at the foot, cold and thinner toward the top, frayed at the rim.
+    { float late = smoothstep(12., 19., F), up = vUv.y + (n2.b - .5) * .22 + (n1.g - .5) * .16; under = late * exp(-max(up - .10, 0.) * 5.5) * (1. - .92 * smoothstep(20., 32., F)); B.a *= mix(1., smoothstep(.62, .16, up), late); A.a = mix(A.a, pow(A.a, 1.7) * mix(1., .72, smoothstep(.45, .95, up)), smoothstep(16., 24., F)); }
     if (young > 0.) { float lod = log2(float(textureSize(tBigL, 0).x)) - 4., in0 = mix(textureLod(tBigL, p, lod).a, textureLod(tBigL, q, lod).a, z), grain = n2.b * .5 + n3.b * .34 + n3.a * .16;
       A.a *= mix(1., smoothstep(.04, .34, in0 * 1.5 - grain * .62), young * smoothstep(3., 9., F)) * mix(1., smoothstep(.03, .15, vUv.y + (grain - .5) * .22), young);
       vec2 c = (vUv - vec2(.5, .27)) * vec2(1., 1.15); float core = exp(-dot(c, c) * 24.) * (1. - smoothstep(5., 13., F)), heat = in0 * .95 + (n1.g - .5) * 1.1 + (n2.b - .5) * .8 + (n3.b - .5) * .42 + (B.a - .35) * .3, cold = mix(-.45, .72, smoothstep(3., 18., F)), e = smoothstep(cold, cold + .95, heat);
@@ -58,7 +60,7 @@ void main(){
   vec3 w = vL * vL; float back = max(-vL.z, 0.);
   float sun = w.x * (vL.x > 0. ? A.r : A.b) + w.y * (vL.y > 0. ? A.g : B.r) + w.z * (vL.z > 0. ? B.g : B.b * (1. + 2.2*back*back));
   vec3 lit = vSun * sun + (vTop * A.g + vBot * B.r + vSide * (A.r + A.b + B.g * 2.)) * .25 + vPt * (B.g * .7 + B.b * .3);
-  vec3 col = vAlb * lit * a;
+  vec3 col = vAlb * lit * a; if (under > 0.) col += vec3(1., .40, .10) * (B.r * 1.1 + B.g * .35) * under * a * uLum * uFire * .55;
   if (vMisc.y > 0.) { float g = B.b; col += (vTop * .5 + vSide * .3 + vSun * (g*g*.5 + pow(max(-vL.z, 0.), 6.) * 1.6)) * a * vMisc.y; }
   // Pure light sources carry no opacity, so their density slot holds a colour-temperature floor instead.
   float t = em; t *= vMix.z; col += fire(t, t + (vMix.x > 0. ? 0. : vMisc.x - 1.)) * uLum * (vFrame.x > 999. ? uFire : sqrt(uFire)) * fade * step(.0001, em) * 1.0;
