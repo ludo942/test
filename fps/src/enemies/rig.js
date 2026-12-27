@@ -33,7 +33,7 @@ export function prepare(model) {
 }
 // How each kind carries itself when it is not firing: width and stagger of the feet, knee sink, lean, hip sway, and how the rifle hangs. port > 0 holds it across the chest.
 const STANCE = {
-  rifle: { width: 1.36, stag: .07, sink: .06, lean: .1, sway: .075, blade: -.2, low: [.86, -.46, .2], drop: .07, port: 0, head: [.22, -.03, .05] },
+  rifle: { width: 1.36, stag: .07, sink: .06, lean: .1, sway: .075, blade: -.2, low: [.6, -.52, .2], drop: .07, port: .85, head: [.22, -.03, .05] },
   breach: { width: 1.62, stag: .1, sink: .105, lean: .17, sway: .02, blade: -.2, low: [.55, -.4, .1], drop: .05, port: 0, head: [0, -.08, -.04] },
   marks: { width: 1.16, stag: -.06, sink: .03, lean: .01, sway: .1, blade: .12, low: [.5, -.5, .1], drop: .06, port: 1, head: [-.3, .02, -.07] },
 };
