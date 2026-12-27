@@ -50,12 +50,13 @@ export function createSky(renderer) {
   bake.dispose(); sunMat.dispose(); one.dispose();
   const m = Math.max(px[0], 1e-3), sunColor = new THREE.Color(1, Math.pow(px[1] / m, 1.05), Math.pow(px[2] / m, 1.15));
   const uniforms = { skyLut: { value: lut.texture }, clouds: { value: null }, cloudsOn: { value: 0 }, sunDir: { value: SUN_DIR }, sunTint: { value: new THREE.Color().copy(sunColor) }, disc: { value: 1 }, night: { value: 0 }, ground: { value: new THREE.Color(.17, .145, .12) } };
+  // alpha 0.31: left out of the speed smear, yet still enough for the temporal pass, so roofs and leaves against the sky are anti-aliased
   const material = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms,
     vertexShader: 'out vec3 vDir; void main() { vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * vDir, 1.0 ); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`in vec3 vDir; layout(location = 0) out vec4 o; uniform float disc; uniform vec3 ground; ${SKY_GLSL}
       void main() { vec3 d = normalize( vDir ), c = skyColor( vec3( d.x, max( d.y, 0.0 ), d.z ) ); float m = dot( d, sunDir );
         if ( night > 0.5 ) { float r = acos( clamp( m, -1.0, 1.0 ) ) / 0.017; vec3 mx = normalize( cross( vec3( 0.0, 1.0, 0.0 ), sunDir ) ), my = cross( sunDir, mx ); vec2 q = vec2( dot( d, mx ), dot( d, my ) ) / 0.017; float sea = 0.72 + 0.28 * sin( q.x * 3.1 + 1.0 ) * sin( q.y * 2.7 + q.x * 1.3 ); c += disc * smoothstep( 1.0, 0.93, r ) * vec3( 1.7, 1.75, 1.8 ) * sea; } else c += disc * sunTint * ( 900.0 * smoothstep( 0.99996, 0.999975, m ) + 3.0 * pow( max( m, 0.0 ), 1800.0 ) );
-        float g = smoothstep( 0.0, -0.05, d.y ); o = vec4( mix( min( c, vec3( 900.0 ) ), mix( c, ground, disc > 0.5 ? 0.0 : 1.0 ), g ), 1.0 ); }` });
+        float g = smoothstep( 0.0, -0.05, d.y ); o = vec4( mix( min( c, vec3( 900.0 ) ), mix( c, ground, disc > 0.5 ? 0.0 : 1.0 ), g ), 0.31 ); }` });
   // turned off the axes: with a straight box, a level camera at exactly 45 degrees has its corners on w = 0 and the sky lands in front of the world
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2).rotateX(.37).rotateY(.2137).rotateZ(.119), material); mesh.frustumCulled = false; mesh.renderOrder = 1000; mesh.name = 'sky';
   return { mesh, uniforms, sunColor, lut };

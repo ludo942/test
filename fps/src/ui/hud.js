@@ -77,7 +77,10 @@ export function createHud(ctx, settings) {
   events.on('enemy:fire', (e) => fired.set(e.enemy, ctx.time));
   events.on('player:damage', (e) => { hurtT.a = clamp(.35 + e.amount / 60, 0, .9); hurtT.play(); ghost.hold = .35; if (!e.from) return; let a = arcs.find((q) => q.life > 0 && Math.hypot(q.x - e.from.x, q.z - e.from.z) < 2.5) || arcs.reduce((p, q) => q.life < p.life ? q : p); a.x = e.from.x; a.z = e.from.z; a.life = 1.6; a.s = clamp(.8 + e.amount / 70, .8, 1.3); });
   events.on('grenade:throw', (e) => { if (e?.object) mineAt.set(e.object, ctx.time); });
-  const sayT = new Tween(2.8, (k) => { E.say.style.opacity = Math.min(1, k * 14, (1 - k) * 8); }, () => show(E.say, false)); events.on('chase:say', (e) => { text(E.sayW, e.who); text(E.sayT, t(`say.${e.key}`)); show(E.say, true); sayT.play(); }); events.on('chase:done', () => show(E.say, false)); show(E.say, false);
+  // A line from the van dies with the ride, however the ride ends; only the call for the exit may finish over the arrival.
+  let sayKey = ''; const HANDOVER = ['ramp', 'hold'], hush = () => { sayT.stop(); sayKey = ''; show(E.say, false); };
+  const sayT = new Tween(2.8, (k) => { E.say.style.opacity = Math.min(1, k * 14, (1 - k) * 8); }, () => { sayKey = ''; show(E.say, false); }); events.on('chase:say', (e) => { sayKey = e.key; text(E.sayW, e.who); text(E.sayT, t(`say.${e.key}`)); show(E.say, true); sayT.play(); }); show(E.say, false);
+  let rode = false; const leftRide = () => { const on = !!ctx.chase?.active; if (rode && !on) for (let i = late.length - 1; i >= 0; i--) if (late[i].n !== undefined) late.splice(i, 1); if (sayKey && !on && !HANDOVER.includes(sayKey)) hush(); rode = on; };
   // A medal lets the kill be seen first and waits for a banner to clear; points hold back the same moment in the van, where the wreck is the reward.
   events.on('match:banner', banner); events.on('match:medal', (e) => { mdQ.push(e.id); late.push({ in: .4 }); });
   events.on('match:score', (e) => { if (ctx.player.mount) late.push({ in: .4, n: e.points, reason: e.reason }); else points(e.points, t(`s.${e.reason}`)); });
@@ -157,10 +160,10 @@ export function createHud(ctx, settings) {
   return {
     el: hudEl, E, radar, banner, hit, points, feed: feedAdd, medal: (id) => { mdQ.push(id); if (!mdOpen) nextMedal(); }, fired, thrown, arcs,
     setPrompt(p) { promptOverride = p; },
-    reset() { bnQ.length = mdQ.length = late.length = 0; bnT.stop(); mdT.stop(); bnOpen = mdOpen = false; show(E.banner, false); show(E.medal, false); hitT.stop(); alpha(E.hit, 0); E.hit.style.opacity = 0; hurtT.stop(); alpha(E.hurt, 0); for (const f of feed) { f.tw.stop(); show(f.el, false); } for (const l of lines) { l.tw.stop(); show(l.el, false); } for (const a of arcs) a.life = 0; thrown.length = 0; fired.clear(); ghost.v = 1; promptOverride = null; },
+    reset() { hush(); bnQ.length = mdQ.length = late.length = 0; bnT.stop(); mdT.stop(); bnOpen = mdOpen = false; show(E.banner, false); show(E.medal, false); hitT.stop(); alpha(E.hit, 0); E.hit.style.opacity = 0; hurtT.stop(); alpha(E.hurt, 0); for (const f of feed) { f.tw.stop(); show(f.el, false); } for (const l of lines) { l.tw.stop(); show(l.el, false); } for (const a of arcs) a.life = 0; thrown.length = 0; fired.clear(); ghost.v = 1; promptOverride = null; },
     update(dt) {
       const p = ctx.player, w = ctx.weapons, m = ctx.match; if (!m) return; const gdt = ctx.paused ? 0 : dt;
-      runLate(gdt); crosshair(p, w); gun(w, p, gdt); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); weak(p, gdt); radar.update(dt, rs);
+      leftRide(); runLate(gdt); crosshair(p, w); gun(w, p, gdt); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); weak(p, gdt); radar.update(dt, rs);
       const pr = promptOverride || m.prompt; show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
       flag(hudEl, 'down', !p.alive);
     },

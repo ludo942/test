@@ -7,7 +7,7 @@ import { createGround } from './ground.js';
 import { createMotion } from './motion.js';
 import { bakeAmbient, applyAmbient, loadAmbient, sampleAmbient } from './ambient.js';
 import { blit, pass, target } from './fullscreen.js';
-import { shared, enableReflections } from './patch.js';
+import { shared, enableReflections, seeBeside } from './patch.js';
 import { shadeSurroundings } from './surroundings.js';
 import { ZeroFactor, OneFactor, CustomBlending, NormalBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor } from 'three';
 
@@ -45,7 +45,7 @@ export async function createLighting(ctx) {
   const inv = new THREE.Quaternion(), m = new THREE.Matrix4(); await stored; const eye = new THREE.Vector3(); let baked = false, scanned = 0;
   const clock = { get value() { return ctx.time || 0; } };
   // Lit see-through surfaces (glass, decals, tarps) must not count as particles in the temporal mask, so they leave alpha alone; skinned bodies do count.
-  const mark = (o, x) => { if (!x?.isMeshStandardMaterial) return; if (o.isSkinnedMesh && !x.defines?.BT_MOVING) { x.defines = { ...x.defines, BT_MOVING: '', BT_BODY: '' }; x.needsUpdate = true; } if (!x.transparent) return; if (x.blending === NormalBlending) { x.blending = CustomBlending; x.blendSrc = x.premultipliedAlpha ? OneFactor : SrcAlphaFactor; x.blendDst = OneMinusSrcAlphaFactor; } else if (x.blending !== CustomBlending) return; x.blendSrcAlpha = ZeroFactor; x.blendDstAlpha = OneFactor; };
+  const mark = (o, x) => { if (!x?.isMeshStandardMaterial) return; if (o.isSkinnedMesh && !x.defines?.BT_MOVING) { x.defines = { ...x.defines, BT_MOVING: '', BT_BODY: '' }; seeBeside(x); x.needsUpdate = true; } if (!x.transparent) return; if (x.blending === NormalBlending) { x.blending = CustomBlending; x.blendSrc = x.premultipliedAlpha ? OneFactor : SrcAlphaFactor; x.blendDst = OneMinusSrcAlphaFactor; } else if (x.blending !== CustomBlending) return; x.blendSrcAlpha = ZeroFactor; x.blendDstAlpha = OneFactor; };
   const scan = () => { shadeSurroundings(scene, clock); scene.traverse((o) => { if (!o.isMesh) return; if (o.userData.moving) moving(o); for (const x of Array.isArray(o.material) ? o.material : [o.material]) mark(o, x), reflective(x); }); };
   // null outside the night: the dusk volume keeps its two slabs
   const lampList = () => (MOODS[mood].night ? lamps.list : null);
