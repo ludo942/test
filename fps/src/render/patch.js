@@ -166,7 +166,7 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
         #ifdef BT_BODY // With distance the whole body steps away from the brightness beside it: darker than a lit front, lighter than a dark street. Never its lines.
           float far = smoothstep( 5.0, 10.0, away ), dark = smoothstep( 0.086, 0.094, btBeside.x ); btDim = 1.0 - far * dark * mix( 0.5, 0.72, smoothstep( 12.0, 30.0, away ) );
           float tone = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-          totalEmissiveRadiance += far * ( 1.0 - dark ) * mix( 0.28, 1.0, smoothstep( 0.7, 1.1, btTall ) ) * ( 3.8 * btBeside.y + 0.014 ) * mix( vec3( 1.16, 1.0, 0.74 ), warm, 0.5 * pool ) * ( 0.80 + 0.26 * ln.y + 0.30 * max( 0.0, dot( ln, ld ) ) ) * ( 0.20 + 9.0 * min( tone, 0.12 ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( tone, 0.004 ), 0.75 );
+          totalEmissiveRadiance += far * ( 1.0 - dark ) * mix( 0.28, 1.0, smoothstep( 0.7, 1.1, btTall ) ) * ( 3.3 * btBeside.y + 0.013 ) * mix( vec3( 1.16, 1.0, 0.74 ), warm, 0.5 * pool ) * ( 0.80 + 0.26 * ln.y + 0.30 * max( 0.0, dot( ln, ld ) ) ) * ( 0.36 + 7.0 * min( tone, 0.12 ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( tone, 0.004 ), 0.75 );
         #endif
       }
     #endif
