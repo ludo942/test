@@ -15,6 +15,7 @@ export const TIERS = {
   ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
 };
 const HALTON = Array.from({ length: 8 }, (_, i) => [2, 3].map((b) => { let f = 1, r = 0, n = i + 1; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }));
+const nothing = () => {};
 const FAR_Z = THREE.NearestFilter;
 
 export async function createPipeline(ctx) {
@@ -57,7 +58,7 @@ export async function createPipeline(ctx) {
       down: pass(G.DOWN, { t: T(), px: T(V2()), first: T(0) }, { LITE: lite }), up: pass(G.UP, { t: T(), base: T(), px: T(V2()), mixAmt: T(.6) }),
       exposure: pass(G.EXPOSURE, { t: T(), prev: T(), ev: T(new THREE.Vector4(1.18, .42, .8, 6.5)), rate: T(0), snap: T(1), lod: T(5) }),
       grade: pass(G.GRADE, { t: T(), bloom: T(), tExp: T(), res: T(V2()), time: T(0), bloomAmt: T(.055), aberration: T(.001), vignette: T(.42), hurt: T(0), pulse: T(0), dead: T(0), flash: T(0), night: T(0), toe: T(0), heat: T(heatU) }, { LITE: lite }),
-      out: pass(G.OUTPUT, { t: T(), src: T(V2()), dst: T(V2()), sharpen: T(.55), grain: T(.02), seed: T(0) }, { LITE: lite }),
+      edge: pass(G.EDGE, { t: T() }), out: pass(G.OUTPUT, { t: T(), src: T(V2()), dst: T(V2()), sharpen: T(.55), grain: T(.02), seed: T(0) }, { LITE: lite }),
     };
     if (tier.smaa) { smaa ??= new SMAAPass(); smaa.setSize(Math.max(w, 1), Math.max(h, 1)); }
   };
@@ -121,7 +122,10 @@ export async function createPipeline(ctx) {
       if (cut) { history.btHistorySize.value.z = 0; for (let i = ctx.headless ? api.converge : tier.ssr ? 1 : 0; i > 0; i--) worldPass(); renderer.info.reset(); } // seed reflections and anti-aliasing after a teleport
       worldPass();
       // viewmodel over the finished world
+      // A multisampled target would be resolved twice by the particle layer, which rides on the backdrop: there it is painted into the finished world first.
+      const late = screen.onAfterRender, twice = rt.view.samples > 0; if (twice) { blit(renderer, m.copy, rt.scene); late.call(screen, renderer, ctx.viewScene, viewCamera); screen.onAfterRender = nothing; m.copy.uniforms.t.value = rt.scene.texture; m.copy.uniforms.rush.value.z = 0; }
       lighting.beforeView?.(); shared.btWorld.value.set(camera.matrixWorld.elements); screen.material = m.copy; if (screen.parent !== ctx.viewScene) ctx.viewScene.add(screen); renderer.setRenderTarget(rt.view); renderer.clear(true, true, false); renderer.render(ctx.viewScene, viewCamera); shared.btWorld.value.set(IDENTITY); // the world is the first thing drawn
+      screen.onAfterRender = late;
       let src = rt.view; const ads = player?.ads ?? 0, l = m.lens.uniforms, useDof = tier.dof && rt.lens && ads > .02 && api.dof.amount > 0 && ctx.settings.dof !== false, blurOn = tier.blur && !cut && ctx.settings.motionBlur !== false;
       reproj.copy(prevVP); if (api.worldVelocity.lengthSq() > 0) reproj.multiply(slide.makeTranslation(-api.worldVelocity.x * dt, -api.worldVelocity.y * dt, -api.worldVelocity.z * dt)); reproj.multiply(ivp.copy(vp).invert());
       if (tier.viewAO) { const a = m.vao.uniforms; a.tDepth.value = rt.view.depthTexture; a.res.value.set(rt.hw, rt.hh); blit(renderer, m.vao, rt.vao); blur(m.blurA, rt.vao, rt.vao2, rt.vao, rt.hw, rt.hh); }
@@ -132,7 +136,7 @@ export async function createPipeline(ctx) {
       const hp = player ? player.health / (player.maxHealth || 100) : 1, low = 1 - THREE.MathUtils.smoothstep(hp, .12, .72); fx.hurt += (low - fx.hurt) * (cut ? 1 : 1 - Math.exp(-6 * dt)); fx.dead += ((player && !player.alive ? 1 : 0) - fx.dead) * (1 - Math.exp(-3 * dt)); fx.pulse *= Math.exp(-3.2 * dt); { const at = ctx.headless ? ctx.time : performance.now() / 1000; fx.flash *= Math.exp(-13 * Math.max(0, Math.min(1, at - seenAt))); seenAt = at; }
       for (let i = 0; i < heat.length; i++) { const x = heat[i], o = heatU[i]; o.w = 0; if (x.s <= 0) continue; if (!x.hold) { x.life -= dt; if (x.life <= 0) { x.s = 0; continue; } } tmp.set(x.p.x, x.p.y, x.p.z, 1).applyMatrix4(vp); if (tmp.w > .3) o.set(tmp.x / tmp.w * .5 + .5, tmp.y / tmp.w * .5 + .5, x.r / (tmp.w * 2 * cam.w), x.s * (x.hold ? 1 : x.life / x.max) * Math.min(1, 14 / tmp.w)); }
       const g = m.grade.uniforms; g.t.value = src.texture; g.bloom.value = rt.up[0].texture; g.tExp.value = exposureRt[flip].texture; g.res.value.set(w, h); g.time.value = time; g.night.value = api.grade.night; g.bloomAmt.value = api.grade.bloom; g.vignette.value = api.grade.vignette; g.hurt.value = fx.hurt * (.88 + .12 * Math.sin(time * 6.5)); g.pulse.value = fx.pulse; g.dead.value = fx.dead; g.flash.value = Math.min(.42, fx.flash); g.toe.value = api.grade.toe; blit(renderer, m.grade, rt.ldr);
-      let last = rt.ldr; if (q === 'low' && ctx.settings.taa !== false) last = rt.ldr; else if (tier.smaa) { smaa.renderToScreen = false; smaa.render(renderer, rt.aa, rt.ldr); last = rt.aa; } else { m.fxaa.uniforms.tDiffuse.value = last.texture; m.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); blit(renderer, m.fxaa, rt.aa); last = rt.aa; }
+      let last = rt.ldr; if (q === 'low' && ctx.settings.taa !== false) { if (!rt.view.samples) { m.edge.uniforms.t.value = rt.ldr.texture; blit(renderer, m.edge, rt.aa); last = rt.aa; } } else if (tier.smaa) { smaa.renderToScreen = false; smaa.render(renderer, rt.aa, rt.ldr); last = rt.aa; } else { m.fxaa.uniforms.tDiffuse.value = last.texture; m.fxaa.uniforms.resolution.value.set(1 / w, 1 / h); blit(renderer, m.fxaa, rt.aa); last = rt.aa; }
       const o = m.out.uniforms; o.t.value = last.texture; o.src.value.set(w, h); o.dst.value.set(W, H); o.sharpen.value = ctx.settings.sharpening ?? tier.sharpen ?? .55; o.grain.value = ctx.settings.filmGrain ?? .02; o.seed.value = seed; blit(renderer, m.out, null);
       prevVP.copy(vp); prevPos.copy(pos); prevDir.copy(dir); if (snap > 0) snap--; timer.end();
     },

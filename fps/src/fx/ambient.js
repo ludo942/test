@@ -10,7 +10,7 @@ export function createMotes(ctx, frame, rng, cap) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const A = new Float32Array(cap * 4), B = new Float32Array(cap * 2); for (let i = 0; i < cap; i++) { A[i * 4] = rng() * BOXX; A[i * 4 + 1] = rng() * BOXY; A[i * 4 + 2] = rng() * BOXX; A[i * 4 + 3] = i % 14 === 0 ? 2 + rng() : rng(); B[i * 2] = 0; B[i * 2 + 1] = rng(); }
   const ia = new THREE.InstancedBufferAttribute(A, 4), ib = new THREE.InstancedBufferAttribute(B, 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', ia); g.setAttribute('iB', ib); g.instanceCount = cap;
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, uCam: { value: new THREE.Vector3() }, uAsh: { value: .5 } },
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...frame.u, uCam: { value: new THREE.Vector3() }, uAsh: { value: .5 } },
     vertexShader: `#include <common>
 #include <fog_pars_vertex>
 ${SHADE}

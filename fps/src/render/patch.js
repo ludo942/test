@@ -63,7 +63,8 @@ export const SUN_PCF_GLSL = /* glsl */`
 `;
 
 const C = THREE.ShaderChunk;
-C.common += '\nuniform highp vec2 btCover;\n';
+C.common += '\nuniform highp vec2 btCover;\n#ifdef BT_BODY\nvarying float btTall;\n#endif\n';
+C.begin_vertex += '\n#ifdef BT_BODY\nbtTall = position.y;\n#endif\n'; // height in the bind pose
 function swap(chunk, from, to) { if (!C[chunk].includes(from)) throw new Error(`render: three.js chunk ${chunk} changed`); C[chunk] = C[chunk].replace(from, () => to); }
 
 swap('opaque_fragment', 'diffuseColor.a = 1.0;', `#ifdef BT_MOVING // lifted with a neutral warm light, against the blue shade behind them
@@ -136,15 +137,21 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
   iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis + btBounce * 1.5 * ( 1.0 - btNight.x );
   if ( btNight.x > 0.0 ) {
     vec3 btD = btLampDir( btPos, btN ); float btR0 = min( length( btD ), 1.0 ); iblIrradiance += getIBLIrradiance( geometryNormal ) * btVis * vec3( 1.34, 1.52, 1.94 ); btBounce *= 1.0 / ( 1.0 + 0.30 * max( btBounce.r, max( btBounce.g, btBounce.b ) ) ); iblIrradiance += btBounce * ( 0.08 + 0.34 * ( 1.0 - btR0 ) ) + btLocal( btPos, btN );
+    #ifdef BT_BODY
+      btBounce *= 1.0 - 0.5 * smoothstep( 14.0, 30.0, length( vViewPosition ) );
+    #endif
     #if defined( RE_Direct )
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
-    #ifdef BT_MOVING // far bodies in unlit places are lifted above their background; in front of lamp-lit walls they stay dark. Half way would hide them.
-      { float e = 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ); float dk = 0.0, fr = 0.0;
+    #ifdef BT_MOVING // Bodies stand in the light of the place: warm in a lamp pool, cool and darker outside it, legs below chest. At distance the whole body moves away from what is behind it, never its lines.
+      { float lit = max( btBounce.r, max( btBounce.g, btBounce.b ) ), pool = smoothstep( 0.05, 0.50, lit ), high = 0.8, far = 0.0;
         #ifdef BT_BODY
-          dk = 1.0 - smoothstep( 0.10, 0.20, max( btBounce.r, btBounce.g ) ); fr = smoothstep( 5.0, 17.0, length( vViewPosition ) );
+          high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) ); far = smoothstep( 4.0, 18.0, length( vViewPosition ) );
         #endif
-        iblIrradiance += vec3( 0.34, 0.27, 0.19 ) * btCount.w * ( 24.0 + 150.0 * dk * fr ); totalEmissiveRadiance += ( 1.0 + 0.8 * dk * fr ) * vec3( 0.95, 0.90, 0.80 ) * btCount.w * e * e * sqrt( e ) * ( 0.45 + 0.55 * clamp( btN.y + 0.3, 0.0, 1.0 ) ) * ( 1.0 + min( length( vViewPosition ) * 0.05, 1.5 ) ); }
+        vec3 warm = btBounce / max( lit, 1e-3 );
+        iblIrradiance += btCount.w * high * ( mix( vec3( 15.0, 17.0, 20.0 ), warm * 26.0, pool ) + far * mix( vec3( 58.0, 54.0, 46.0 ), warm * 34.0, smoothstep( 0.10, 0.40, lit ) ) );
+        vec3 ln = normalize( mat3( btWorld ) * transformNormalByInverseViewMatrix( normalize( vNormal ), viewMatrix ) ), ld = btD / max( length( btD ), 1e-3 ); float e = 1.0 - clamp( dot( normalize( vNormal ), geometryViewDir ), 0.0, 1.0 ); // the smooth normal: folds and pouches stay out of it
+        totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, length( vViewPosition ) ) ) * high; }
     #endif
   }`);
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`

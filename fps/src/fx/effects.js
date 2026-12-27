@@ -25,14 +25,15 @@ export function createEffects(ctx, sys) {
   const sunAt = (x, y, z) => { o.set(x, y, z); return physics.raycast(o, ctx.lighting.sunDirection, 90) ? .06 : 1; };
 
   // axis: unit vector of the bore. s: scale. target pool is either the view-model layer or the world.
-  function flash(P, x, y, z, ax, ay, az, s, em, seed = rng()) {
-    const life = R(.036, .05), roll = seed * 6.283, hot = () => BOOK.jet + rng.int(0, BOOK.jetV - 1) * BOOK.jetN;
+  // aimed: 0 to 1. Through the sight only a short, low flash is left, one frame long, so the man in the window stays visible.
+  function flash(P, x, y, z, ax, ay, az, s, em, seed = rng(), aimed = 0) {
+    const low = aimed > .5, life = low ? Math.max(.017, (ctx.dt || 1 / 60) * 1.05) : R(.036, .05), roll = seed * 6.283, hot = () => BOOK.jet + rng.int(0, BOOK.jetV - 1) * BOOK.jetN;
     // Burning gas leaves as one forward plume and three to five short petals from the ports of the muzzle device; all of them root at the bore.
-    const tongue = (dx, dy, dz, l, w, f, e) => P.emit({ x: x + dx * .004, y: y + dy * .004, z: z + dz * .004, ax: dx, ay: dy, az: dz, len: l * s, len1: l * 1.12 * s, size0: w * s, size1: w * 1.15 * s, life, fall: .3, tin: 0, alpha: 0, layer: hot(), frames: BOOK.jetN, f0: f, f1: f + .8, em: e * em, emFall: 12, heat: 1.25, flip: rng() < .5 ? 1 : 0, soft: .05 });
-    tongue(ax, ay, az, R(.17, .22), R(.070, .095), R(2.4, 3.6), 2.3); tongue(ax, ay, az, R(.10, .13), R(.075, .10), R(1.2, 2), 2.4);
+    const tongue = (dx, dy, dz, l, w, f, e) => P.emit({ x: x + dx * .004, y: y + dy * .004, z: z + dz * .004, ax: dx, ay: dy, az: dz, len: l * s, len1: l * 1.12 * s, size0: w * s, size1: w * 1.15 * s, life, fall: low ? .03 : .3, tin: 0, alpha: 0, layer: hot(), frames: BOOK.jetN, f0: f, f1: f + .8, em: e * em, emFall: low ? 0 : 12, heat: 1.25, flip: rng() < .5 ? 1 : 0, soft: .05 });
+    if (!low) tongue(ax, ay, az, R(.17, .22), R(.070, .095), R(2.4, 3.6), 2.3); if (!low) tongue(ax, ay, az, R(.10, .13), R(.075, .10), R(1.2, 2), 2.4);
     n.set(ax, ay, az); basis(n); const k = 3 + rng.int(0, 2);
-    for (let i = 0; i < k; i++) { const h = roll + (i + R(-.28, .28)) / k * 6.283, c = Math.cos(h), q = Math.sin(h); d.copy(a).multiplyScalar(c).addScaledVector(b, q).addScaledVector(n, R(.25, .8)).normalize(); tongue(d.x, d.y, d.z, R(.085, .15), R(.030, .048), R(1.8, 3.2), R(1.8, 2.3)); }
-    P.emit({ x: x + ax * .012 * s, y: y + ay * .012 * s, z: z + az * .012 * s, size0: .024 * s, size1: .030 * s, life: life * .8, fall: .2, tin: 0, alpha: 0, layer: BOOK.glow, frames: 1, dens: 2.05, em: 1.25 * em, heat: 2.6, soft: .05 });
+    for (let i = 0; i < k; i++) { const h = roll + (i + R(-.28, .28)) / k * 6.283, c = Math.cos(h), q = Math.sin(h); d.copy(a).multiplyScalar(c).addScaledVector(b, q).addScaledVector(n, low ? R(0, .2) : R(.25, .8)).normalize(); if (low) d.set(i & 1 ? 1 : -1, R(.02, .34), R(-.2, .1)).normalize(); tongue(d.x, d.y, d.z, low ? R(.13, .19) : R(.085, .15), R(.030, .048), R(1.8, 3.2), R(1.8, 2.3)); }
+    P.emit({ x: x + ax * .012 * s, y: y + ay * .012 * s, z: z + az * .012 * s, size0: .024 * s, size1: .030 * s, life: low ? life : life * .8, fall: low ? .03 : .2, tin: 0, alpha: 0, layer: BOOK.glow, frames: 1, dens: 2.05, em: 1.25 * em, heat: 2.6, soft: .05 });
     P.emit({ x, y, z, size0: .13 * s, size1: .15 * s, life, fall: .5, tin: 0, alpha: 0, layer: BOOK.glow, frames: 1, dens: 1.7, em: .30 * em, heat: 1.2, soft: .2 });
   }
   // Propellant gas: bright for an instant, then grey and drifting.
@@ -70,7 +71,7 @@ export function createEffects(ctx, sys) {
         W.emit({ x, y: y + .18, z, vy: 1.5, buoy: -6, size0: .08, size1: .38, grow: 2.5, life: .55, alpha: .8, tin: 0, fall: 1, layer: BOOK.drops, frames: 1, roll: R(0, 6.28), water: .8, r: .1, g: .12, b: .12, sun, soft: .05 });
         puff(2, 1, .05, .32, .13, .7, [.8, .85, .88]); specks(cnt(26 * q), [.75, .82, .85], 1.6, 5.5, .0024); break; }
       case 'glass': plume(cnt(2 * q), .40, .8, .5, .45); puff(cnt(2 * q), 1.8, .03, .2, .25, .6); chips('glass', cnt(12 * q), [.8, .95, .9], .009, 1, 5, [1, 1.2, 1], 6); specks(cnt(22 * q), [.9, 1, 1], 1.5, 7, .0013); mark('glass', .30); break;
-      case 'flesh': plume(1, .30, .7, .42, .38, [.30, .27, .235]); plume(1, .17, .7, .6, .28, [.085, .025, .02]); puff(1, .8, .04, .16, .16, .5, [.30, .27, .235], .7); specks(cnt(4 * q), [.055, .016, .013], 1, 3.4, .0017); specks(cnt(5 * q), [.35, .31, .26], 1, 3.5, .0013); break;
+      case 'flesh': { const k = ctx.lighting?.mood === 'night' ? 3 : 1, dust = [.5 * k, .46 * k, .40 * k]; plume(2, .46, .8, .7, .45, dust); plume(1, .17, .7, .6, .28, [.085, .025, .02]); puff(3, 1.1, .06, .36, .42, .6, dust, .9); specks(cnt(4 * q), [.055, .016, .013], 1, 3.4, .0017); specks(cnt(5 * q), [.35, .31, .26], 1, 3.5, .0013); break; }
       default: { const cc = CHIP[surface] || CHIP.concrete; plume(cnt(3 * q), .66, .74, .95, .75); puff(cnt(7 * q), 2.1, .10, .42, .62, .9); grit(1, .22, .4, cc); chips('chunk', cnt(15 * q), cc, .0075, 1.5, 7.5, [1.5, .42, .85], 5); specks(cnt(40 * q), [cc[0] * 1.15, cc[1] * 1.15, cc[2] * 1.15], 2.5, 11, .0019);
         if (rng() < .35) for (let i = 0; i < 2; i++) { cone(N, 1); const v = R(3, 9); K.spark(x, y, z, d.x * v, d.y * v, d.z * v, { life: R(.08, .2), width: .0014, gain: .4, drag: 3, floor }, rng()); } mark(surface === 'brick' ? 'brick' : 'concrete', .25); }
     }
