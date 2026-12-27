@@ -7,7 +7,9 @@ import { createMate, loadMate } from './mate.js';
 import { createDress } from './dress.js';
 import { loadHold } from './cabin.js';
 import { loadVehicles } from '../vehicles/models.js';
+import { setNight } from '../vehicles/sheen.js';
 import { createChaseSound } from './sound.js';
+const NIGHT = 1;                                                       // strength of the lamps and house fronts mirrored in paint and glass
 const READY = [.95, .62], OUT = [[.09, .03, 1.12], [.12, .04, 1.05]];   // where a gunman points between bursts, sideways and up, for each metre of distance. OUT: how much further than seated he hangs out of a car and of the armoured one [m, m, times the lean]
 
 // The opening chase. The van drives a real road well away from the level while the player fires out of its back doors.
@@ -51,7 +53,7 @@ export function createChase(ctx) {
     // What a round meets first: a man or a machine. Shape of the answer is that of enemies.raycast.
     raycast(o, d, max) { const e = ctx.enemies.raycast(o, d, max); return cars.raycast(o, d, e ? e.distance : max) || e; },
     sound(dt, eng) { sound?.update(dt, eng); },
-    stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
+    stop() { if (!api.active) return; api.active = false; show(); body.cabin.stop(); api.state = 'idle'; sound.stop(); cars.clear(); road.park(); road.root.visible = cars.root.visible = false; body.root.visible = false; mate.hide(); ctx.enemies.clear(); marks.length = 0; ctx.level.root.visible = true; lighting.lamps.setRhythm(null); rhythm = null; setNight(0); Object.assign(lighting.chase, { speed: 0, spray: 0, tunnel: 0 }); lighting.chase.velocity.set(0, 0, 0); ctx.ui.cover?.(0); player.mount = null; parked(true); ctx.pipeline.snapExposure?.(); },
     skip() { if (api.active && api.state === 'drive') arriveInCity(); },
     // Frees everything the ride put on the GPU and in the physics world. start() builds it again.
     dispose() { api.stop(); if (!api.loaded) return; freeAt = 0; road.dispose(); cars.dispose(); body.dispose(); K.A.material.map?.dispose(); dress.dispose(); for (const k in ctx.carModels) { const m = ctx.carModels[k], q = m.material || m; if (m.shared) continue; for (const n of ['map', 'normalMap', 'aoMap', 'orm']) q[n]?.dispose?.(); } api.loaded = false; road = cars = body = null; },
@@ -137,7 +139,7 @@ export function createChase(ctx) {
     // the lamp row follows the chord of the road behind the van
     const R = rhythm, t = api.tunnel, inside = t > .5, k = kindAt(Math.floor(van.s / SEG)), sp = inside ? SEG / 2 : SEG, s0 = (Math.floor(van.s / sp) + .5) * sp; road.path.point(s0, 0, 0, A); road.path.point(s0 - 96, 0, 0, B); R.origin.copy(A); R.axis.subVectors(A, B).setY(0).normalize(); R.offset = 0; R.spacing = sp; R.gain = Math.abs(2 * t - 1);
     const street = k === 'street', xs = inside ? [-5.2, 5.2] : street ? [-8.6, 8.6] : k === 'ramp' ? [-6.8, -6.8] : [-6.8, -11.3]; R.rows.forEach((w, i) => { w.x = -xs[i]; w.y = inside ? 5.2 : street ? 6.1 : 8.6; w.intensity = inside ? 95 : street ? 90 : k === 'ramp' && i ? 0 : 230; w.range = inside ? 17 : street ? 20 : 34; }); const px = R.axis.z, pz = -R.axis.x; if (px * Math.cos(road.path.heading(s0)) + pz * -Math.sin(road.path.heading(s0)) > 0) for (const w of R.rows) w.x = -w.x;
-    R.rows.forEach((w, i) => { w.at = xs[i]; }); body.cabin.update(dt, van, R.rows, van.s - s0 + (van.s < s0 ? sp : 0), sp, R.gain);
+    R.rows.forEach((w, i) => { w.at = xs[i]; }); setNight(NIGHT, t, R); body.cabin.update(dt, van, R.rows, van.s - s0 + (van.s < s0 ? sp : 0), sp, R.gain);
   }
 
   // Things that happen to the van by distance, so the pace changes even when the player is winning.

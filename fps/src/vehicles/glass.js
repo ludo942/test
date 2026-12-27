@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sheen } from './sheen.js';
 
 // Car glass that remembers its hits. Every pane of every car is drawn by one instanced mesh per kind; the hits sit in one small float texture, a row per car:
 // first a texel per pane [hits shown, broken, haze, seed], then its hits [x, y in metres on the pane, seed, reach].
@@ -10,7 +11,7 @@ export function createGlass(ctx, material, cap, low) {
   const base = (p) => p < 2 ? PANES + p * WS : PANES + WS * 2 + (p - 2) * SD, room = (p) => p < 2 ? WS : SD, uniforms = { uHits: { value: tex }, uGlow: { value: 1 } }, free = Array.from({ length: cap }, (_, i) => cap - 1 - i);
   const mat = material.clone(), prev = material.onBeforeCompile; mat.name = 'car_glass_live'; mat.side = THREE.DoubleSide;
   mat.onBeforeCompile = function (s, r) {
-    prev.call(this, s, r); Object.assign(s.uniforms, uniforms);
+    prev.call(this, s, r); Object.assign(s.uniforms, uniforms); sheen(s, '1. - gW', true);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPane; attribute vec2 aSize; attribute float aSlot; varying vec2 vP; flat varying vec2 vHalf; flat varying ivec2 vId;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aPane.yz; vHalf = aSize; vId = ivec2(int(aPane.x + .5), int(aSlot + .5));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform highp sampler2D uHits; uniform float uGlow; varying vec2 vP; flat varying vec2 vHalf; flat varying ivec2 vId;
@@ -42,7 +43,7 @@ float gW = clamp(max(max(gC.x, gC.y), max(gRim, gDie)) + gHaze * .4, 0., 1.); di
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(.62, .7, .78) * uGlow * (gC.x * .034 + gC.y * .016 + gRim * .014 + gDie * .016 + gHaze * .006);')
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = max(gl_FragColor.a, clamp(gC.x * .78 + gC.y * .66 + gRim * .85 + gDie * .5 + gHaze * .42, 0., .94)); if (gC.z > .01) gl_FragColor = vec4(gl_FragColor.rgb * (1. - gC.z), max(gl_FragColor.a, gC.z * .97));');
   };
-  mat.customProgramCacheKey = () => `car-glass-${WS}-${SD}`;
+  mat.customProgramCacheKey = () => `car-glass-night-${WS}-${SD}`;
   const at = (c, p) => (c.slot * width + p) * 4;
   const api = {
     material: mat, texture: tex, uniforms, blank: cap,
