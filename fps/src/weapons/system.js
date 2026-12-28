@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEAPONS as OWN, MOUNTED, MELEE, FRAG, ROCKET } from './defs.js';
+import { WEAPONS as OWN, MOUNTED, FOUND, MELEE, FRAG, ROCKET } from './defs.js';
 import { createViewmodel } from './viewmodel.js';
 import { createBallistics } from '../player/ballistics.js';
 import { createGrenades } from '../player/grenades.js';
@@ -11,12 +11,12 @@ const DEG = Math.PI / 180, { clamp, lerp } = THREE.MathUtils, ease = (x) => x * 
 
 export async function createWeapons(ctx) {
   const { input, player, events, camera, physics, settings } = ctx, vm = await createViewmodel(ctx), rng = makeRng(77), trace = createBallistics(ctx), frags = createGrenades(ctx), rockets = createRockets(ctx, (p, o) => frags.explode(p, o));
-  const WEAPONS = { ...OWN, ...MOUNTED }, slot = (id) => ({ def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mode: WEAPONS[id].modes[0], heat: 0, jam: false }), slots = Object.keys(OWN).map(slot);
+  const WEAPONS = { ...OWN, ...MOUNTED, ...FOUND }, slot = (id) => ({ def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mode: WEAPONS[id].modes[0], heat: 0, jam: false }), slots = Object.keys(OWN).map(slot);
   const hits = [], fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3();
   let stash = null, next = 0, queued = -9, burst = 0, last = 1, pending = -1, shotIndex = 0, lastShot = -9, bloom = 0, sprintPose = 0, sprintReady = 0, adsLatch = false, struck = false, bufferedReload = false, wallTick = 0, wallWant = 0;
   // state: ready | lower | raise | reload | melee | grenade. t and duration describe progress through it.
   const w = {
-    viewmodel: vm, slots, index: 0, get current() { return slots[w.index]; }, state: 'raise', t: 0, duration: .01, grenades: FRAG.carry, frags, rockets,
+    viewmodel: vm, defs: WEAPONS, slots, index: 0, get current() { return slots[w.index]; }, state: 'raise', t: 0, duration: .01, grenades: FRAG.carry, frags, rockets,
     spread: 0, bloom: 0, reloading: false, reloadStage: null, reloadProgress: 0, reloadEmpty: false, reloadCommitted: false, switching: false,
     cooking: false, cookTime: 0, cookFuse: FRAG.fuse, get cook() { return w.cooking ? Math.min(1, w.cookTime / FRAG.fuse) : 0; }, grenadePhase: null, sprintBlend: 0, wallNear: 0, shotsFired: 0, heat: 0, get fireMode() { return w.current.mode; },
     // Every blast in the game goes through here: soldiers, the player, vehicles (once), effects and sound.
@@ -38,6 +38,13 @@ export async function createWeapons(ctx) {
     get mounted() { return !!stash; },
     take(id) { if (stash || !WEAPONS[id] || w.state === 'grenade') return false; cancelReload(); c4.cancel(); stash = { slots: slots.slice(), index: w.index, last }; hand([slot(id)], 0, 0); return true; },
     drop() { if (!stash) return; const q = stash; stash = null; hand(q.slots, q.index, q.last); },
+    // Picks a gun up from the ground in exchange for the one in hand, which is returned as { id, ammo, reserve }. The weapon it replaced comes back at the next spawn.
+    get canSwap() { return !stash && player.alive && !player.mount && !player.mantling && HANDS.includes(w.state) && pending < 0; },
+    swap(id, ammo, reserve) {
+      if (!w.canSwap || !WEAPONS[id] || slots.some((s) => s.def.id === id)) return null; cancelReload(); const i = w.index, old = slots[i], s = slot(id), home = old.home || old; s.ammo = Math.min(s.def.mag, ammo); s.reserve = Math.min(s.def.reserve, reserve); if (home.def.id !== id) s.home = home; const list = slots.slice(); list[i] = s; hand(list, i, last === i ? (i + 1) % list.length : last); return { id: old.def.id, ammo: old.ammo, reserve: old.reserve };
+    },
+    // Rounds for a gun already carried; returns how many fitted.
+    feed(id, n) { const s = slots.find((q) => q.def.id === id); if (!s) return 0; const k = Math.min(n, s.def.reserve - s.reserve); if (k > 0) s.reserve += k; return Math.max(0, k); },
     resupplyOnSpawn: true,
     resupply() { for (const s of [...slots, ...(stash?.slots || [])]) { s.heat = 0; s.jam = false; s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); w.grenades = c4.max ? FRAG.carry : FRAG.carry * 2; },
     setLoadout(ids) { stash = null; slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
@@ -62,16 +69,31 @@ export async function createWeapons(ctx) {
     const s = w.current, d = s.def, p = player;
     if (!s.ammo) { events.emit('weapon:dry', { weapon: d }); next = at + .25; burst = 0; w.reload(); return false; }
     if (w.state === 'reload') cancelReload(); if (d.belt) { s.heat += d.belt.heat; if (s.heat >= 1) { s.heat = 1; s.jam = true; events.emit('weapon:overheat', { weapon: d }); } } else s.ammo--; w.shotsFired++; next = at + 60 / d.rpm; w.spread = currentSpread(); if (d.launcher) return launch(at, s, d);
-    const o = camera.position.clone(), a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * w.spread; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd);
+    if (d.pellets) return scatter(at, s, d); const o = camera.position.clone(), a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * w.spread; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd);
     dir.copy(fwd).addScaledVector(right, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q).normalize(); const direction = dir.clone(), end = trace(o, direction, d, hits), first = hits[0];
     vm.fire(); events.emit('weapon:fire', { weapon: d, origin: o, direction, muzzle: vm.muzzleWorld(), end, distance: end.distanceTo(o), ads: p.ads, ammo: s.ammo, late: ctx.time - at, spread: w.spread, hit: first?.type === 'enemy', index: shotIndex });
     for (const h of hits) {
       if (h.type === 'enemy') { const k = clamp((h.distance - d.range[0]) / (d.range[1] - d.range[0]), 0, 1), part = h.part === 'head' ? d.headshot : d.parts[h.part] ?? 1; h.enemy.damage(lerp(d.damage[0], d.damage[1], k) * part * h.scale, { ...h, direction, weapon: d, penetrated: h !== first }); }
       else { events.emit('bullet:impact', { point: h.point, normal: h.normal, surface: h.surface, direction, object: h.object, body: h.body, exit: h.type === 'exit', energy: h.scale, weapon: d }); if (h.type === 'wall') h.body?.applyImpulseAtPoint(tmp.copy(direction).multiplyScalar(d.impulse * h.scale), h.point, true); }
     }
-    const pat = d.pattern, i = shotIndex < pat.length ? shotIndex : d.loop + (shotIndex - pat.length) % (pat.length - d.loop), hold = (p.prone ? .65 : p.crouching ? .88 : 1) * lerp(.9, 1, p.ads), vary = () => .94 + rng() * .12;
+    settle(at, d); return true;
+  }
+  function settle(at, d) {
+    const p = player, pat = d.pattern, i = shotIndex < pat.length ? shotIndex : d.loop + (shotIndex - pat.length) % (pat.length - d.loop), hold = (p.prone ? .65 : p.crouching ? .88 : 1) * lerp(.9, 1, p.ads), vary = () => .94 + rng() * .12;
     p.addRecoil(pat[i][0] * DEG * hold * vary(), pat[i][1] * DEG * hold * vary(), d.recover, Math.max(.08, 60 / d.rpm * 1.35), at); const k = 1 - .55 * p.ads, side = rng() < .5 ? -1 : 1; p.visualKick(d.kick[0] * k * .5, d.kick[1] * side * k, d.kick[2] * (1 - .4 * p.ads));
-    shotIndex++; lastShot = at; bloom = Math.min(d.bloomMax, bloom + d.bloom); w.heat = Math.min(1, w.heat + .035); return true;
+    shotIndex++; lastShot = at; bloom = Math.min(d.bloomMax, bloom + d.bloom); w.heat = Math.min(1, w.heat + .035);
+  }
+  // Buckshot: every pellet is traced, but a soldier takes them as one blow, so one shot is one hit marker.
+  function scatter(at, s, d) {
+    const p = player, o = camera.position.clone(), sum = new Map(), turn = rng() * 6.283; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd); const muzzle = vm.muzzleWorld(), a0 = rng() * 6.283, q0 = Math.sqrt(rng()) * w.spread; let lead = null, any = false; vm.fire();
+    for (let n = 0; n < d.pellets; n++) {
+      const a = turn + n * 2.4, q = d.cone * Math.sqrt((n + .3 + rng() * .4) / d.pellets); dir.copy(fwd).addScaledVector(right, Math.cos(a) * q + Math.cos(a0) * q0).addScaledVector(up, Math.sin(a) * q + Math.sin(a0) * q0).normalize(); const direction = dir.clone(), end = trace(o, direction, d, hits); if (!n) lead = { direction, end, distance: end.distanceTo(o) };
+      for (const h of hits) {
+        if (h.type === 'enemy') { any = true; const k = clamp((h.distance - d.range[0]) / (d.range[1] - d.range[0]), 0, 1), part = h.part === 'head' ? d.headshot : d.parts[h.part] ?? 1, v = lerp(d.damage[0], d.damage[1], k) * part * h.scale, t = sum.get(h.enemy); if (!t) sum.set(h.enemy, { total: v, best: v, hit: { ...h, direction, weapon: d, penetrated: h !== hits[0] } }); else { t.total += v; if (v > t.best) { t.best = v; t.hit = { ...h, direction, weapon: d, penetrated: h !== hits[0] }; } } }
+        else { events.emit('bullet:impact', { point: h.point, normal: h.normal, surface: h.surface, direction, object: h.object, body: h.body, exit: h.type === 'exit', energy: h.scale * .5, weapon: d, pellet: n }); if (h.type === 'wall') h.body?.applyImpulseAtPoint(tmp.copy(direction).multiplyScalar(d.impulse * h.scale), h.point, true); }
+      }
+    }
+    events.emit('weapon:fire', { weapon: d, origin: o, ...lead, muzzle, ads: p.ads, ammo: s.ammo, late: ctx.time - at, spread: w.spread, hit: any, index: shotIndex }); for (const [e, t] of sum) e.damage(t.total, t.hit); settle(at, d); return true;
   }
 
   // The launcher: a flying round instead of a trace, one long shove instead of a pattern.
@@ -166,7 +188,7 @@ export async function createWeapons(ctx) {
 
   function reset() { w.cooking = false; w.cookTime = 0; w.grenadePhase = null; w.switching = false; pending = -1; bufferedReload = false; adsLatch = false; bloom = shotIndex = burst = 0; next = sprintReady = 0; queued = -9; enter('raise', w.current.def.raise); }
   events.on('player:mantle', (e) => { if (w.state === 'reload' && !w.reloadCommitted) return; vm.mantle?.(Math.max(.5, e.duration)); });
-  events.on('player:spawn', () => { w.resupply(); frags.clear(); rockets.clear(); reset(); });
+  events.on('player:spawn', () => { if (slots.some((s) => s.home)) { const list = slots.map((s) => s.home || s), i = w.index; hand(list, i, last); } w.resupply(); frags.clear(); rockets.clear(); reset(); });
   // The ring road is fought with a launcher in slot two, whatever the loadout says. Rockets and charges are topped up at every checkpoint.
   for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { const own = stash?.slots || slots; if (!own.some((s) => s.def.launcher)) own[Math.min(1, own.length)] = slot('pelican'); for (const s of own) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
   vm.setWeapon(slots[0].def); return w;

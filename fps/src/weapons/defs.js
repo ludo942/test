@@ -41,6 +41,22 @@ export const MOUNTED = {
     pattern: [[.34, .04], [.32, -.12], [.3, .14], [.26, -.08], [.24, .18], [.22, -.2], [.2, .1], [.2, -.06], [.19, .2], [.19, -.22], [.18, .08], [.18, -.1]], loop: 4 },
 };
 
+// Taken from the dead, never chosen before a match. pellets leave together inside `cone` (rad, on top of the spread); damage is per pellet. found: rounds a body carries besides the magazine.
+export const FOUND = {
+  tern: { id: 'tern', model: 'tern', name: 'TERN-7', class: 'Assault rifle', audio: 'hostile', auto: true, modes: ['auto', 'semi'], rpm: 600, damage: [41, 29], range: [26, 62], headshot: 1.6, parts: PARTS, mag: 30, reserve: 120, found: 60,
+    reload: 2.35, reloadEmpty: 2.9, stages, adsTime: .28, adsFov: 50, sprintToFire: .22, raise: .5, lower: .24, move: .98, adsMove: .58, sway: .0010,
+    spreadHip: .031, spreadAds: .0018, bloom: .0052, bloomMax: .026, bloomDecay: .10, recoil: { pitch: .010, yaw: .004 }, recover: 7, kick: [.0028, .0044, .0054], velocity: 715, pen: 1.2, impulse: 5,
+    pattern: [[.68, .05], [.7, .12], [.66, .2], [.6, .26], [.54, .24], [.5, .14], [.46, -.02], [.43, -.18], [.4, -.3], [.38, -.34], [.36, -.28], [.35, -.12], [.34, .08], [.33, .24], [.33, .32], [.32, .28], [.32, .12], [.32, -.08], [.32, -.24], [.32, -.28], [.32, -.16], [.32, .04], [.32, .2]], loop: 10 },
+  bollard: { id: 'bollard', model: 'bollard', name: 'BOLLARD 12', class: 'Shotgun', auto: false, modes: ['semi'], rpm: 170, damage: [19, 4], range: [7, 22], headshot: 1.25, parts: PARTS, pellets: 8, cone: .040, mag: 8, reserve: 40, found: 16,
+    reload: 2.5, reloadEmpty: 3.1, stages, adsTime: .27, adsFov: 54, sprintToFire: .2, raise: .54, lower: .26, move: .97, adsMove: .62, sway: .0009,
+    spreadHip: .016, spreadAds: .002, bloom: .008, bloomMax: .02, bloomDecay: .08, recoil: { pitch: .03, yaw: .006 }, recover: 6, kick: [.0070, .0090, .0140], velocity: 400, pen: .3, impulse: 3,
+    pattern: [[2.3, .3], [2.2, -.4], [2.3, .2], [2.2, -.2]], loop: 0 },
+  longline: { id: 'longline', model: 'longline', name: 'LONGLINE', class: 'Marksman rifle', auto: false, modes: ['semi'], rpm: 130, damage: [102, 88], range: [60, 120], headshot: 2, parts: PARTS, mag: 10, reserve: 40, found: 20,
+    reload: 2.6, reloadEmpty: 3.2, stages, adsTime: .38, adsFov: 16, sprintToFire: .3, raise: .64, lower: .32, move: .93, adsMove: .45, sway: .0036,
+    spreadHip: .055, spreadAds: .0002, bloom: .02, bloomMax: .05, bloomDecay: .08, recoil: { pitch: .03, yaw: .005 }, recover: 5.6, kick: [.0058, .0076, .0110], velocity: 830, pen: 2.1, impulse: 9,
+    pattern: [[1.9, .2], [1.85, -.24], [1.9, .1], [1.85, -.1]], loop: 0 },
+};
+
 // depth: metres a pen-1 round can cross. keep: damage kept after using all of it (linear in depth used).
 export const SURFACES = {
   glass: { depth: .6, keep: .85 }, wood: { depth: .4, keep: .35 }, flesh: { depth: .7, keep: .3 }, metal: { depth: .09, keep: .3 }, concrete: { depth: .16, keep: .2 }, dirt: { depth: .12, keep: .1 }, water: { depth: 0, keep: 0 },

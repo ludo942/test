@@ -102,6 +102,11 @@ export const RIGS = {
     }, actions: { ...rifleActions(), reload: ROCKET, reloadEmpty: ROCKET },
   },
 };
+// Guns taken from the dead.
+{ const R = RIGS, H = R.heron.grips, K = R.kestrel, fore = (y, z, t) => ({ p: [-26, y, z], f: [.12, -.10, -.99], d: [-1, .05, -.10], solve: { thumb: [-27, t, z - 88] } }), charge = (x) => ({ p: [x, -36, -20], f: [.34, .36, -.87], d: [-.88, .30, -.2], solve: { index: [x + 46, -2, -120], thumb: [x + 42, 4, -100] } });
+  R.tern = { ...K, weight: 1.12, cycle: .085, recoil: { x: .15, y: .20, z: 1.95, pitch: 2.9, yaw: 1.0, roll: 2.6 }, grips: { ...H, fore: fore(-74, -160, 2), mag: { ...H.mag, p: [-36, -110, 16] }, charge: charge(-77) }, actions: rifleActions({ drop: [0, -118, 38], under: [-22, -142, 30], charge: [0, 0, 70] }) };
+  R.bollard = { ...K, hip: { p: [.110, -.104, -.236], r: [.026, .085, -.055] }, weight: 1.25, cycle: .15, recoil: { x: .22, y: .34, z: 3.0, pitch: 4.8, yaw: 1.2, roll: 3.4 }, grips: { ...H, right: { ...H.right, p: [27, -58, 126] }, fore: fore(-86, -170, -2), mag: { ...H.mag, p: [-30, -120, 8], solve: { thumb: [-22, -92, -66] } }, charge: charge(-80) }, actions: rifleActions({ drop: [0, -112, 10], under: [-16, -146, 16], charge: [0, 0, 74] }) };
+  R.longline = { ...R.heron, weight: 1.4, cycle: .11, recoil: { x: .16, y: .28, z: 2.2, pitch: 3.6, yaw: .9, roll: 2.6 }, grips: { ...H, fore: fore(-74, -178, 2), mag: { ...H.mag, p: [-36, -100, 14] }, charge: charge(-77) }, actions: rifleActions({ drop: [0, -100, 10], under: [-14, -134, 18], charge: [0, 0, 72], tilt: .95 }) }; }
 export { rifleActions, OPEN, NADE, RELAX, POUCH, stow };
 
 // Phones: where the hip pose moves so the gun stays between the ammo plate and the thumb, for three screen shapes (width / height).

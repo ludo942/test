@@ -4,7 +4,7 @@ import { createSettings, createProfile } from './settings.js';
 import { createHud } from './hud.js';
 import { createMenus } from './menus.js';
 import { createStage, bakeSilhouettes } from './stage.js';
-import { WEAPONS, MOUNTED } from '../weapons/defs.js';
+import { WEAPONS, MOUNTED, FOUND } from '../weapons/defs.js';
 import { bakeChart } from './radar.js';
 import { mark, setSilhouettes } from './icons.js';
 import { demo } from './demo.js';
@@ -45,7 +45,7 @@ export async function createUI(ctx) {
   addEventListener('resize', () => menus.relayout());
   events.on('settings:change', ({ key }) => { if (key === 'hudScale') { hud.radar.rescale(); menus.relayout(); } });
   events.on('load:step', ({ name }) => { loading.step(name); if (name === 'lighting') settings.applyAll(); if (name === 'match') hud.radar.chart = bakeChart(ctx); });
-  events.on('load:done', () => { settings.applyAll(); setSilhouettes(bakeSilhouettes(ctx, [...Object.values(WEAPONS), ...Object.values(MOUNTED)])); api.showMenu(); if (ctx.headless) loading.done(); else warm = 0; });
+  events.on('load:done', () => { settings.applyAll(); setSilhouettes(bakeSilhouettes(ctx, [...Object.values(WEAPONS), ...Object.values(MOUNTED), ...Object.values(FOUND)])); api.showMenu(); if (ctx.headless) loading.done(); else warm = 0; });
   // The loading screen stays until real frames have been drawn. The first ones also hold a soldier of each kind and the gun, so their shaders compile here and not mid-fight.
   function warmUp() {
     warm++; if (warm === 1) { const c = ctx.camera, p = c.position.clone().add(c.getWorldDirection(c.position.clone()).multiplyScalar(6)); for (const kind of Object.keys(ctx.enemies.models || { rifle: 1 })) ctx.enemies.spawn(p, { frozen: true, kind }); ctx.weapons.viewmodel.root.visible = true; ctx.match.props(true); ctx.chase?.preview(true); }

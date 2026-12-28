@@ -164,7 +164,7 @@ export function createHud(ctx, settings) {
     update(dt) {
       const p = ctx.player, w = ctx.weapons, m = ctx.match; if (!m) return; const gdt = ctx.paused ? 0 : dt;
       leftRide(); runLate(gdt); crosshair(p, w); gun(w, p, gdt); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); weak(p, gdt); radar.update(dt, rs);
-      const pr = promptOverride || m.prompt || (ctx.chase?.offer > 0 && !ctx.input.useTouch ? SEAT : null); show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
+      const pr = promptOverride || m.prompt || ctx.pickups?.prompt || (ctx.chase?.offer > 0 && !ctx.input.useTouch ? SEAT : null); show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
       flag(hudEl, 'down', !p.alive);
     },
   };

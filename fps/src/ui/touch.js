@@ -74,7 +74,7 @@ export function createTouch(ctx, { pause, playing }) {
     update() {
       const v = on && playing(), rides = !!ctx.chase?.active; if (rides !== riding) { riding = rides; if (visible) letGo(); } if (v !== visible) { visible = v; show(el, v); if (!v) letGo(); } if (!v) return;
       if (aiming && !ctx.player.alive) setAim(false);
-      show(btn.interact, !!rootEl.querySelector('.prompt:not(.off)'));
+      show(btn.interact, !!rootEl.querySelector('.prompt:not(.off):not(.nokey)'));
       const q = ctx.match.streaks || []; show(btn.streak1, !!q[0]?.ready); show(btn.streak2, !!q[1]?.ready); show(tip, innerHeight > innerWidth * 1.3 && ctx.time < 12);
       const w = ctx.weapons, c = ctx.c4, live = c?.charges.length || 0; text(badge.grenade, String(w.grenades ?? 0)); flag(btn.grenade, 'none', !w.grenades); const belt = !!w.current?.def.belt; show(btn.grenade, !belt); show(btn.reload, !belt); show(btn.swap, !belt); show(btn.tactical, !!c?.max && !belt);
       const ch = ctx.chase; show(btn.seat, rides && ch.state === 'drive'); if (rides) { const n = ch.gunner ? 'touch.seat.back' : 'touch.seat'; if (n !== seatN) { seatN = n; text(cap, t(n)); btn.seat.setAttribute('aria-label', t(n)); } flag(btn.seat, 'lit', ch.offer > 0); flag(btn.seat, 'idle', ch.trading); }

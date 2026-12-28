@@ -14,6 +14,7 @@ import { createFx } from './fx/index.js';
 import { createAudio } from './audio/index.js';
 import { createUI } from './ui/index.js';
 import { createMatch } from './game/match.js';
+import { createPickups } from './game/pickups.js';
 import { createCinematics } from './cinematics/index.js';
 import { createChase, loadChaseModels } from './chase/index.js';
 import { createVehicles } from './vehicles/index.js';
@@ -49,7 +50,7 @@ async function boot() {
   ctx.weapons = await createWeapons(ctx);             await step('enemies');
   ctx.enemies = await createEnemies(ctx);             await step('chase');
   ctx.chase = createChase(ctx); if (ctx.level.mood === 'night') ctx.chase.load(); await step('match');
-  ctx.match = await createMatch(ctx); ctx.cinematics = createCinematics(ctx);
+  ctx.match = await createMatch(ctx); ctx.pickups = createPickups(ctx); ctx.cinematics = createCinematics(ctx);
 
   ctx.update = (raw) => {
     ctx.cinematics.tick(raw);
@@ -57,7 +58,7 @@ async function boot() {
     if (!ctx.paused) {
       ctx.time += dt; ctx.chase.update(dt);
       ctx.player.update(dt); ctx.cinematics.view(raw); ctx.enemies.update(dt); ctx.physics.update(dt); ctx.weapons.update(dt);
-      ctx.level.update?.(dt); ctx.fx.update(dt); ctx.match.update(dt);
+      ctx.level.update?.(dt); ctx.fx.update(dt); ctx.match.update(dt); ctx.pickups.update(dt);
     }
     ctx.lighting.update(dt); if (ctx.chase.active) ctx.pipeline.worldVelocity.set(0, 0, 0);   // the van really moves: only the speed streaks need its velocity
     ctx.audio.update(dt); ctx.ui.update(raw); ctx.input.endFrame();

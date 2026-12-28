@@ -16,7 +16,7 @@ const { Vector3, Quaternion, Matrix4, Euler, MathUtils } = THREE;
 import { coarsen, shadowLod } from './lod.js';
 
 const MODELS = { kestrel };
-const MOD = import.meta.glob('./models/{marten,swift,heron,pelican,bittern}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
+const MOD = import.meta.glob('./models/{marten,swift,heron,pelican,bittern,tern,bollard,longline}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
 
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
