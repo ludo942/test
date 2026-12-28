@@ -24,7 +24,7 @@ export function createHud(ctx, settings) {
         h('div.v-info', r('streaks', h('div.streaks')), h('div.v-hp', r('hp', h('b')), r('hpS', h('span'))))),
       r('det', h('div.det', h('span', { html: icon('detonator') }), r('detT', h('b')), r('detD', h('em')), key('X'))),
       h('div.gun', r('alt', h('div.g-alt', r('altS', h('div')), r('altN', h('b')))), r('gTop', h('div.g-top', r('gSil', h('div.g-sil')), h('div.g-name', r('gName', h('b')), r('gMode', h('span'))))),
-        h('div.g-row', r('nade', h('div.nade', h('span', { html: icon('grenade') }), r('nadeN', h('b')), key('T'))), r('chg', h('div.nade', h('span', { html: icon('c4') }), r('chgN', h('b')), key('G'))), h('div.g-ammo', r('am', h('b')), r('amR', h('span')))),
+        h('div.g-row', r('nade', h('div.nade', h('span', { html: icon('grenade') }), r('nadeN', h('b')), key('T'))), r('chg', h('div.nade', h('span', { html: icon('c4') }), r('chgN', h('b')), key('G'))), r('tube', h('div.nade', h('span', { html: icon('launcher') }), r('tubeN', h('b')), key('3'))), h('div.g-ammo', r('am', h('b')), r('amR', h('span')))),
         h('div.rounds', r('rnd', h('i')))),
     ),
     h('div.center',
@@ -114,7 +114,7 @@ export function createHud(ctx, settings) {
   // The other gun, the charges left, and the detonator while any charge is live.
   let altId = ''; const SEAT = { id: 'hud.seat', key: 'E' };
   function explosives(w, d) {
-    const o = w.slots.find((q) => q.def.id !== d.id), c = ctx.c4; show(E.alt, !!o); if (o) { if (altId !== o.def.id) { altId = o.def.id; E.altS.innerHTML = weaponSvg(o.def); } text(E.altN, String(o.ammo + (o.def.launcher ? o.reserve : 0))); }
+    const o = w.slots.find((q) => q.def.id !== d.id && !q.def.launcher), tube = w.slots.find((q) => q.def.launcher), c = ctx.c4; show(E.tube, !!tube && !d.launcher && !d.belt); if (tube) { const n = tube.ammo + tube.reserve; text(E.tubeN, String(n)); flag(E.tube, 'none', !n); } show(E.alt, !!o); if (o) { if (altId !== o.def.id) { altId = o.def.id; E.altS.innerHTML = weaponSvg(o.def); } text(E.altN, String(o.ammo + (o.def.launcher ? o.reserve : 0))); }
     show(E.chg, !!c?.max && !d.belt); show(E.nade, !d.belt); const live = c?.charges.length || 0; if (c) { text(E.chgN, String(c.count)); flag(E.chg, 'none', !c.count); } show(E.det, live > 0);
     if (live) { let near = 1e9, lit = false; for (const q of c.charges) { near = Math.min(near, q.distance); if (q.lit > 0) lit = true; } text(E.detT, live > 1 ? `×${live}` : ''); text(E.detD, t('u.m', { n: Math.round(near) })); flag(E.det, 'lit', lit); flag(E.det, 'close', near < 9); }
   }

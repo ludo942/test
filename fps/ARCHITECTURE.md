@@ -122,3 +122,5 @@ Baked models: `src/vehicles/build` (cars, bike, street), `src/chase/build` (comp
 
 `src/game/pickups.js` (`ctx.pickups`). On foot, `enemy:death` puts the soldier's gun on offer: `ctx.pickups.prompt` feeds the HUD line, `interact` takes it. `weapons.swap(id, ammo, reserve)` replaces the gun in hand and returns it; it is laid on the same spot as a mesh (`laidGun`, one coarse geometry per weapon). A body's gun becomes such a mesh when the body starts to fade. At most 8 lie around, 60 s each. Standing on a gun already carried feeds its rounds. The replaced weapon is kept as `slot.home` and returns at the next `player:spawn`.
 `FOUND` in `defs.js` holds TERN-7, BOLLARD 12 (`pellets`, `cone`; one damage event per soldier per shot) and LONGLINE; their models share `models/found.js` and match `src/enemies/build/guns.py`. Check: `node tools/pickup.mjs`.
+
+The launcher sits in a slot of its own after the two guns, in every mode (`match.equip`). `weapons.launcher()` / action `launcher` (3, H, named touch button) brings it up or goes back to the last gun; `swap` only alternates the guns, and a pickup never trades the launcher away.

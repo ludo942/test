@@ -41,8 +41,10 @@ export async function createWeapons(ctx) {
     // Picks a gun up from the ground in exchange for the one in hand, which is returned as { id, ammo, reserve }. The weapon it replaced comes back at the next spawn.
     get canSwap() { return !stash && player.alive && !player.mount && !player.mantling && HANDS.includes(w.state) && pending < 0; },
     swap(id, ammo, reserve) {
-      if (!w.canSwap || !WEAPONS[id] || slots.some((s) => s.def.id === id)) return null; cancelReload(); const i = w.index, old = slots[i], s = slot(id), home = old.home || old; s.ammo = Math.min(s.def.mag, ammo); s.reserve = Math.min(s.def.reserve, reserve); if (home.def.id !== id) s.home = home; const list = slots.slice(); list[i] = s; hand(list, i, last === i ? (i + 1) % list.length : last); return { id: old.def.id, ammo: old.ammo, reserve: old.reserve };
+      if (!w.canSwap || !WEAPONS[id] || slots.some((s) => s.def.id === id)) return null; cancelReload(); const i = slots[w.index].def.launcher ? gunAt(last) : w.index, old = slots[i], s = slot(id), home = old.home || old; s.ammo = Math.min(s.def.mag, ammo); s.reserve = Math.min(s.def.reserve, reserve); if (home.def.id !== id) s.home = home; const list = slots.slice(); list[i] = s; hand(list, i, last === i ? gunAt((i + 1) % list.length) : last); return { id: old.def.id, ammo: old.ammo, reserve: old.reserve };
     },
+    // The launcher has a place of its own: this brings it up, or goes back to the last gun.
+    launcher() { const k = slots.findIndex((s) => s.def.launcher); if (k >= 0) w.equip((pending >= 0 ? pending : w.index) === k ? gunAt(last) : k); },
     // Rounds for a gun already carried; returns how many fitted.
     feed(id, n) { const s = slots.find((q) => q.def.id === id); if (!s) return 0; const k = Math.min(n, s.def.reserve - s.reserve); if (k > 0) s.reserve += k; return Math.max(0, k); },
     resupplyOnSpawn: true,
@@ -53,6 +55,8 @@ export async function createWeapons(ctx) {
   const HANDS = ['ready', 'reload', 'raise'], c4 = ctx.c4 = createC4(ctx, { view: vm.hold, explode: (p, o) => w.explode(p, o), quick: () => player.alive && !!w.current.def.belt, free: () => player.alive && !w.current.def.belt && HANDS.includes(w.state) && !player.mantling, enter: (s) => { if (w.state === 'reload') cancelReload(); burst = 0; enter('c4', s); }, leave: () => { if (w.state === 'c4') enter('raise', .3); } });
   function enter(state, duration) { w.state = state; w.t = 0; w.duration = duration; if (state !== 'reload') { w.reloading = false; w.reloadStage = null; } }
   function hand(list, index, was) { slots.length = 0; slots.push(...list); w.index = index; last = was; reset(); vm.setWeapon(slots[index].def); events.emit('weapon:equip', { weapon: slots[index].def, duration: slots[index].def.raise }); }
+  // Nearest slot from i that holds a gun, not the launcher.
+  function gunAt(i) { for (let k = 0; k < slots.length; k++) { const q = (i + k) % slots.length; if (!slots[q].def.launcher) return q; } return 0; }
   function cancelReload() { if (w.state !== 'reload') return; const done = w.reloadCommitted; enter('ready', 0); vm.cancel?.(); events.emit('weapon:reloadCancel', { weapon: w.current.def, committed: done }); }
 
   // Earliest moment the next round may leave.
@@ -143,7 +147,7 @@ export async function createWeapons(ctx) {
     const now = ctx.time, start = now - dt; let s = w.current, d = s.def; const alive = player.alive;
     if (alive) {
       for (let i = 0; i < slots.length; i++) if (input.pressed('weapon' + (i + 1))) w.equip(i);
-      const from = pending >= 0 ? pending : w.index; if (input.pressed('swap')) w.equip(last); if (input.pressed('next')) w.equip((from + 1) % slots.length); if (input.pressed('prev')) w.equip((from + slots.length - 1) % slots.length);
+      const from = pending >= 0 ? pending : w.index; if (input.pressed('launcher')) w.launcher(); if (input.pressed('swap')) { const o = slots[from].def.launcher || (last !== from && slots[last] && !slots[last].def.launcher) ? gunAt(last) : gunAt((from + 1) % slots.length); if (o !== from) w.equip(o); else w.launcher(); } if (input.pressed('next')) w.equip((from + 1) % slots.length); if (input.pressed('prev')) w.equip((from + slots.length - 1) % slots.length);
       if (input.pressed('reload')) w.reload(); if (input.pressed('melee')) { if (w.melee()) lunge(); }
       if (input.pressed('firemode') && d.modes.length > 1 && w.state === 'ready') { s.mode = d.modes[(d.modes.indexOf(s.mode) + 1) % d.modes.length]; burst = 0; events.emit('weapon:firemode', { weapon: d, mode: s.mode }); }
       if (input.pressed('inspect') && w.state === 'ready' && !player.ads) vm.inspect?.();
@@ -189,7 +193,7 @@ export async function createWeapons(ctx) {
   function reset() { w.cooking = false; w.cookTime = 0; w.grenadePhase = null; w.switching = false; pending = -1; bufferedReload = false; adsLatch = false; bloom = shotIndex = burst = 0; next = sprintReady = 0; queued = -9; enter('raise', w.current.def.raise); }
   events.on('player:mantle', (e) => { if (w.state === 'reload' && !w.reloadCommitted) return; vm.mantle?.(Math.max(.5, e.duration)); });
   events.on('player:spawn', () => { if (slots.some((s) => s.home)) { const list = slots.map((s) => s.home || s), i = w.index; hand(list, i, last); } w.resupply(); frags.clear(); rockets.clear(); reset(); });
-  // The ring road is fought with a launcher in slot two, whatever the loadout says. Rockets and charges are topped up at every checkpoint.
-  for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { const own = stash?.slots || slots; if (!own.some((s) => s.def.launcher)) own[Math.min(1, own.length)] = slot('pelican'); for (const s of own) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
+  // The ring road is always fought with a launcher, whatever the loadout says. Rockets and charges are topped up at every checkpoint.
+  for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { const own = stash?.slots || slots; if (!own.some((s) => s.def.launcher)) own.push(slot('pelican')); for (const s of own) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
   vm.setWeapon(slots[0].def); return w;
 }

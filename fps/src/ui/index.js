@@ -17,7 +17,7 @@ export async function createUI(ctx) {
   const actions = {
     changed(n) { stage.set(n === 'loadout' ? 'bench' : ['title', 'play', 'settings', 'controls'].includes(n) && ctx.match?.state === 'menu' ? 'fly' : ''); if (ctx.weapons) ctx.weapons.viewmodel.root.visible = stageless(); show(hud.el, false); },
     deploy() { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.play(); capture(); ctx.match.start({ mode: ctx.settings.mode, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: ctx.settings.secondary }); },
-    mission(checkpoint = 0) { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.dur = .7; cutT.play(); capture(); ctx.match.start({ mode: 'mission', checkpoint, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: WEAPONS[ctx.settings.secondary]?.launcher ? ctx.settings.secondary : 'pelican' }); },
+    mission(checkpoint = 0) { ctx.audio.resume(); ctx.timeScale = 1; api.hideMenu(); cutT.dur = .7; cutT.play(); capture(); ctx.match.start({ mode: 'mission', checkpoint, difficulty: ctx.settings.difficulty, primary: ctx.settings.primary, secondary: ctx.settings.secondary }); },
     mute() { settings.set('muted', !ctx.settings.muted); },
     again() { ctx.match.mode === 'mission' ? actions.mission() : actions.deploy(); },
     skip() { actions.resume(); ctx.chase.skip(); },

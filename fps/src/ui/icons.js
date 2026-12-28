@@ -41,7 +41,7 @@ const G = {
   recon: s('M16 16 24 8') + s('M16 6a10 10 0 1 0 10 10M16 11a5 5 0 1 0 5 5') + f('M16 14.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z'),
   strike: f('M15 4h2v9l10 5v2l-10-2v5l3 2v1h-8v-1l3-2v-5L5 20v-2l10-5Z'),
   grenade: f('M13 8h4V6h-2V4h6l4 5-1.6 1.2L21 7.6V9c4 1 6 4 6 8 0 6-4 10-9 10s-9-4-9-10c0-4 2-7 4-8Z'),
-  c4: s('M5 10h22v15H5ZM11 10v15M21 10v15M19 10V4') + f('M14 15h4v5h-4Z'),
+  launcher: '<path fill="currentColor" d="M2 12l5 1.500h15V10l7 5-7 5v-3.500h-6V22h-3v-5.500H7L2 18z"/>', c4: s('M5 10h22v15H5ZM11 10v15M21 10v15M19 10V4') + f('M14 15h4v5h-4Z'),
   detonator: s('M11 13h10v14H11ZM13 13V9h6v4M21 8V4') + f('M14 5h4v3h-4ZM14 17h4v1.600h-4ZM14 21h4v1.600h-4Z'),
   engine: s('M7 12h4l2-3h7v3h4v11H12l-5-4ZM24 15h3v6h-3M14 6h5M4 13v5') ,
   sound: s('M5 13v6h4l6 5V8l-6 5ZM19 12c2 2 2 6 0 8M22.500 9c4 4 4 10 0 14'),

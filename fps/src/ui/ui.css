@@ -234,6 +234,12 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 .touching footer span.fk,.touching .fk kbd{display:none!important}#ui.touching button.fk{padding:.9rem 1.8rem;margin:-1rem 0;background:rgba(238,244,240,.14);font-size:1.3rem;color:var(--foam)}
 .touching .top{display:none}
 
+/* the launcher: named, on the left, so it is never mistaken for a mere weapon swap */
+#ui .t-launcher{left:.2rem;bottom:19rem;width:7rem;height:7rem;padding:1.3rem 1.5rem 2.1rem}#ui .t-launcher .t-name,#ui .t-seat b{z-index:1}#ui .t-launcher .t-name{left:-.4rem;right:-.4rem;top:auto;bottom:-.5rem;padding:.1em 0;border-radius:.3rem;background:rgba(7,16,19,.62);color:var(--foam);white-space:nowrap}
+#ui.riding .t-launcher{left:1rem;bottom:15.4rem;width:8.4rem;height:8.4rem;padding:1.5rem 1.9rem 2.6rem}#ui.riding .t-launcher .t-name{bottom:-.7rem}
+@media (max-height:520px) and (min-aspect-ratio:4/3){#ui:not(.riding) .t-launcher{left:13.2rem;bottom:18.6rem}}
+@media (max-aspect-ratio:3/4){#ui .t-launcher{left:.2rem;bottom:26rem}#ui.riding .t-launcher{left:1rem;bottom:26rem}}
+
 /* riding in the van: nothing to walk with, bigger things to shoot with */
 #ui .t-seat{left:1rem;bottom:4.4rem;width:8.4rem;height:8.4rem;padding:1.5rem 2.2rem 2.9rem}#ui .t-seat b{left:-1rem;right:-1rem;top:auto;bottom:-.7rem;padding:.15em 0;border-radius:.3rem;background:rgba(7,16,19,.62);color:var(--foam);white-space:nowrap}
 #ui .t-seat.lit{--ring:var(--friend)}#ui .t-seat.lit::before{background:var(--friend);animation:seat .9s ease-in-out infinite alternate}@keyframes seat{from{opacity:.35}}

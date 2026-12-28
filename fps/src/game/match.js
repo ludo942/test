@@ -37,7 +37,7 @@ export async function createMatch(ctx) {
   }
   function resupply() { if (ctx.weapons.resupply) ctx.weapons.resupply(); else { for (const s of ctx.weapons.slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); } }
   function equip(o) {
-    const pick = [o.primary, o.secondary].map((id, i) => WEAPONS[id] || Object.values(WEAPONS)[i]); if (ctx.weapons.setLoadout) return ctx.weapons.setLoadout(pick.map((d) => d.id)); const w = ctx.weapons; pick.forEach((d, i) => { if (d && w.slots[i]) { w.slots[i].def = d; w.slots[i].ammo = d.mag; w.slots[i].reserve = d.reserve; } }); w.index = 0; w.reloading = false; w.viewmodel.setWeapon(w.slots[0].def);
+    const pick = [o.primary, o.secondary].map((id, i) => WEAPONS[id] || Object.values(WEAPONS)[i]); if (ctx.weapons.setLoadout) { const ids = pick.map((d) => d.id); if (!pick.some((d) => d.launcher)) ids.push('pelican'); return ctx.weapons.setLoadout(ids); }   // the launcher comes on top of the two guns, in every mode const w = ctx.weapons; pick.forEach((d, i) => { if (d && w.slots[i]) { w.slots[i].def = d; w.slots[i].ammo = d.mag; w.slots[i].reserve = d.reserve; } }); w.index = 0; w.reloading = false; w.viewmodel.setWeapon(w.slots[0].def);
   }
   function respawn() {
     player.respawn(); let best = null, bs = -1; for (const s of level.playerSpawns) { let d = 90; for (const e of enemies.alive) d = Math.min(d, e.position.distanceTo(at(s))); d += Math.random() * 6; if (d > bs) { bs = d; best = s; } } if (best) player.teleport(at(best), best.yaw ?? 0); if (!ctx.weapons.resupplyOnSpawn) resupply();
