@@ -1,4 +1,4 @@
-// Bruitages synthétisés ; voix et musiques enregistrées (son/*.mp3). Sans fichiers, une musique de synthèse prend le relais.
+// Bruitages, ambiances, voix et musiques enregistrés (son/*.mp3). Sans fichiers, des sons de synthèse prennent le relais.
 const VOIX = {
   'aras': 'Tu entends ? Les aras se sont tus.',
   'quelquun': 'Quelqu’un est passé ici avant nous. Il y a très longtemps.',
@@ -23,6 +23,7 @@ const VOIX = {
   'eteint': 'Elle s’éteint ! Attends-moi plus loin, je te la lance.'
 };
 const SEULE = { aras: 0, quelquun: 1, cenote: 1, pyramide: 0, foyer: 0, flamme: 1, ordre: 1, voila: 0, chaude: 1, canopee: 0, lanternes: 1, miroirs: 0, ramene: 1 }, BOUCLES = { theme: 61.141, jungle: 74.578, temple: 70.271, action: 56.362, nuit: 68.778 };
+const BRUITS = { pas_p: 4, pas_t: 4, pas_e: 4, sol: 2, saut: 2, piece: 2, clic: [2], dalle: 1, dard: 1, feu: [2], plouf: 1, rugit: 2, impact: 2, tonnerre: 1 }, AMB = { pluie: 11.5, jungle: 13.5, temple: 13.5, boule: 3.3 };
 const Son = {
   on: true, c: null,
   demarre() {
@@ -40,6 +41,8 @@ const Son = {
       // voix et musiques passent par leurs propres pistes ; la musique s'efface sous les voix
       this.gm = c.createGain(); this.gm.gain.value = .62; this.gm.connect(this.g2); this.gvx = c.createGain(); this.gvx.gain.value = 1.5; this.gvx.connect(this.g2); const ec = c.createGain(); ec.gain.value = .16; this.gvx.connect(ec); ec.connect(cv); this.an = c.createAnalyser(); this.an.fftSize = 512; this.gvx.connect(this.an); this.ad = new Uint8Array(512);
       this.v = {}; this.m = {}; for (const k in VOIX) for (const i of [0, 1]) if (SEULE[k] === undefined || SEULE[k] === i) this.lit(`son/v${i}_${k}.mp3`).then(b => { this.v[i + VOIX[k]] = b; });
+      this.e = {}; for (const k in BRUITS) { this.e[k] = []; for (const i of Array.isArray(BRUITS[k]) ? BRUITS[k] : Array.from({ length: BRUITS[k] }, (_, i) => i + 1)) this.lit(`son/b_${k}${i}.mp3`).then(b => { if (b) this.e[k].push(b); }); }
+      this.amb = {}; for (const k in AMB) this.lit(`son/a_${k}.mp3`).then(b => { if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + AMB[k]; g.gain.value = 0; s.connect(g).connect(k === 'boule' ? this.g : this.g2); s.start(0, .1); this.amb[k] = g; });
       this.n = 0; setInterval(() => this.musique(), 240); this.musique();
     } catch (e) { this.c = null; }
   },
@@ -61,7 +64,11 @@ const Son = {
     }
     return !!this.piste;
   },
-  feu() { this.bruit(700, .7, .4); this.bruit(2600, .35, .14, 'bandpass'); this.note(180, .4, .07, 'triangle', 320); },
+  // bruitage enregistré, jamais deux fois à la même hauteur ; renvoie faux s'il n'est pas chargé
+  ech(k, v = 1, var_ = .08, h = 1) { const L = this.e && this.e[k]; if (!L || !L.length) return false; if (!this.on || this.c.state !== 'running') return true; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && L.der === i) i = (i + 1) % L.length; L.der = i; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = L[i]; s.playbackRate.value = h * (1 + (Math.random() * 2 - 1) * var_); g.gain.value = v * (.88 + Math.random() * .24); s.connect(g).connect(this.g); s.start(); return true; },
+  ambiance(k, v) { const g = this.amb && this.amb[k]; if (!g) return false; g.gain.setTargetAtTime(v, this.c.currentTime, k === 'boule' ? .08 : .5); return true; },
+  meca() { if (!this.ech('clic', .5)) this.clic(); },
+  feu() { if (this.ech('feu', .8)) return; this.bruit(700, .7, .4); this.bruit(2600, .35, .14, 'bandpass'); this.note(180, .4, .07, 'triangle', 320); },
   boucle(f, v) {
     const s = this.c.createBufferSource(), l = this.c.createBiquadFilter(), g = this.c.createGain();
     s.buffer = this.b; s.loop = true; l.type = 'lowpass'; l.frequency.value = f; g.gain.value = v; s.connect(l).connect(g).connect(this.g); s.start(); return g;
@@ -76,22 +83,23 @@ const Son = {
     if (!this.c || !this.on) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.b; l.type = type; l.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(l).connect(g).connect(this.g); s.start(t, Math.random()); s.stop(t + d);
   },
-  pas() { this.bruit(500 + Math.random() * 300, .07, .16); }, saut() { this.bruit(1200, .12, .08); this.note(210, .14, .06, 'triangle', 330); },
-  sol() { this.bruit(260, .14, .3); }, piece() { this.note(1175, .1, .12, 'triangle'); this.note(1568, .28, .12, 'triangle', 1568, .07); },
+  surface: 'p',
+  pas(v = 1) { if (this.ech('pas_' + this.surface, ({ p: .42, t: .34, e: .22 }[this.surface]) * v, .1)) return; this.bruit(500 + Math.random() * 300, .07, .16); }, saut() { if (this.ech('saut', .3)) return; this.bruit(1200, .12, .08); this.note(210, .14, .06, 'triangle', 330); },
+  sol() { if (this.surface === 'e') this.ech('pas_e', .5); if (this.ech('sol', .6)) return; this.bruit(260, .14, .3); }, piece() { if (this.ech('piece', .34, .05)) return; this.note(1175, .1, .12, 'triangle'); this.note(1568, .28, .12, 'triangle', 1568, .07); },
   masque() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.note(f, .5, .14, 'triangle', f, i * .09)); },
-  mal() { this.note(220, .3, .25, 'sawtooth', 80); this.bruit(600, .2, .25); }, pierre() { this.bruit(170, .9, .6); this.note(60, .7, .3, 'triangle', 38); },
-  clic() { this.bruit(900, .06, .3); this.note(160, .12, .2, 'square', 90); }, plouf() { this.bruit(900, .6, .4, 'bandpass'); }, dard() { this.bruit(3200, .09, .06, 'highpass'); },
+  mal() { this.note(220, .3, .25, 'sawtooth', 80); this.bruit(600, .2, .25); }, pierre() { if (this.ech('dalle', .85)) return; this.bruit(170, .9, .6); this.note(60, .7, .3, 'triangle', 38); },
+  clic() { this.bruit(900, .06, .3); this.note(160, .12, .2, 'square', 90); }, plouf() { if (this.ech('plouf', .9)) return; this.bruit(900, .6, .4, 'bandpass'); }, dard() { if (this.ech('dard', .4)) return; this.bruit(3200, .09, .06, 'highpass'); },
   tyro(v) { if (this.fil) this.fil.gain.value = v * .22; },
-  rugit(k = 1) { this.note(150, 1.1 * k + .2, .3, 'sawtooth', 52); this.note(97, 1.3 * k + .2, .34, 'sawtooth', 38); this.bruit(420, 1.2 * k + .2, .6); this.bruit(1500, .7 * k, .14, 'bandpass'); },
-  tonnerre() { this.bruit(190, 2.6, .55); this.bruit(70, 3.4, .8); this.note(48, 2.4, .3, 'sine', 26); },
-  impact() { this.note(70, 1.6, .5, 'sine', 30); this.bruit(130, 1.4, .7); },
+  rugit(k = 1) { if (this.ech('rugit', .55 + k * .5, .06, 1.12 - k * .2)) return; this.note(150, 1.1 * k + .2, .3, 'sawtooth', 52); this.note(97, 1.3 * k + .2, .34, 'sawtooth', 38); this.bruit(420, 1.2 * k + .2, .6); this.bruit(1500, .7 * k, .14, 'bandpass'); },
+  tonnerre() { if (this.ech('tonnerre', .9)) return; this.bruit(190, 2.6, .55); this.bruit(70, 3.4, .8); this.note(48, 2.4, .3, 'sine', 26); },
+  impact() { if (this.ech('impact', .8)) return; this.note(70, 1.6, .5, 'sine', 30); this.bruit(130, 1.4, .7); },
   accord(f, d, v) { for (const k of f) { this.note(k, d, v, 'triangle', k); this.note(k * 1.004, d, v * .6, 'sawtooth', k * 1.004); } },
   tension: 0, dedans: 0, joue: false,
   musique() {
     if (!this.c || this.c.state !== 'running') return; const enr = this.morceau(); if (!this.on || !this.joue) return; const n = this.n++, g = [220, 261.6, 293.7, 329.6, 392, 440, 523.3], fast = this.tension;
-    this.vent.gain.value = this.dedans ? .012 : .035;
+    const pl = this.pluie || 0; this.ambiance('temple', this.dedans ? .55 : 0); const na = this.ambiance('jungle', this.dedans ? 0 : .6 * (1 - pl * .8)); this.vent.gain.value = this.dedans ? .012 : na ? .012 : .035;
     this.rev.gain.value = this.dedans ? .5 : .2;
-    if (enr) { if (!this.dedans && !fast && Math.random() < .03) { const f = 1800 + Math.random() * 1500; for (let i = 0; i < 4; i++) this.note(f, .07, .02, 'sine', f * 1.3, i * .11); } return; }
+    if (enr) { if (!na && !this.dedans && !fast && Math.random() < .03) { const f = 1800 + Math.random() * 1500; for (let i = 0; i < 4; i++) this.note(f, .07, .02, 'sine', f * 1.3, i * .11); } return; }
     if (fast) { const b = [55, 55, 65.4, 49][(n >> 4) % 4]; this.bruit(n % 4 ? 170 : 85, .15, n % 4 ? .2 : .6); if (n % 8 === 6 || n % 16 === 11) this.bruit(300, .1, .35); if (n % 2 === 0) this.note(b * (n % 8 === 6 ? 1.5 : 1), .22, .16, 'sawtooth', b); if (n % 16 === 0) { this.accord([b * 2, b * 3, b * 4.76], 3.6, .022); this.bruit(4200, .5, .05, 'highpass'); } if (fast > 1 && n % 32 >= 16 && n % 4 === 0) this.note(b * 8 * [1, 1.189, 1.122, 1.498][(n >> 2) % 4], .8, .05, 'sawtooth'); return; }
     if (n % 32 === 0) this.accord([[110, 164.8, 261.6], [87.3, 130.8, 220], [98, 146.8, 246.9], [110, 164.8, 220]][(n >> 5) % 4], 7.4, this.dedans ? .012 : .017);
     if (n % 8 === 0) this.bruit(110, .25, .3); if (n % 8 === 5 || n % 16 === 14) this.bruit(300, .09, .12);
