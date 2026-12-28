@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEAPONS, MELEE, FRAG, ROCKET } from './defs.js';
+import { WEAPONS as OWN, MOUNTED, MELEE, FRAG, ROCKET } from './defs.js';
 import { createViewmodel } from './viewmodel.js';
 import { createBallistics } from '../player/ballistics.js';
 import { createGrenades } from '../player/grenades.js';
@@ -11,9 +11,9 @@ const DEG = Math.PI / 180, { clamp, lerp } = THREE.MathUtils, ease = (x) => x * 
 
 export async function createWeapons(ctx) {
   const { input, player, events, camera, physics, settings } = ctx, vm = await createViewmodel(ctx), rng = makeRng(77), trace = createBallistics(ctx), frags = createGrenades(ctx), rockets = createRockets(ctx, (p, o) => frags.explode(p, o));
-  const slot = (id) => ({ def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mode: WEAPONS[id].modes[0] }), slots = Object.keys(WEAPONS).map(slot);
+  const WEAPONS = { ...OWN, ...MOUNTED }, slot = (id) => ({ def: WEAPONS[id], ammo: WEAPONS[id].mag, reserve: WEAPONS[id].reserve, mode: WEAPONS[id].modes[0], heat: 0, jam: false }), slots = Object.keys(OWN).map(slot);
   const hits = [], fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3();
-  let next = 0, queued = -9, burst = 0, last = 1, pending = -1, shotIndex = 0, lastShot = -9, bloom = 0, sprintPose = 0, sprintReady = 0, adsLatch = false, struck = false, bufferedReload = false, wallTick = 0, wallWant = 0;
+  let stash = null, next = 0, queued = -9, burst = 0, last = 1, pending = -1, shotIndex = 0, lastShot = -9, bloom = 0, sprintPose = 0, sprintReady = 0, adsLatch = false, struck = false, bufferedReload = false, wallTick = 0, wallWant = 0;
   // state: ready | lower | raise | reload | melee | grenade. t and duration describe progress through it.
   const w = {
     viewmodel: vm, slots, index: 0, get current() { return slots[w.index]; }, state: 'raise', t: 0, duration: .01, grenades: FRAG.carry, frags, rockets,
@@ -34,18 +34,23 @@ export async function createWeapons(ctx) {
     // One round, right now, if the weapon can fire.
     fire() { const g = gate(); if (g > ctx.time) return false; return shoot(ctx.time); },
     melee() { if (player.mount || !['ready', 'reload', 'raise'].includes(w.state) || !player.alive || player.mantling) return false; if (w.state === 'reload') cancelReload(); struck = false; burst = 0; enter('melee', MELEE.duration); vm.melee?.(); events.emit('weapon:melee', { duration: MELEE.duration }); return true; },
+    // A gun that belongs to a place takes the hands over: the player's own weapons wait until drop(). Refused while a grenade is out.
+    get mounted() { return !!stash; },
+    take(id) { if (stash || !WEAPONS[id] || w.state === 'grenade') return false; cancelReload(); c4.cancel(); stash = { slots: slots.slice(), index: w.index, last }; hand([slot(id)], 0, 0); return true; },
+    drop() { if (!stash) return; const q = stash; stash = null; hand(q.slots, q.index, q.last); },
     resupplyOnSpawn: true,
-    resupply() { for (const s of slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); w.grenades = c4.max ? FRAG.carry : FRAG.carry * 2; },
-    setLoadout(ids) { slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
+    resupply() { for (const s of [...slots, ...(stash?.slots || [])]) { s.heat = 0; s.jam = false; s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); w.grenades = c4.max ? FRAG.carry : FRAG.carry * 2; },
+    setLoadout(ids) { stash = null; slots.length = 0; for (const id of ids) if (WEAPONS[id]) slots.push(slot(id)); w.index = 0; last = Math.min(1, slots.length - 1); reset(); vm.setWeapon(slots[0].def); },
     update,
   };
-  const HANDS = ['ready', 'reload', 'raise'], c4 = ctx.c4 = createC4(ctx, { view: vm.hold, explode: (p, o) => w.explode(p, o), free: () => player.alive && HANDS.includes(w.state) && !player.mantling, enter: (s) => { if (w.state === 'reload') cancelReload(); burst = 0; enter('c4', s); }, leave: () => { if (w.state === 'c4') enter('raise', .3); } });
+  const HANDS = ['ready', 'reload', 'raise'], c4 = ctx.c4 = createC4(ctx, { view: vm.hold, explode: (p, o) => w.explode(p, o), quick: () => player.alive && !!w.current.def.belt, free: () => player.alive && !w.current.def.belt && HANDS.includes(w.state) && !player.mantling, enter: (s) => { if (w.state === 'reload') cancelReload(); burst = 0; enter('c4', s); }, leave: () => { if (w.state === 'c4') enter('raise', .3); } });
   function enter(state, duration) { w.state = state; w.t = 0; w.duration = duration; if (state !== 'reload') { w.reloading = false; w.reloadStage = null; } }
+  function hand(list, index, was) { slots.length = 0; slots.push(...list); w.index = index; last = was; reset(); vm.setWeapon(slots[index].def); events.emit('weapon:equip', { weapon: slots[index].def, duration: slots[index].def.raise }); }
   function cancelReload() { if (w.state !== 'reload') return; const done = w.reloadCommitted; enter('ready', 0); vm.cancel?.(); events.emit('weapon:reloadCancel', { weapon: w.current.def, committed: done }); }
 
   // Earliest moment the next round may leave.
   function gate() {
-    if (!player.alive || player.mantling || w.state === 'lower' || w.state === 'grenade' || w.state === 'c4' || w.state === 'melee' || (w.state === 'reload' && !(w.reloadCommitted && w.current.ammo)) || player.sprinting) return Infinity;
+    if (!player.alive || player.mantling || w.state === 'lower' || w.state === 'grenade' || w.state === 'c4' || w.state === 'melee' || w.current.jam || (w.state === 'reload' && !(w.reloadCommitted && w.current.ammo)) || player.sprinting) return Infinity;
     return Math.max(next, sprintReady, w.state === 'raise' ? ctx.time - w.t + w.duration : -Infinity);
   }
   function currentSpread() {
@@ -56,7 +61,7 @@ export async function createWeapons(ctx) {
   function shoot(at) {
     const s = w.current, d = s.def, p = player;
     if (!s.ammo) { events.emit('weapon:dry', { weapon: d }); next = at + .25; burst = 0; w.reload(); return false; }
-    if (w.state === 'reload') cancelReload(); s.ammo--; w.shotsFired++; next = at + 60 / d.rpm; w.spread = currentSpread(); if (d.launcher) return launch(at, s, d);
+    if (w.state === 'reload') cancelReload(); if (d.belt) { s.heat += d.belt.heat; if (s.heat >= 1) { s.heat = 1; s.jam = true; events.emit('weapon:overheat', { weapon: d }); } } else s.ammo--; w.shotsFired++; next = at + 60 / d.rpm; w.spread = currentSpread(); if (d.launcher) return launch(at, s, d);
     const o = camera.position.clone(), a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * w.spread; p.aimDirection(fwd); right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); up.crossVectors(right, fwd);
     dir.copy(fwd).addScaledVector(right, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q).normalize(); const direction = dir.clone(), end = trace(o, direction, d, hits), first = hits[0];
     vm.fire(); events.emit('weapon:fire', { weapon: d, origin: o, direction, muzzle: vm.muzzleWorld(), end, distance: end.distanceTo(o), ads: p.ads, ammo: s.ammo, late: ctx.time - at, spread: w.spread, hit: first?.type === 'enemy', index: shotIndex });
@@ -120,7 +125,7 @@ export async function createWeapons(ctx) {
       if (input.pressed('reload')) w.reload(); if (input.pressed('melee')) { if (w.melee()) lunge(); }
       if (input.pressed('firemode') && d.modes.length > 1 && w.state === 'ready') { s.mode = d.modes[(d.modes.indexOf(s.mode) + 1) % d.modes.length]; burst = 0; events.emit('weapon:firemode', { weapon: d, mode: s.mode }); }
       if (input.pressed('inspect') && w.state === 'ready' && !player.ads) vm.inspect?.();
-      if (input.pressed('grenade') && w.grenades > 0 && ['ready', 'reload', 'raise'].includes(w.state) && !player.mantling) { if (w.state === 'reload') cancelReload(); enter('grenade', FRAG.pull); w.grenadePhase = 'pull'; w.cookTime = 0; vm.throwGrenade?.(); }
+      if (input.pressed('grenade') && !d.belt && w.grenades > 0 && ['ready', 'reload', 'raise'].includes(w.state) && !player.mantling) { if (w.state === 'reload') cancelReload(); enter('grenade', FRAG.pull); w.grenadePhase = 'pull'; w.cookTime = 0; vm.throwGrenade?.(); }
       if (w.state === 'reload' && w.reloadCommitted && (input.pressed('ads') || (input.pressed('sprint') && s.ammo))) cancelReload();
     } else if (w.state === 'reload') cancelReload();
     c4.step(dt);
@@ -146,6 +151,7 @@ export async function createWeapons(ctx) {
 
     if (now - lastShot > 60 / d.rpm + .06) { shotIndex = Math.max(0, shotIndex - Math.floor(dt / .018 + rng() * .999)); if (now - lastShot > .45) shotIndex = 0; }
     if (now - lastShot > 72 / d.rpm) bloom = Math.max(0, bloom - d.bloomDecay * dt); w.heat = Math.max(0, w.heat - dt * .12); if (alive) { trigger(now, start); if (d.launcher && !s.ammo && s.reserve && w.state === 'ready' && now - lastShot > ROCKET.autoload && !player.sprinting) w.reload(); }
+    if (d.belt) { if (now - lastShot > d.belt.wait) s.heat = Math.max(0, s.heat - d.belt.cool * dt); if (s.jam && s.heat <= d.belt.ready) { s.jam = false; events.emit('weapon:cooled', { weapon: d }); } } view.barrel = d.belt ? s.heat : 0;
     w.bloom = bloom; w.spread = currentSpread(); frags.update(dt); rockets.update(dt); c4.update(dt);
 
     const e = ease(player.ads), base = baseFov(ctx), fov = lerp(base + player.fovKick, d.adsFov * base / 65, e); if (Math.abs(camera.fov - fov) > .005) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -153,7 +159,7 @@ export async function createWeapons(ctx) {
     view.strafe = clamp(player.localVelocity.x / 4.7, -1, 1); view.firing = now - lastShot < .16; view.ads = e; view.def = d; view.ammo = s.ammo; vm.update(dt, view); if (d.launcher) rockets.vent(dt, vm.muzzleWorld);
   }
   // What the viewmodel is given each frame. Built once: getters avoid per-frame garbage.
-  const view = { ads: 0, strafe: 0, firing: false, def: null, ammo: 0, dx: 0, dy: 0 }, from = (o, keys) => { for (const [k, f] of Object.entries(keys)) Object.defineProperty(view, k, { get: () => o[f], enumerable: true }); };
+  const view = { ads: 0, strafe: 0, firing: false, def: null, ammo: 0, barrel: 0, dx: 0, dy: 0 }, from = (o, keys) => { for (const [k, f] of Object.entries(keys)) Object.defineProperty(view, k, { get: () => o[f], enumerable: true }); };
   from(player, { speed: 'speed', sprinting: 'sprinting', tacSprint: 'tacSprinting', tacSprinting: 'tacSprinting', landSpeed: 'landSpeed', grounded: 'grounded', crouching: 'crouching', prone: 'prone', sliding: 'sliding', slideTime: 'slideTime', mantling: 'mantling', mantle: 'mantle', stance: 'stance', bob: 'bob', landing: 'landing', localVelocity: 'localVelocity', velocity: 'velocity', lookDelta: 'lookDelta', sway: 'sway', recoil: 'recoil', stamina: 'stamina', breath: 'breath', holdingBreath: 'holdingBreath', alive: 'alive' });
   from(w, { state: 'state', stateTime: 't', stateDuration: 'duration', reloading: 'reloading', reloadStage: 'reloadStage', reloadProgress: 'reloadProgress', reloadEmpty: 'reloadEmpty', switching: 'switching', grenadePhase: 'grenadePhase', cooking: 'cooking', cookTime: 'cookTime', sprintBlend: 'sprintBlend', wallNear: 'wallNear', spread: 'spread', fireMode: 'fireMode', heat: 'heat', shotsFired: 'shotsFired' });
   Object.defineProperty(view, 'dx', { get: () => input.dx }); Object.defineProperty(view, 'dy', { get: () => input.dy });
@@ -162,6 +168,6 @@ export async function createWeapons(ctx) {
   events.on('player:mantle', (e) => { if (w.state === 'reload' && !w.reloadCommitted) return; vm.mantle?.(Math.max(.5, e.duration)); });
   events.on('player:spawn', () => { w.resupply(); frags.clear(); rockets.clear(); reset(); });
   // The ring road is fought with a launcher in slot two, whatever the loadout says. Rockets and charges are topped up at every checkpoint.
-  for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { if (!slots.some((s) => s.def.launcher)) slots[Math.min(1, slots.length)] = slot('pelican'); for (const s of slots) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
+  for (const e of ['chase:start', 'chase:beat']) events.on(e, () => { const own = stash?.slots || slots; if (!own.some((s) => s.def.launcher)) own[Math.min(1, own.length)] = slot('pelican'); for (const s of own) if (s.def.launcher) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } c4.resupply(); });
   vm.setWeapon(slots[0].def); return w;
 }

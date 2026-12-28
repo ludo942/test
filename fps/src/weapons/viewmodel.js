@@ -8,6 +8,7 @@ import { loadHand, Hand, clothMaterial, CHAIN } from './models/hand.js';
 import { buildWatch, buildGrenade, buildC4, buildDetonator } from './models/props.js';
 import kestrel from './models/kestrel.js';
 import { RIGS, HELD, phoneFrame } from './viewmodel-rigs.js';
+import { FEED } from './models/bittern.js';
 import GRIPS from './viewmodel-grips.js';
 import { Spring, sampleTrack, wrist, solveGrip, smooth, smoother, clamp01, damp } from './viewmodel-anim.js';
 
@@ -15,7 +16,7 @@ const { Vector3, Quaternion, Matrix4, Euler, MathUtils } = THREE;
 import { coarsen, shadowLod } from './lod.js';
 
 const MODELS = { kestrel };
-const MOD = import.meta.glob('./models/{marten,swift,heron,pelican}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
+const MOD = import.meta.glob('./models/{marten,swift,heron,pelican,bittern}.js', { eager: true, import: 'default' }); for (const k in MOD) MODELS[k.match(/(\w+)\.js$/)[1]] = MOD[k];
 
 // Owns everything visual about the first-person weapon. Lives in ctx.viewScene; ctx.viewCamera sits at the origin looking down -Z.
 export async function createViewmodel(ctx) {
@@ -98,7 +99,7 @@ export async function createViewmodel(ctx) {
 
     // moving parts
     boltT += dt; heat = Math.max(0, heat - dt * .10); gun.main.userData.u.uHeat.value = heat > .45 ? (heat - .45) * 1.4 : 0; trig = damp(trig, 0, 16, dt); const cyc = K.cycle, bk = boltT < cyc ? (boltT < cyc * .22 ? smooth(boltT / (cyc * .22)) : boltT < cyc * .52 ? 1 : 1 - smooth((boltT - cyc * .52) / (cyc * .48))) : 0; let rack = A?.bolt ? sampleTrack(A.bolt, at, one)[0] : 0; const lock = K.locks && empty_ && (!A?.bolt || at < (A.lockUntil ?? 1)) ? 1 : 0, back = Math.max(bk, rack, lock && boltT > cyc * .38 ? 1 : 0), tr = gun.d.travel, pt = gun.parts;
-    if (pt.bolt) pt.bolt.position.z = pt.bolt.userData.home.z + back * tr.bolt * .001; if (pt.slide) pt.slide.position.z = pt.slide.userData.home.z + back * tr.slide * .001; if (pt.charge) pt.charge.position.z = pt.charge.userData.home.z + (tr.chargeRecip ? back : rack) * tr.charge * .001; if (pt.trigger) pt.trigger.rotation.x = -(trig > .05 ? .22 * Math.min(1, trig * 1.5) : 0); if (pt.hammer) pt.hammer.rotation.x = back * -.7;
+    if (pt.bolt) pt.bolt.position.z = pt.bolt.userData.home.z + back * tr.bolt * .001; if (pt.slide) pt.slide.position.z = pt.slide.userData.home.z + back * tr.slide * .001; if (pt.charge) pt.charge.position.z = pt.charge.userData.home.z + (tr.chargeRecip ? back : rack) * tr.charge * .001; if (pt.belt) { const u = clamp01(boltT / cyc), q = u * u * (3 - 2 * u) % 1; pt.belt.position.set(FEED[0] * q, FEED[1] * q, 0); heat = s.barrel || 0; } if (pt.trigger) pt.trigger.rotation.x = -(trig > .05 ? .22 * Math.min(1, trig * 1.5) : 0); if (pt.hammer) pt.hammer.rotation.x = back * -.7;
 
     // right hand rides the weapon; the left follows its own keys
     R.m.multiplyMatrices(GM, gun.G.right.m); R.pose.set(gun.G.right.pose); R.pose[7] += trig * .10; R.pose[5] += trig * .03;

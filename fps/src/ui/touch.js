@@ -18,6 +18,7 @@ const ICON = {
   streak1: svg('<circle cx="12" cy="12" r="9"/><path d="M12 12l6-6M12 7a5 5 0 1 0 5 5"/>'),
   streak2: svg('<path d="M12 3v8M4 15l8-4 8 4M9 20l3-2 3 2M12 11v7"/>'),
 };
+ICON.seat = svg('<path d="M2 9h11v5H2zM13 10.500h9M13 12.500h5M5 14l-1.500 6M9 14l2 6"/><path d="M4 5.500h12l-2.500-2.500M16 5.500"/>');
 export const prefersTouch = () => !!globalThis.matchMedia?.('(pointer: coarse)').matches && !globalThis.matchMedia('(any-pointer: fine) and (any-hover: hover)').matches;
 
 export function createTouch(ctx, { pause, playing }) {
@@ -54,16 +55,17 @@ export function createTouch(ctx, { pause, playing }) {
   for (const n of ['touchstart', 'touchmove']) el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no emulated mouse, scroll or zoom
 
   el.append(base, tip);
-  add('fire', { hold: true, look: true }); add('ads', { look: true, press: () => setAim(!aiming) }); add('jump', { hold: true }); add('reload'); add('grenade', { hold: true, look: true }); add('tactical', { hold: true, look: true }); add('detonate', { hold: true }); add('melee'); add('swap'); add('interact', { hold: true });
+  add('fire', { hold: true, look: true }); add('ads', { look: true, press: () => setAim(!aiming) }); add('jump', { hold: true }); add('reload'); add('grenade', { hold: true, look: true }); add('tactical', { hold: true, look: true }); add('detonate', { hold: true }); add('melee'); add('swap'); add('seat'); add('interact', { hold: true });
   // Tap to crouch or slide, hold to go prone.
   add('crouch', { press: () => {}, release: (ms) => pulse(ms > 380 ? 'prone' : 'crouch') });
   add('pause', { press: () => {}, release: () => pause() }); add('streak1'); add('streak2');
   btn.interact.innerHTML = ICON.use; const idle = (k, v) => flag(btn[k], 'idle', v);
   // Counts on the explosive buttons, and how far the nearest charge is on the detonator.
+  const cap = h('b'), gauge = h('i.t-hot'); btn.seat.append(cap); btn.fire.append(gauge); let heatN = -1;
   const badge = {}; for (const k of ['grenade', 'tactical', 'detonate']) btn[k].append(badge[k] = h('b'));
   // A blow only matters with someone in reach.
-  const near = () => ctx.enemies.list.some((e) => e.alive && e.position.distanceToSquared(ctx.player.position) < 9);
-  const words = () => { tip.textContent = t('touch.rotate'); for (const k in btn) btn[k].setAttribute('aria-label', t(`touch.${k}`)); }; words(); onLang(words);
+  let seatN = ''; const near = () => ctx.enemies.list.some((e) => e.alive && e.position.distanceToSquared(ctx.player.position) < 9);
+  const words = () => { seatN = ''; tip.textContent = t('touch.rotate'); for (const k in btn) btn[k].setAttribute('aria-label', t(`touch.${k}`)); }; words(); onLang(words);
   addEventListener('blur', letGo);
 
   return {
@@ -74,7 +76,9 @@ export function createTouch(ctx, { pause, playing }) {
       if (aiming && !ctx.player.alive) setAim(false);
       show(btn.interact, !!rootEl.querySelector('.prompt:not(.off)'));
       const q = ctx.match.streaks || []; show(btn.streak1, !!q[0]?.ready); show(btn.streak2, !!q[1]?.ready); show(tip, innerHeight > innerWidth * 1.3 && ctx.time < 12);
-      const w = ctx.weapons, c = ctx.c4, live = c?.charges.length || 0; text(badge.grenade, String(w.grenades ?? 0)); flag(btn.grenade, 'none', !w.grenades); show(btn.tactical, !!c?.max); if (c) { text(badge.tactical, String(c.count)); flag(btn.tactical, 'none', !c.count); show(btn.detonate, live > 0); if (live) { let d = 1e9; for (const q of c.charges) d = Math.min(d, q.distance); text(badge.detonate, t('u.m', { n: Math.round(d) })); flag(btn.detonate, 'lit', c.charges.some((q) => q.lit > 0)); } }
+      const w = ctx.weapons, c = ctx.c4, live = c?.charges.length || 0; text(badge.grenade, String(w.grenades ?? 0)); flag(btn.grenade, 'none', !w.grenades); const belt = !!w.current?.def.belt; show(btn.grenade, !belt); show(btn.reload, !belt); show(btn.swap, !belt); show(btn.tactical, !!c?.max && !belt);
+      const ch = ctx.chase; show(btn.seat, rides && ch.state === 'drive'); if (rides) { const n = ch.gunner ? 'touch.seat.back' : 'touch.seat'; if (n !== seatN) { seatN = n; text(cap, t(n)); btn.seat.setAttribute('aria-label', t(n)); } flag(btn.seat, 'lit', ch.offer > 0); flag(btn.seat, 'idle', ch.trading); }
+      const heat = belt ? Math.round(w.current.heat * 50) : 0; if (heat !== heatN) { heatN = heat; gauge.style.setProperty('--h', `${heat * 7.2}deg`); flag(gauge, 'max', belt && w.current.jam); show(gauge, heat > 0); } if (c) { text(badge.tactical, String(c.count)); flag(btn.tactical, 'none', !c.count); show(btn.detonate, live > 0); if (live) { let d = 1e9; for (const q of c.charges) d = Math.min(d, q.distance); text(badge.detonate, t('u.m', { n: Math.round(d) })); flag(btn.detonate, 'lit', c.charges.some((q) => q.lit > 0)); } }
       const s = w.current, full = !s || s.ammo >= s.def.mag || !s.reserve, p = ctx.player; idle('reload', full || w.reloading); idle('swap', (w.slots?.length || 0) < 2); idle('grenade', aiming); idle('tactical', aiming); if (!rides) { idle('melee', !near()); idle('jump', !p.grounded); }
       flag(btn.reload, 'want', !w.reloading && (ctx.weapons.current?.ammo ?? 9) <= (ctx.weapons.current?.def.mag ?? 30) * .25);
     },

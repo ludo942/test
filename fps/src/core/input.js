@@ -1,6 +1,6 @@
 // Actions, not keys, are what gameplay code reads. Tests drive the same actions through set().
 const KEYS = { KeyW: 'forward', KeyS: 'back', KeyA: 'left', KeyD: 'right', ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right',
-  Space: 'jump', ShiftLeft: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyZ: 'prone', KeyR: 'reload', KeyG: 'tactical', KeyT: 'grenade', KeyX: 'detonate', KeyV: 'melee', KeyF: 'interact', KeyB: 'firemode', KeyI: 'inspect',
+  Space: 'jump', ShiftLeft: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyZ: 'prone', KeyR: 'reload', KeyG: 'tactical', KeyT: 'grenade', KeyX: 'detonate', KeyV: 'melee', KeyF: 'interact', KeyE: 'seat', KeyB: 'firemode', KeyI: 'inspect',
   Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'tactical', KeyQ: 'swap', Tab: 'score', Escape: 'pause' };
 const MOUSE = ['fire', 'interact', 'ads', 'melee', 'grenade'];
 // Standard-mapping gamepad buttons. 6/7 are the analogue triggers.

@@ -104,18 +104,18 @@ export function createHud(ctx, settings) {
     if (nameT > 0) nameT -= dt; flag(E.gTop, 'named', nameT > 0);
     const mode = s.mode || (d.auto ? 'auto' : 'semi'); text(E.gMode, t(`fire.${mode}`));
     if (magN !== d.mag) { magN = d.mag; E.rnd.style.backgroundSize = `${100 / magN}% 100%`; }
-    text(E.am, String(s.ammo)); text(E.amR, String(s.reserve)); move(E.rnd, `translateX(${((1 - clamp(s.ammo / d.mag)) * 100).toFixed(2)}%)`);
-    const low = d.mag > 1 ? s.ammo <= Math.ceil(d.mag * .25) : !s.ammo; flag(E.am, 'low', low); flag(E.rnd, 'low', low);
+    const hot = d.belt ? s.heat : 0; flag(E.rnd, 'heat', !!d.belt); if (d.belt) { text(E.am, `${Math.round(hot * 100)}`); text(E.amR, ctx.input.useTouch ? `% ${t('hud.heat')}` : '%'); } else { text(E.am, String(s.ammo)); text(E.amR, String(s.reserve)); } move(E.rnd, `translateX(${((1 - clamp(d.belt ? hot : s.ammo / d.mag)) * 100).toFixed(2)}%)`); if (d.belt) text(E.gMode, t('hud.heat'));
+    const low = d.belt ? s.jam || hot > .75 : d.mag > 1 ? s.ammo <= Math.ceil(d.mag * .25) : !s.ammo; flag(E.am, 'low', low); flag(E.rnd, 'low', low);
     text(E.nadeN, String(w.grenades ?? 0)); flag(E.nade, 'none', !w.grenades); explosives(w, d);
     show(E.load, w.reloading); if (w.reloading) { text(E.loadL, t('hud.reloading')); move(E.loadB, `scaleX(${clamp(w.reloadProgress || 0).toFixed(3)})`); }
-    const hint = !p.alive || w.reloading ? '' : s.ammo === 0 && !s.reserve ? 'empty' : s.ammo === 0 ? 'reload' : low && s.reserve ? 'low' : ''; if (E.hint._h !== hint + getLang()) { E.hint._h = hint + getLang(); E.hint.replaceChildren(...(hint === 'empty' ? [t('hud.empty')] : hint ? [key('R'), t(hint === 'low' ? 'hud.low' : 'hud.reload')] : [])); E.hint.className = `hint ${hint}`; }
+    const hint = !p.alive || w.reloading ? '' : d.belt ? s.jam ? 'hot' : '' : s.ammo === 0 && !s.reserve ? 'empty' : s.ammo === 0 ? 'reload' : low && s.reserve ? 'low' : ''; if (E.hint._h !== hint + getLang()) { E.hint._h = hint + getLang(); E.hint.replaceChildren(...(hint === 'empty' || hint === 'hot' ? [t(`hud.${hint}`)] : hint ? [key('R'), t(hint === 'low' ? 'hud.low' : 'hud.reload')] : [])); E.hint.className = `hint ${hint}`; }
     const ck = ctx.match.demoCook ?? w.cook ?? 0; show(E.fuse, ck > 0); if (ck > 0) { text(E.fuseL, t('hud.cook')); move(E.fuseB, `scaleX(${(1 - clamp(ck)).toFixed(3)})`); flag(E.fuse, 'hot', ck > .65); }
   }
   // The other gun, the charges left, and the detonator while any charge is live.
-  let altId = '';
+  let altId = ''; const SEAT = { id: 'hud.seat', key: 'E' };
   function explosives(w, d) {
     const o = w.slots.find((q) => q.def.id !== d.id), c = ctx.c4; show(E.alt, !!o); if (o) { if (altId !== o.def.id) { altId = o.def.id; E.altS.innerHTML = weaponSvg(o.def); } text(E.altN, String(o.ammo + (o.def.launcher ? o.reserve : 0))); }
-    show(E.chg, !!c?.max); const live = c?.charges.length || 0; if (c) { text(E.chgN, String(c.count)); flag(E.chg, 'none', !c.count); } show(E.det, live > 0);
+    show(E.chg, !!c?.max && !d.belt); show(E.nade, !d.belt); const live = c?.charges.length || 0; if (c) { text(E.chgN, String(c.count)); flag(E.chg, 'none', !c.count); } show(E.det, live > 0);
     if (live) { let near = 1e9, lit = false; for (const q of c.charges) { near = Math.min(near, q.distance); if (q.lit > 0) lit = true; } text(E.detT, live > 1 ? `×${live}` : ''); text(E.detD, t('u.m', { n: Math.round(near) })); flag(E.det, 'lit', lit); flag(E.det, 'close', near < 9); }
   }
   // Thin bracket on the weak point the game wants shot, with its health as an arc. It steps back once the sights are on it.
@@ -164,7 +164,7 @@ export function createHud(ctx, settings) {
     update(dt) {
       const p = ctx.player, w = ctx.weapons, m = ctx.match; if (!m) return; const gdt = ctx.paused ? 0 : dt;
       leftRide(); runLate(gdt); crosshair(p, w); gun(w, p, gdt); vitals(p, gdt); matchPanel(m); world(p, m); threats(p, gdt); weak(p, gdt); radar.update(dt, rs);
-      const pr = promptOverride || m.prompt; show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
+      const pr = promptOverride || m.prompt || (ctx.chase?.offer > 0 && !ctx.input.useTouch ? SEAT : null); show(E.prompt, !!pr && p.alive); if (pr) { text(E.prT, pr.text ?? t(pr.id)); text(E.prK.firstChild, pr.key || 'F'); flag(E.prompt, 'nokey', pr.key === ''); move(E.prP, `scaleY(${clamp(pr.k || 0).toFixed(3)})`); }
       flag(hudEl, 'down', !p.alive);
     },
   };

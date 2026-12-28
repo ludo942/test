@@ -6,7 +6,7 @@ import { createEngine, aim } from './engine.js';
 import { createSpace } from './space.js';
 import { createArsenalSound } from './arsenal.js';
 import { createScore } from './score.js';
-const ALIAS = { 'ui.select': 'ui.click', 'ui.confirm': 'ui.click', 'ui.cancel': 'ui.back', 'ui.error': 'ui.deny', 'ui.tick': 'ui.hover', hover: 'ui.hover', click: 'ui.click', back: 'ui.back', hitmarker: 'ui.hit', headshot: 'ui.head', kill: 'ui.kill', resupply: 'game.resupply', 'crate.land': 'game.crate', 'airstrike.incoming': 'game.jet', recon: 'game.recon', 'streak.ready': 'game.streak', medal: 'game.medal', explosion: 'explosion.near' };
+const ALIAS = { 'weapon.marten': 'gun.pistol.shot', 'ui.select': 'ui.click', 'ui.confirm': 'ui.click', 'ui.cancel': 'ui.back', 'ui.error': 'ui.deny', 'ui.tick': 'ui.hover', hover: 'ui.hover', click: 'ui.click', back: 'ui.back', hitmarker: 'ui.hit', headshot: 'ui.head', kill: 'ui.kill', resupply: 'game.resupply', 'crate.land': 'game.crate', 'airstrike.incoming': 'game.jet', recon: 'game.recon', 'streak.ready': 'game.streak', medal: 'game.medal', explosion: 'explosion.near' };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
 export async function createAudio(ctx) {

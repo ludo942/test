@@ -16,8 +16,8 @@ export function createC4(ctx, host) {
     get max() { return ctx.settings?.tactical === 'frag' && !ctx.chase?.active ? 0 : C4.carry; }, count: C4.carry, charges, get phase() { return phase; }, get inHand() { return !!phase; }, get blink() { return view.led; },
     arm() { if (phase === 'clacker' && !mode) { if (!api.count) return false; } else if (phase || !host.free()) return false; if (!api.count) return false; start('draw', C4.draw); auto = false; thrown = false; view.play('c4', C4.draw + C4.throwTime); return true; },
     throw() { if (phase === 'draw' || phase === 'hold') { auto = true; return true; } if (!api.arm()) return false; auto = true; return true; },
-    // 'all' at once or 'sequence', nearest first. The thumb goes down a moment before the first one.
-    detonate(how = 'all') { if (!charges.length || !player.alive || mode) return false; if (phase === 'clacker') { mode = how; if (t < C4.ready) return true; t = C4.ready; view.press(); return true; } if (phase !== 'draw' && phase !== 'hold' && (phase || !host.free())) return false; clacker(false); mode = how; return true; },
+    // Both hands on the machine gun: Sarcelle presses it. 'all' at once or 'sequence', nearest first. The thumb goes down a moment before the first one.
+    detonate(how = 'all') { if (!charges.length || !player.alive || mode) return false; if (host.quick()) { fire(how); return true; } if (phase === 'clacker') { mode = how; if (t < C4.ready) return true; t = C4.ready; view.press(); return true; } if (phase !== 'draw' && phase !== 'hold' && (phase || !host.free())) return false; clacker(false); mode = how; return true; },
     cancel() { if (phase) { phase = null; mode = null; keyAt = -1; view.stop(); host.leave(); } },
     clear() { for (const c of pool) drop(c); air.length = charges.length = queue.length = 0; mode = null; },
     resupply() { api.count = api.max; },

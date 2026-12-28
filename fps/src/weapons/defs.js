@@ -33,6 +33,14 @@ export const WEAPONS = {
     pattern: [[5.2, .9], [5, -1.1]], loop: 0 },
 };
 
+// Weapons that belong to a place, never to a loadout. belt: no magazine, the barrel heats instead [share per shot, share lost per second, s before it starts to cool, share at which a gun that locked up fires again].
+export const MOUNTED = {
+  bittern: { id: 'bittern', model: 'bittern', name: 'BITTERN-60', class: 'Machine gun', auto: true, modes: ['auto'], rpm: 780, damage: [31, 24], range: [24, 60], headshot: 1.5, parts: PARTS, mag: 20, reserve: 0, belt: { heat: .0125, cool: .30, wait: .25, ready: .3 },
+    reload: 1, reloadEmpty: 1, stages, adsTime: .30, adsFov: 58, sprintToFire: .3, raise: .7, lower: .24, move: .8, adsMove: .4, sway: .0010,
+    spreadHip: .019, spreadAds: .0055, bloom: .0011, bloomMax: .013, bloomDecay: .05, recoil: { pitch: .005, yaw: .004 }, recover: 7, kick: [.0030, .0050, .0060], velocity: 840, pen: 1.3, impulse: 6,
+    pattern: [[.34, .04], [.32, -.12], [.3, .14], [.26, -.08], [.24, .18], [.22, -.2], [.2, .1], [.2, -.06], [.19, .2], [.19, -.22], [.18, .08], [.18, -.1]], loop: 4 },
+};
+
 // depth: metres a pen-1 round can cross. keep: damage kept after using all of it (linear in depth used).
 export const SURFACES = {
   glass: { depth: .6, keep: .85 }, wood: { depth: .4, keep: .35 }, flesh: { depth: .7, keep: .3 }, metal: { depth: .09, keep: .3 }, concrete: { depth: .16, keep: .2 }, dirt: { depth: .12, keep: .1 }, water: { depth: 0, keep: 0 },

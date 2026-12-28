@@ -235,6 +235,10 @@ footer{position:absolute;left:4.6rem;bottom:2.1rem;display:flex;gap:1.9rem;color
 .touching .top{display:none}
 
 /* riding in the van: nothing to walk with, bigger things to shoot with */
+#ui .t-seat{left:1rem;bottom:4.4rem;width:8.4rem;height:8.4rem;padding:1.5rem 2.2rem 2.9rem}#ui .t-seat b{left:-1rem;right:-1rem;top:auto;bottom:-.7rem;padding:.15em 0;border-radius:.3rem;background:rgba(7,16,19,.62);color:var(--foam);white-space:nowrap}
+#ui .t-seat.lit{--ring:var(--friend)}#ui .t-seat.lit::before{background:var(--friend);animation:seat .9s ease-in-out infinite alternate}@keyframes seat{from{opacity:.35}}
+#ui .t-fire .t-hot{--h:0deg;position:absolute;inset:.25rem;border-radius:50%;pointer-events:none;background:conic-gradient(var(--amber) var(--h),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);mask:radial-gradient(closest-side,transparent 88%,#000 89%)}#ui .t-fire .t-hot.max{background:var(--hostile)}
+.rounds i.heat{background-image:none!important;background-color:var(--foam)}.rounds i.heat.low{background-color:var(--hostile)}.hint.hot{color:var(--hostile)}
 /* below the striped door beam */
 .riding .banner{top:12.6rem}
 .riding .map,.riding .gSt,.riding .t-stick,.riding .t-jump,.riding .t-crouch,.riding .t-melee{display:none!important}
