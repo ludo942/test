@@ -29,6 +29,11 @@ export function painted(m) {
   m.customProgramCacheKey = () => 'baked-paint-night'; return m;
 }
 export async function loadMeshes(name) { return readMeshes(await fetchModel(url(`${name}.bin`))); }
+// The parked fleet (build/fleet.py): two sheets of four vehicles, half-size maps on phones. → { berline: { near, far, material }, ... }
+const SHEETS = ['fleet_a', 'fleet_b'];
+export async function loadFleet(ctx) {
+  const out = {}, s = ctx.settings.quality === 'low' ? '_s' : ''; await Promise.all(SHEETS.map(async (k) => { const [m, material] = await Promise.all([loadMeshes(k), loadAtlas(ctx, k + s, { envMapIntensity: 1.25, side: THREE.DoubleSide })]); for (const n in m.size) out[n] = { near: m.meshes[n], far: m.meshes[`${n}_far`], material }; })); return out;
+}
 export async function loadVehicles(ctx, kinds) {                          // kinds: names of the atlases, 'street' holds the panel van, the moped and the car wheel
   const out = {}; await Promise.all(kinds.map(async (k) => { const [m, material] = await Promise.all([loadMeshes(k), loadAtlas(ctx, k, { envMapIntensity: 1.25 })]); out[k] = { ...m, material }; }));
   const q = LAMP[ctx.settings.quality === 'low' ? 'low' : 'high']; out.lamp = new THREE.MeshBasicMaterial({ name: 'car_lamps', vertexColors: true, color: new THREE.Color(q, q, q), side: THREE.DoubleSide }); return out;
