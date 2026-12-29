@@ -64,6 +64,7 @@ export const SUN_PCF_GLSL = /* glsl */`
 
 const C = THREE.ShaderChunk;
 C.common += '\nuniform highp vec2 btCover;\n#ifdef BT_BODY\nvarying float btTall;\nvarying vec2 btBeside;\nfloat btDim = 1.0;\n#endif\n';
+C.uv_pars_fragment += '\nvec4 btTexel( sampler2D s, vec2 u ) { return texture( s, u, -0.5 ); }\nvec4 btTexel( sampler2D s, vec2 u, float b ) { return texture( s, u, b ); }\n#undef texture2D\n#define texture2D btTexel\n'; // half a mip finer: the picture is drawn below screen size and averaged over frames, and at the plain level leaves, joints and paving average to flat patches
 C.begin_vertex += '\n#ifdef BT_BODY\nbtTall = position.y;\n#endif\n'; // height in the bind pose
 // What stands left and right of a soldier in the last frame, at his chest and at his knees: x = how bright it is on screen, y = the same in scene units.
 C.uv_pars_vertex += '\n#ifdef BT_BODY\nuniform sampler2D btHistory, btExposure; uniform mat4 btHistoryVP; uniform vec4 btHistorySize;\n#endif\n';
@@ -156,17 +157,21 @@ swap('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal 
       if ( btR0 > 0.02 ) { IncidentLight btL; btL.visible = true; btL.color = btBounce * btR0; btL.direction = normalize( mat3( viewMatrix ) * ( btD * mat3( btWorld ) ) ); RE_Direct( btL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     #endif
     #ifdef BT_MOVING // Bodies stand in the light of the place: warm in a lamp pool, cool and darker outside it, legs below chest.
-      { float lit = max( btBounce.r, max( btBounce.g, btBounce.b ) ), pool = smoothstep( 0.05, 0.50, lit ), high = 0.8, away = length( vViewPosition );
+      { float lit = max( btBounce.r, max( btBounce.g, btBounce.b ) ), pool = smoothstep( 0.05, 0.50, lit ), high = 0.8, away = length( vViewPosition ), far = 0.0, dark = 0.0;
         #ifdef BT_BODY
-          high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) );
+          high = mix( 0.6, 1.0, smoothstep( 0.1, 1.15, btTall ) ); far = smoothstep( 5.0, 10.0, away ); dark = smoothstep( 0.0, 0.008, btBeside.x - mix( 0.070, 0.028, smoothstep( 26.0, 33.0, away ) ) );
         #endif
-        vec3 warm = btBounce / max( lit, 1e-3 ); iblIrradiance += btCount.w * high * mix( vec3( 15.0, 17.0, 20.0 ), warm * 26.0, pool );
+        vec3 warm = btBounce / max( lit, 1e-3 );
         vec3 ln = normalize( mat3( btWorld ) * transformNormalByInverseViewMatrix( normalize( vNormal ), viewMatrix ) ), ld = btD / max( length( btD ), 1e-3 ); float e = 1.0 - clamp( dot( normalize( vNormal ), geometryViewDir ), 0.0, 1.0 ); // the smooth normal: folds and pouches stay out of it
+        // One side to the lamp, one away from it. Without a lamp near by the light leans in from above and one side.
+        vec3 eye = mat3( btWorld ) * transformDirectionByInverseViewMatrix( normalize( vViewPosition ), viewMatrix ), to = btD * 3.0 + vec3( 0.42, 0.55, 0.30 ) * ( 1.0 - 0.7 * smoothstep( 0.05, 0.35, length( btD ) ) ); to -= eye * dot( to, eye ) * 0.85; // a lamp straight ahead or behind would light the man evenly: most of that part is dropped, so one flank catches it
+        float side = smoothstep( -0.75, 1.0, dot( normalize( ln + mix( 0.7, 0.2, smoothstep( 3.0, 8.0, away ) ) * btN ), normalize( to + 1e-4 ) ) ); // a wide edge: a steep one draws every crease as a stain
+        iblIrradiance += btCount.w * high * ( 1.0 - 0.75 * far * dark ) * mix( vec3( 2.8, 2.8, 2.9 ), mix( vec3( 54.0, 42.0, 27.0 ), warm * 74.0, pool ), side );
         totalEmissiveRadiance += btCount.w * 0.32 * warm * pool * e * e * e * e * max( 0.0, dot( ln, ld ) ) * ( 1.0 - smoothstep( 7.0, 15.0, away ) ) * high;
         #ifdef BT_BODY // With distance the whole body steps away from the brightness beside it: darker than a lit front, lighter than a dark street. Never its lines.
-          float far = smoothstep( 5.0, 10.0, away ), dark = smoothstep( 0.086, 0.094, btBeside.x ); btDim = 1.0 - far * dark * mix( 0.5, 0.72, smoothstep( 12.0, 30.0, away ) );
+          btDim = 1.0 - far * dark * mix( 0.5, 0.90, smoothstep( 12.0, 30.0, away ) );
           float tone = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-          totalEmissiveRadiance += far * ( 1.0 - dark ) * mix( 0.28, 1.0, smoothstep( 0.7, 1.1, btTall ) ) * ( 3.8 * btBeside.y + 0.014 ) * mix( vec3( 1.16, 1.0, 0.74 ), warm, 0.5 * pool ) * ( 0.80 + 0.26 * ln.y + 0.30 * max( 0.0, dot( ln, ld ) ) ) * ( 0.20 + 9.0 * min( tone, 0.12 ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( tone, 0.004 ), 0.75 );
+          totalEmissiveRadiance += far * ( 1.0 - dark ) * mix( 0.28, 1.0, smoothstep( 0.7, 1.1, btTall ) ) * ( 3.9 * btBeside.y + 0.014 ) * mix( vec3( 1.16, 1.0, 0.74 ), warm, 0.5 * pool ) * ( 0.80 + 0.26 * ln.y + 0.30 * max( 0.0, dot( ln, ld ) ) ) * ( 0.36 + 7.0 * min( tone, 0.12 ) ) * mix( vec3( 1.0 ), diffuseColor.rgb / max( tone, 0.004 ), 0.75 );
         #endif
       }
     #endif

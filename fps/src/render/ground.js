@@ -17,9 +17,12 @@ export function createGround(ctx) {
   const dark = (i, b) => { const d = -Math.min(.92, b.dark ?? .6); put(i, b, d, d, d * .96); };
   const soft = (i, x, y, z, w, l, yaw, k) => { const b = bodies[i] ||= {}; b.x = x; b.y = y; b.z = z; b.w = w; b.l = l; b.yaw = yaw; b.dark = k; dark(i, b); return i + 1; };
   const upload = (from, n) => { for (const a of all) { a.clearUpdateRanges(); a.addUpdateRange(from * a.itemSize, n * a.itemSize); a.needsUpdate = true; } };
+  const glows = Array.from({ length: 6 }, () => ({ x: 0, y: 0, z: 0, w: 0, l: 0, yaw: 0, r: 0, g: 0, b: 0 })); let lit = 0;
   const api = { mesh, get count() { return fixed + pool.length; }, gain: 1,
     // A contact that moves. Change x, y, z, yaw, w, l, dark in place; remove() at the end. At most 64 at once, soldiers included.
     add(o = {}) { const b = { x: 0, y: -999, z: 0, w: .6, l: .6, yaw: 0, dark: .6, ...o }; b.remove = () => { const i = pool.indexOf(b); if (i >= 0) pool.splice(i, 1); }; pool.push(b); return b; },
+    // Firelight on the paving for the next picture only: say it again every step. Radius in metres; r, g, b are how many times brighter the ground gets.
+    glow(x, y, z, radius, r, gr, bl) { if (lit >= glows.length) return; const s = glows[lit++]; s.x = x; s.y = y; s.z = z; s.w = s.l = radius * 2; s.r = r; s.g = gr; s.b = bl; },
     // Static contacts come from level.blobs, pools from the level's lanterns.
     set(level, lamps) {
       seen = level?.blobs; let n = MOVING; for (const b of seen ?? []) { if (n >= MAX - 160) { console.info(`ground: ${seen.length} contacts, only ${MAX - 160 - MOVING} drawn`); break; } dark(n++, b); }
@@ -30,6 +33,7 @@ export function createGround(ctx) {
     },
     update(night) {
       if (ctx.level && ctx.level.blobs !== seen) api.set(ctx.level, ctx.lighting?.lamps.list); uPool.value = night * api.gain; let n = 0;
+      for (let i = 0; i < lit; i++) { const s = glows[i]; put(n++, s, s.r, s.g, s.b); } lit = 0;
       for (const b of pool) { if (n >= MOVING) break; dark(n++, b); }
       for (const e of ctx.enemies?.list ?? []) { if (n + 3 > MOVING) break; if (e.seat || e.rig?.seat || !e.mesh?.visible) continue; const p = e.position ?? e.mesh.position, fade = e.root?.userData.fade ?? 1, P = e.rig?.P, feet = e.rig?.feet; if (fade <= .05) continue;
         if (!e.alive) { const h = P?.[e.rig.sh?.ix?.Head], q = P?.[0] ?? p, dx = h ? h.x - q.x : 0, dz = h ? h.z - q.z : 1; n = soft(n, q.x + dx * .1, p.y, q.z + dz * .1, .95, 1.75, Math.atan2(dx, dz), .72 * fade); continue; }

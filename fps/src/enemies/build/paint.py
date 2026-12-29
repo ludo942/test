@@ -1,7 +1,7 @@
 """Turns baked maps into albedo / normal / AO-rough-metal textures. Everything is driven by rest-pose position, so patterns run across seams."""
 import os, sys, pickle, numpy as np
 from PIL import Image
-WORK, OUT = os.environ['WORK_DIR'], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+WORK, OUT = os.environ['WORK_DIR'], os.environ.get('OUT_DIR') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def vnoise(P, seed=0):
     I = np.floor(P).astype(np.int64); f = (P - I).astype(np.float32); f = f * f * (3 - 2 * f); r = np.zeros(len(P), np.float32)
@@ -62,13 +62,13 @@ def run(kind):
         r = np.full(len(P), r, np.float32); mt = np.full(len(P), mt, np.float32)
         if pan.max() > 0:                                     # garments: folds bleach on the crest and hold dirt in the crease, high-wear zones fade
             z = P[:, 2]; ax_ = np.abs(P[:, 0]); worn = np.maximum.reduce([np.exp(-((z - .54) / .09) ** 2) * (P[:, 1] < -.02) * .8, np.exp(-((z - 1.47) / .06) ** 2) * .45, (ax_ > .34) * .45 * ss(.3, .6, md + .2)]) * (.4 + 1.2 * md)
-            cr = np.clip(fo * 1.5, 0, 1); va = np.clip(-fo * 2.1, 0, 1); lum = c.mean(1, keepdims=True); fd = np.clip(.40 * cr + .34 * worn + .16 * (l - .4), 0, .6)[:, None]; c = c * (1 - fd) + (lum * .55 + c * .75 + .018) * fd * 1.12; c *= (1 - .72 * va)[:, None]
-            sw = np.exp(-((P[:, 0] ** 2) / .04) - ((z - 1.12) / .16) ** 2) * (P[:, 1] > 0) + np.exp(-(((ax_ - .19) / .05) ** 2 + ((z - 1.40) / .07) ** 2)); c *= (1 - .3 * sw * (.5 + md))[:, None]; st = ss(.62, .72, nL[m] * .55 + sm * .2 + md * .35); c = c * (1 - .28 * st[:, None]) + lin(srgb('33302c')) * .28 * st[:, None]
+            cr = np.clip(fo * 1.5, 0, 1); va = np.clip(-fo * 2.1, 0, 1); lum = c.mean(1, keepdims=True); fd = np.clip(.40 * cr + .34 * worn + .05 * (l - .4), 0, .6)[:, None]; c = c * (1 - fd) + (lum * .55 + c * .75 + .018) * fd * 1.12; c *= (1 - .72 * va)[:, None]
+            sw = np.exp(-((P[:, 0] ** 2) / .04) - ((z - 1.12) / .16) ** 2) * (P[:, 1] > 0) + np.exp(-(((ax_ - .19) / .05) ** 2 + ((z - 1.40) / .07) ** 2)); c *= (1 - .3 * sw * (.5 + md))[:, None]; st = ss(.62, .72, nL[m] * .55 + sm * .2 + md * .35); st = st * (.25 + .75 * va); c = c * (1 - .22 * st[:, None]) + lin(srgb('33302c')) * .22 * st[:, None]
         if n == 'plain':                                      # softshell yoke, elbow patches and side panels a shade darker; a dull zip
             z = P[:, 2]; yk = np.maximum(ss(1.405, 1.412, z + .03 * np.abs(P[:, 0])) * (np.abs(P[:, 0]) < .30), (pan == 9) * 1.); c *= (1 - (.30 if kind != 'marks' else .10) * yk)[:, None]
         if n == 'denim' and kind == 'rifle': z = P[:, 2]; wh = np.exp(-((z - .70) / .13) ** 2) * (P[:, 1] < -.03) * (.35 + .8 * md); c = c * (1 - .30 * wh[:, None]) + lin(srgb('454b55')) * .30 * wh[:, None]
-        if wv > .2:                                          # cloth: sun fade on raised folds, grime in the grooves, blotchy dye
-            c *= (.84 + .32 * md + .14 * (sm - .5))[:, None]; f = (e * (.35 + .5 * sm))[:, None]; c = c * (1 - f * .42) + (c * 1.75 + .012) * f * .42; c *= (1 - .6 * g)[:, None]; r = np.clip(r + .06 * (md - .5), 0, 1)
+        if wv > .2:                                          # cloth: sun fade on raised folds, grime in the grooves, nearly even dye
+            dy = (.95 + .10 * md) if n in ('plain', 'denim') else (.84 + .32 * md); c *= (dy + .10 * (sm - .5))[:, None]; f = (e * (.35 + .5 * sm))[:, None]; c = c * (1 - f * .42) + (c * 1.75 + .012) * f * .42; c *= (1 - .6 * g)[:, None]; r = np.clip(r + .06 * (md - .5), 0, 1)
         elif n in ('gun', 'polymag', 'plastic', 'poly', 'polyt', 'shell', 'olive'):
             c *= (.88 + .24 * md)[:, None]; f = ss(.32, .75, e + (sm - .5) * .5) * ss(.35, .65, md + e * .3)
             if n == 'polyt':                                  # oiled walnut: grain along the barrel, dark pores, handled to bare wood on the edges
@@ -99,13 +99,13 @@ def run(kind):
             if n == 'denim': d_ = np.where(z > .84, np.minimum(d_, np.abs(P[:, 0])), d_)
             else: d_ = np.where(ax_ < .19, np.minimum(d_, np.where(P[:, 1] < 0, np.abs(P[:, 0]), 9)), d_); d_ = np.where((ax_ < .19) & (P[:, 1] > 0), np.minimum(d_, np.abs(z - 1.40)), d_)
             sk = np.exp(-(d_ / .0032) ** 2); pk = np.exp(-((d_ - .009) / .005) ** 2) * (.35 + 1.1 * md); c = c * (1 - .62 * sk)[:, None]; c = c * (1 + .42 * pk)[:, None] + .004 * pk[:, None]
-            blot = ss(.40, .66, fbm(P, 13, 3, 77)); c = c * (1 - .26 * blot)[:, None]
+            blot = ss(.30, .76, fbm(P * [1, 1, .22], 9, 3, 77)); c = c * (.93 - .10 * blot)[:, None]   # rain runs: long and soft, down the cloth
             damp = ss(1.36, 1.46, z + .05 * (l - .5) + .03 * (md - .5)) if n == 'plain' else 0 * z; c = c * (1 - .34 * damp)[:, None]; r = r - .28 * damp
             if n == 'denim':
-                kn = np.exp(-((z - .50) / .07) ** 2) * (P[:, 1] < 0); mud = np.clip(ss(.62, .08, z) * ss(.40, .60, md * .55 + l * .45) + .75 * kn * ss(.35, .6, md) + ss(.66, .72, vnoise(P * 95, 81)) * ss(.60, .25, z), 0, 1); c = c * (1 - .5 * mud)[:, None] + lin(srgb('403c37')) * .5 * mud[:, None]
+                kn = np.exp(-((z - .50) / .07) ** 2) * (P[:, 1] < 0); mud = np.clip(ss(.62, .08, z) * ss(.30, .70, md * .3 + l * .3 + .4 * ss(.55, .15, z)) + .6 * kn * ss(.25, .7, md) + .6 * ss(.70, .76, vnoise(P * 140, 81)) * ss(.42, .15, z), 0, 1); c = c * (1 - .5 * mud)[:, None] + lin(srgb('403c37')) * .5 * mud[:, None]
         if n == 'patch': c *= (1 - .55 * ((np.abs((P[:, 2] * 1000) % 13 - 6.5) < 2.4) & (np.abs(P[:, 0]) < .024)))[:, None]
         if n not in ('lens', 'glass', 'eye', 'skin'):                        # yard dust and splashes, heaviest at the boots, caught in cavities
-            hgt = P[:, 2]; du = ss(.62, .0, hgt) * (.35 + .9 * md) * ss(.3, .62, l + .25 * sm) + .22 * ss(.55, .75, l) * (.4 + md) + .25 * g * md; du = np.clip(du, 0, .8) * (.75 if n in ('gun', 'plastic', 'steel') else 1) * (.35 if P[:, 0].min() < -.55 and n in ('gun', 'steel', 'poly', 'polyt', 'polymag') else 1); dc = lin(srgb('2a2620')); k_ = np.where(hgt < .17, .1 * du + .5 * ss(.56, .70, l * .35 + md * .45 + sm * .2) * ss(.15, .03, hgt) * (.45 if n in ('elastic', 'bungee') else 1), .4 * du)[:, None]; c = c * (1 - k_) + dc * k_; r = r + (.92 - r) * .6 * du; mt = mt * (1 - du)
+            hgt = P[:, 2]; du = ss(.62, .0, hgt) * (.35 + .9 * md) * ss(.3, .62, l + .25 * sm) + (.04 if n in ('plain', 'denim') else .22) * ss(.55, .75, l) * (.4 + md) + .25 * g * md; du = np.clip(du, 0, .8) * (.75 if n in ('gun', 'plastic', 'steel') else 1) * (.35 if P[:, 0].min() < -.55 and n in ('gun', 'steel', 'poly', 'polyt', 'polymag') else 1); dc = lin(srgb('2a2620')); k_ = np.where(hgt < .17, .1 * du + .5 * ss(.56, .70, l * .35 + md * .45 + sm * .2) * ss(.15, .03, hgt) * (.45 if n in ('elastic', 'bungee') else 1), .4 * du)[:, None]; c = c * (1 - k_) + dc * k_; r = r + (.92 - r) * .6 * du; mt = mt * (1 - du)
         if n in ('denim', 'plain'): hem = ss(.22, .09, P[:, 2] + .10 * (l - .5) + .05 * (md - .5))[:, None]; c = c * (1 - .62 * hem) + lin(srgb('1d1915')) * .3 * hem; r = r - .22 * hem[:, 0]
         if n in ('leather', 'solew', 'rubber') and P[:, 2].max() < .4: r = np.clip(r - .22 * ss(.45, .7, l), .3, 1)
         col[m] += c * w[m][:, None]; rough[m] += r * w[m]; metal[m] += mt * w[m]; weave[m] += (BLUE[n] / .42 if n in BLUE else wv) * w[m]

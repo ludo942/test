@@ -28,6 +28,7 @@ export const MATERIALS = {
   corrugated_metal: { ...metal, set: 'corrugated_metal', stoch: [4, 1] }, metal: { ...metal, set: 'metal', stoch: true }, metal_dark: { ...metal, set: 'metal_dark' }, metal_floor: { ...metal, set: 'metal_floor', macro: .3, stoch: [8, 8] },
   metal_painted: painted(0x6b7072), metal_painted_yellow: painted(0xc47a00), metal_painted_red: painted(0x8a2318), metal_painted_blue: painted(0x163853), metal_painted_green: painted(0x33503c), metal_painted_white: painted(0xbdbbb2), metal_painted_orange: painted(0xa03a08),
   rust: { ...metal, set: 'rust', stoch: true, detail: 'd_grain', wear: 0, damp: .4 },
+  burnt: { ...metal, set: 'rust', stoch: true, detail: 'd_grain', wear: 0, damp: .2, grime: 1.5, grimeH: 2.2, streak: 1, macro: .6 }, // a car after the fire: soot over rust
   wood: { ...base, set: 'wood', surface: 'wood', detailN: .3, macro: .22, streak: .25 }, pallet_wood: { ...base, set: 'pallet_wood', surface: 'wood', detailN: .3, macro: .2, streak: .1 },
   brick: { ...base, set: 'brick', streak: .45, detailN: .5 }, plaster: { ...base, set: 'plaster', streak: .55, detailN: .4 },
   rubber: { ...soft, set: 'rubber', color: 0xffffff }, plastic_black: plastic(0x1d1e20), plastic_orange: plastic(0xb23402), plastic_blue: plastic(0x123c74), plastic_white: plastic(0xc9c8c2),

@@ -8,8 +8,8 @@ import { createRich } from './rich.js';
 
 // scale is where a tier starts, top how far measured headroom may lift it. gun: samples for the weapon alone, whose hard edges the eye rests on; lift: the same, but only once frames prove there is time.
 export const TIERS = {
-  low:    { scale: .75, top: .9, minScale: .35, restScale: .5, msaa: 0, gun: 0, lift: 4, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 6, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .8 },
-  rich:   { scale: .9, top: 1, minScale: .75, msaa: 0, gun: 4, shadow: 1536, soft: 1, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: [1, 4], aoPower: 1.8, fogSteps: 6, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .7 }, // low plus screen work, see rich.js
+  low:    { scale: .75, top: .9, minScale: .35, restScale: .5, msaa: 0, gun: 0, lift: 4, shadow: 1024, soft: 0, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: null, fogSteps: 4, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .8 },
+  rich:   { scale: .9, top: 1, minScale: .75, msaa: 0, gun: 4, shadow: 1536, soft: 1, plan: [1, 0, 2, 0, 1, 0, 4, 0], ao: [1, 4], aoPower: 1.8, fogSteps: 4, ssr: false, viewAO: false, blur: false, dof: true, taps: 14, smaa: false, bloom: 4, sharpen: .7 }, // low plus screen work, see rich.js
   medium: { scale: 1, minScale: .6, msaa: 2, shadow: 1536, soft: 1, plan: [1, 2, 1, 2, 1, 2, 1, 4], ao: [2, 3], fogSteps: 12, ssr: false, viewAO: false, blur: true, dof: true, taps: 24, smaa: true, bloom: 5 },
   high:   { scale: 1, minScale: .65, msaa: 4, shadow: 2048, soft: 1, plan: [1, 2, 1, 2, 1, 4], ao: [2, 5], fogSteps: 28, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
   ultra:  { scale: 1, minScale: .8, msaa: 4, shadow: 3072, soft: 1, plan: [3, 1, 3, 5], ao: [4, 6], fogSteps: 40, ssr: true, viewAO: true, blur: true, dof: true, taps: 44, smaa: true, bloom: 6 },
