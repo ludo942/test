@@ -1,0 +1,5 @@
+Modèles 3D, textures et HDRI : Poly Haven (polyhaven.com), licence CC0 ; liste exacte dans assets.py.
+Rendu : Blender 5.3 (module bpy), moteur Cycles (path tracing).
+Voix off : ElevenLabs, voix « Sébastien – French Professional Narrator » (eleven_v4), compte de l’utilisateur.
+Musique et bruitages : synthétisés en code (son.py), aucun échantillon tiers.
+Police : Montserrat (SIL OFL 1.1). Logo : fichiers officiels Inspiratech (../droit-travail-5-styles/brand).
