@@ -7,26 +7,26 @@ Trois risques se cachent dans cet entrepôt.
 Les voyez-vous ?
 
 3
-00:00:03,720 --> 00:00:05,400
+00:00:05,720 --> 00:00:07,400
 Un sol mouillé.
 
 4
-00:00:06,150 --> 00:00:07,800
+00:00:08,150 --> 00:00:09,800
 Un carton en équilibre.
 
 5
-00:00:08,450 --> 00:00:10,300
+00:00:10,450 --> 00:00:12,300
 Un extincteur inaccessible.
 
 6
-00:00:10,850 --> 00:00:13,000
+00:00:12,850 --> 00:00:15,000
 Apprenez à voir le danger avant l’accident.
 
 7
-00:00:13,100 --> 00:00:14,100
+00:00:15,100 --> 00:00:16,100
 Inspiratech.
 
 8
-00:00:14,150 --> 00:00:16,500
+00:00:16,150 --> 00:00:18,500
 On vous forme, vous performez.
 

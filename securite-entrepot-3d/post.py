@@ -3,7 +3,7 @@ import sys, os, json, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 H_ = os.path.dirname(os.path.abspath(__file__)); BR = os.path.join(H_, '..', 'droit-travail-5-styles')
 R, RR, TR, OUT = sys.argv[1:5]; ST = [int(x) for x in sys.argv[6].split(',')] if len(sys.argv) > 6 else None
-W, H, FPS, N3, DUR = 1080, 1920, 24, int(open(f'{H_}/duree.txt').read()), 17.0; N = int(DUR * FPS); NB = '\u00a0'
+W, H, FPS, N3, DUR = 1080, 1920, 24, int(open(f'{H_}/duree.txt').read()), 19.0; N = int(DUR * FPS); NB = '\u00a0'
 T = json.load(open(TR)); GOLD = (242, 197, 42); INK = (24, 24, 26)
 _f = {}
 def F(sz, wg=600):
@@ -47,7 +47,7 @@ def markers(im, t, n):
 _last = None
 def frame(i):
     global _last
-    t = i / FPS; n = min(i + 1, N3); e = max(0, t - (N3 - 1) / FPS)
+    t0 = i / FPS; t = t0 if t0 < 3.4 else max(3.4, t0 - 2); n = min(i + 1, N3); e = max(0, t0 - (N3 - 1) / FPS)
     if e == 0: x = grade(n)
     else:                                                                       # écran final : la dernière image continue d'avancer, floue et assombrie
         if _last is None: _last = Image.fromarray((np.clip(grade(N3), 0, 1) * 255).astype(np.uint8))
@@ -58,8 +58,8 @@ def frame(i):
     x = x + rng.normal(0, .011, (H, W, 1)).astype(np.float32); im = Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8))
     if e == 0: markers(im, t, n)
     c = 1 - ease((t - 9.9) / .4); paste(im, RINGS, W / 2 - 48, 118, .92 * c * ease((t + .2) / .4))
-    a = fade(t, .25, 3.35); text(im, 'Trois risques se cachent\ndans cet entrepôt.', 316, F(66, 700), a, 22 * (1 - ease((t - .25) / .5)))
-    a = fade(t, 2.2, 3.35); dy = 22 * (1 - ease((t - 2.2) / .5))
+    a = fade(t0, .25, 3.45); text(im, 'Trois risques se cachent\ndans cet entrepôt.', 316, F(66, 700), a, 22 * (1 - ease((t - .25) / .5)))
+    a = fade(t0, 2.2, 5.25); dy = 22 * (1 - ease((t - 2.2) / .5))
     if a > .01:                                                                 # cartouche sombre : lisible sur le mur clair
         pw = int(F(66, 700).getlength(f'Les voyez-vous{NB}?')) + 90; pl = Image.new('RGBA', (pw * 2, 232)); ImageDraw.Draw(pl).rounded_rectangle((0, 0, pw * 2 - 1, 231), 116, fill=(*INK, 225)); paste(im, pl.resize((pw, 116), Image.LANCZOS), (W - pw) / 2, 456 + dy, a)
     text(im, f'Les voyez-vous{NB}?', 512, F(66, 700), a, 22 * (1 - ease((t - 2.2) / .5)), GOLD)

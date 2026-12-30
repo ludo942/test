@@ -12,4 +12,4 @@ AF=$(ffmpeg -hide_banner -i "$O/mix.wav" -af loudnorm=I=-14:TP=-1.5:LRA=7:print_
 import sys, json; s = sys.stdin.read(); d = json.loads(s[s.rindex('{'):s.rindex('}') + 1])
 print('loudnorm=I=-14:TP=-1.5:LRA=7:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s' % tuple(d[k] for k in ('input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset')))")
 ffmpeg -v error -y -i "$O/image.mp4" -i "$O/mix.wav" -c:v copy -af "$AF" -ar 48000 -c:a aac -b:a 256k -movflags +faststart trois-risques.mp4
-ffmpeg -v error -y -ss 7 -i trois-risques.mp4 -frames:v 1 -q:v 2 poster.jpg
+ffmpeg -v error -y -ss 9 -i trois-risques.mp4 -frames:v 1 -q:v 2 poster.jpg

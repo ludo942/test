@@ -8,6 +8,13 @@ ap.add_argument('--frames'); ap.add_argument('--range'); ap.add_argument('--size
 ap.add_argument('--spp', type=int, default=64); ap.add_argument('--passe', default='image'); ap.add_argument('--threads', type=int, default=0); ap.add_argument('--track', action='store_true')
 A = ap.parse_args(); AS = os.path.abspath(A.assets); OUT = os.path.abspath(A.out); os.makedirs(OUT, exist_ok=True)
 FPS = 24; N = int(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'duree.txt')).read())   # images 3D
+NS = N - 48                                              # trajet caméra d'origine ; 2 s ajoutées par un ralenti après la question
+def tps(o, a=42, b=138, r=20):
+    if o <= a: return float(o)
+    if o >= b: return o - 48.0
+    sm = lambda x: x ** 3 - x ** 4 / 2; u = o - a; w = b - a      # intégrale d'une rampe douce
+    I = r * sm(min(u / r, 1)) + max(0, min(u, w - r) - r) + (r * (.5 - sm(1 - (u - w + r) / r)) if u > w - r else 0)
+    return a + u - I * 48 / (w - r)
 random.seed(4)
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; C = S.collection
 S.render.fps = FPS; S.frame_start, S.frame_end = 1, N
@@ -167,7 +174,7 @@ wet, damp = wet.outputs[0], damp.outputs[0]
 dk = nd.new('ShaderNodeMix'); dk.data_type = 'RGBA'; dk.blend_type = 'MULTIPLY'; L.new(damp, dk.inputs[0]); L.new(fcol, dk.inputs[6]); dk.inputs[7].default_value = (.50, .49, .47, 1); L.new(dk.outputs[2], b.inputs['Base Color'])
 rm = nd.new('ShaderNodeMix'); L.new(wet, rm.inputs[0]); L.new(math_('MULTIPLY', frou, .82), rm.inputs[2]); rm.inputs[3].default_value = .015; L.new(rm.outputs[0], b.inputs['Roughness'])
 # gouttes : ondes concentriques animées
-DROPS = [(.05, 4.0, 10 + 34 * k) for k in range(12)]; height = None
+DROPS = [(.05, 4.0, f) for f in (10, 44, 92, 126, 160, 194, 228, 262)]; height = None
 fr = nd.new('ShaderNodeValue'); d_ = fr.outputs[0].driver_add('default_value').driver; d_.expression = 'frame'
 rr = dist(.05, 4.0)
 for x, y, f0 in [d for d in DROPS if d[2] < N]:
@@ -195,8 +202,8 @@ bx = carton(-W + .13, py - .1, pz, .60, .46, .40, .10);
 for o in bx: o.parent = piv; o.matrix_parent_inverse = Matrix.Translation(piv.location).inverted()
 bx2 = carton(-W + .19, py - .12, pz + .40, .46, .36, .28, -.16)
 for o in bx2: o.parent = piv; o.matrix_parent_inverse = Matrix.Translation(piv.location).inverted()
-for f in range(1, N + 1, 2):
-    t = f / FPS; piv.rotation_euler = (0, math.radians(12.0 + 2.2 * math.sin(2 * math.pi * t / 1.9) + .5 * math.sin(2 * math.pi * t / .83)), 0); piv.keyframe_insert('rotation_euler', frame=f)
+for f in range(1, N + 1):
+    t = tps(f) / FPS; piv.rotation_euler = (0, math.radians(12.0 + 2.2 * math.sin(2 * math.pi * t / 1.9) + .5 * math.sin(2 * math.pi * t / .83)), 0); piv.keyframe_insert('rotation_euler', frame=f)
 BOXP = Vector((-W + .12, py - .1, pz + .32))
 
 # ------------------------------------------------------------------ mur du fond, porte, extincteur masqué
@@ -271,7 +278,7 @@ def at(t, k):
     return cr(Vector(g(i-1)[k]), Vector(g(i)[k]), Vector(g(i+1)[k]), Vector(g(i+2)[k]), *(g(i-1)[0] - (i == 0) * .1, g(i)[0], g(i+1)[0], g(i+2)[0] + (i + 2 >= len(P)) * .1), t)
 prev = None; cam.dof.use_dof = True; cam.dof.aperture_fstop = 4.0; cam.sensor_width = 24
 for f in range(1, N + 1):
-    t = (f - 1) / (N - 1); s = f / FPS; p = at(t, 1); q_ = at(t, 2)
+    t = min(1, (tps(f) - 1) / (NS - 1)); s = tps(f) / FPS; p = at(t, 1); q_ = at(t, 2)
     p = p + Vector((.007 * math.sin(s * 2.1) + .004 * math.sin(s * 4.7), 0, .008 * math.sin(s * 3.3) + .003 * math.sin(s * 7.1)))
     r = (q_ - p).to_track_quat('-Z', 'Y').to_euler('XYZ', prev) if prev else (q_ - p).to_track_quat('-Z', 'Y').to_euler('XYZ'); prev = r.copy()
     r.y += .002 * math.sin(s * 1.7); co.location, co.rotation_euler = p, r; cam.dof.focus_distance = max(2.2, (q_ - p).length)
