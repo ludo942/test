@@ -23,10 +23,17 @@ Un extincteur inaccessible.
 Apprenez à voir le danger avant l’accident.
 
 7
-00:00:15,100 --> 00:00:16,100
-Inspiratech.
+00:00:15,250 --> 00:00:17,150
+Avec la formation SST :
 
 8
-00:00:16,150 --> 00:00:18,500
-On vous forme, vous performez.
+00:00:17,200 --> 00:00:19,300
+sauveteur secouriste du travail.
 
+9
+00:00:19,350 --> 00:00:20,350
+Inspiratech.
+
+10
+00:00:20,400 --> 00:00:22,750
+On vous forme, vous performez.

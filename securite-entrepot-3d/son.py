@@ -3,13 +3,13 @@ import sys, os, subprocess, numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 from scipy.ndimage import uniform_filter1d, maximum_filter1d
 import soundfile as sf
-H = os.path.dirname(os.path.abspath(__file__)); SR = 48000; DUR = 19.0; n = int(SR * DUR); rng = np.random.default_rng(5)
+H = os.path.dirname(os.path.abspath(__file__)); SR = 48000; DUR = 23.25; n = int(SR * DUR); rng = np.random.default_rng(5)
 def flt(x, lo=None, hi=None, o=2):
     if lo: x = sosfilt(butter(o, lo, 'hp', fs=SR, output='sos'), x)
     if hi: x = sosfilt(butter(o, hi, 'lp', fs=SR, output='sos'), x)
     return x
 T = lambda d: np.arange(int(d * SR)) / SR
-S = lambda t: t + 2 if t >= 3.5 else t                    # 2 s sans voix ni musique après la question
+S = lambda t: t + 6.25 if t >= 13.04 else t + 2 if t >= 3.5 else t                    # 2 s sans voix ni musique après la question
 def add(b, x, t, g=1, pan=0):
     t = S(t); a = int(t * SR); m = min(len(x), n - a)
     if m > 0: b[a:a + m, 0] += x[:m] * g * np.cos((pan + 1) * np.pi / 4) * 1.41; b[a:a + m, 1] += x[:m] * g * np.sin((pan + 1) * np.pi / 4) * 1.41
@@ -36,7 +36,7 @@ for s, d, ms in ((0, 3.9, (45, 52, 60)), (3.5, 3.0, (41, 53, 60)), (5.7, 3.1, (4
 def basse(m): q = T(.42); return (np.sin(2 * np.pi * hz(m) * q) + .4 * np.sin(4 * np.pi * hz(m) * q)) * np.exp(-q / .13) * np.minimum(1, q / .004)
 B = .5
 for k in range(int(10 / B)): s = k * B; m = 33 if s < 3.5 else 29 if s < 6 else 31 if s < 8.4 else 28; add(mu, basse(m + 12), s, .16 if k % 2 == 0 else .09); add(mu, flt(rng.normal(size=int(.05 * SR)), 6000) * np.exp(-T(.05) / .012), s + B / 2, .025, .3)
-for s, d, ms in ((10.4, 3.3, (41, 53, 57, 60, 64)), (13.05, 3.95, (48, 55, 60, 64, 67))): add(mu, nappe(ms, d, 2400), s, .13)      # résolution
+for s, d, ms in ((10.4, 3.3, (41, 53, 57, 60, 64)), (12.75, 5.2, (43, 55, 59, 62, 67)), (13.05, 3.95, (48, 55, 60, 64, 67))): add(mu, nappe(ms, d, 2400), s, .13)      # résolution
 add(mu, choc(62, .8), 13.05, .5)
 for k, m in enumerate((72, 76, 79, 84)): add(mu, cloche(m, 2.6), 13.05 + k * .125, .10, (k - 1.5) * .25)
 ir = rng.normal(size=(int(1.9 * SR), 2)) * np.exp(-T(1.9) / .42)[:, None]; ir = np.stack([flt(ir[:, c], 200, 4200) for c in (0, 1)], 1); ir /= np.sqrt((ir ** 2).sum(0))
@@ -46,9 +46,11 @@ vo = np.zeros((n, 2)); act = np.zeros(n)
 def voix(k):
     r = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{H}/vo/{k}.mp3', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout; return np.frombuffer(r, np.float32).astype(float)
 def seg(x, a, b): y = x[int(a * SR):int(b * SR)].copy(); r = int(.02 * SR); y[:r] *= np.linspace(0, 1, r); y[-r:] *= np.linspace(1, 0, r); return y
-L1, L2, L3 = map(voix, ('L1', 'L2', 'L3'))
+L1, L2, L3, L4 = map(voix, ('L1', 'L2', 'L3', 'L4'))
 for x, s in ((L1, .4), (seg(L2, 0, 1.08), 3.72), (seg(L2, 1.25, 2.66), 6.15), (seg(L2, 2.82, len(L2) / SR), 8.45), (seg(L3, 0, 2.28), 10.85), (seg(L3, 2.40, 3.30), 13.10), (seg(L3, 3.36, len(L3) / SR), 14.15)):
     x = flt(x, 85); x = x / np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)) * .15; add(vo, x, s, .72); a = int(S(s) * SR); act[a:a + len(x)] = 1
+S = lambda t: t                                          # nom de la formation : calé directement sur le montage
+x = flt(L4, 85); x = x / np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)) * .15; add(vo, x, 15.25, .72); a = int(15.25 * SR); act[a:a + len(x)] = 1
 duck = uniform_filter1d(maximum_filter1d(act, int(.3 * SR)), int(.25 * SR))[:, None]
 out = dry + fx * (1 - .25 * duck) + mu * 1.05 * (1 - .5 * duck) + vo; f = np.minimum(1, (DUR - t) / .5) * np.minimum(1, t / .05); out *= f[:, None]
 sf.write(sys.argv[1], np.tanh(out * 1.1), SR, subtype='PCM_24'); print('crête', np.abs(out).max().round(2))

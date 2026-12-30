@@ -3,7 +3,7 @@ import sys, os, json, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 H_ = os.path.dirname(os.path.abspath(__file__)); BR = os.path.join(H_, '..', 'droit-travail-5-styles')
 R, RR, TR, OUT = sys.argv[1:5]; ST = [int(x) for x in sys.argv[6].split(',')] if len(sys.argv) > 6 else None
-W, H, FPS, N3, DUR = 1080, 1920, 24, int(open(f'{H_}/duree.txt').read()), 19.0; N = int(DUR * FPS); NB = '\u00a0'
+W, H, FPS, N3, DUR = 1080, 1920, 24, int(open(f'{H_}/duree.txt').read()), 23.25; N = int(DUR * FPS); NB = '\u00a0'
 T = json.load(open(TR)); GOLD = (242, 197, 42); INK = (24, 24, 26)
 _f = {}
 def F(sz, wg=600):
@@ -58,17 +58,23 @@ def frame(i):
     x = x + rng.normal(0, .011, (H, W, 1)).astype(np.float32); im = Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8))
     if e == 0: markers(im, t, n)
     c = 1 - ease((t - 9.9) / .4); paste(im, RINGS, W / 2 - 48, 118, .92 * c * ease((t + .2) / .4))
-    a = fade(t0, .25, 3.45); text(im, 'Trois risques se cachent\ndans cet entrepôt.', 316, F(66, 700), a, 22 * (1 - ease((t - .25) / .5)))
+    a = c * ease((t0 + .1) / .4)                                                 # sujet annoncé dès le début
+    if a > .01:
+        f1, f2 = F(34, 800), F(34, 500); s1, s2 = 'Formation SST', f'Sauveteur secouriste du travail'; w1 = f1.getlength(s1); pw = int(w1 + 28 + f2.getlength(s2)) + 72; pl = Image.new('RGBA', (pw, 72)); d = ImageDraw.Draw(pl)
+        d.rounded_rectangle((0, 0, pw - 1, 71), 36, fill=(*INK, 215)); d.text((36, 36), s1, font=f1, fill=(*GOLD, 255), anchor='lm'); d.text((64 + w1, 36), s2, font=f2, fill=(255, 255, 255, 255), anchor='lm'); paste(im, pl, (W - pw) / 2, 204, a)
+    a = fade(t0, .25, 3.45); text(im, 'Trois risques se cachent\ndans cet entrepôt.', 352, F(66, 700), a, 22 * (1 - ease((t - .25) / .5)))
     a = fade(t0, 2.2, 5.25); dy = 22 * (1 - ease((t - 2.2) / .5))
     if a > .01:                                                                 # cartouche sombre : lisible sur le mur clair
-        pw = int(F(66, 700).getlength(f'Les voyez-vous{NB}?')) + 90; pl = Image.new('RGBA', (pw * 2, 232)); ImageDraw.Draw(pl).rounded_rectangle((0, 0, pw * 2 - 1, 231), 116, fill=(*INK, 225)); paste(im, pl.resize((pw, 116), Image.LANCZOS), (W - pw) / 2, 456 + dy, a)
-    text(im, f'Les voyez-vous{NB}?', 512, F(66, 700), a, 22 * (1 - ease((t - 2.2) / .5)), GOLD)
+        pw = int(F(66, 700).getlength(f'Les voyez-vous{NB}?')) + 90; pl = Image.new('RGBA', (pw * 2, 232)); ImageDraw.Draw(pl).rounded_rectangle((0, 0, pw * 2 - 1, 231), 116, fill=(*INK, 225)); paste(im, pl.resize((pw, 116), Image.LANCZOS), (W - pw) / 2, 500 + dy, a)
+    text(im, f'Les voyez-vous{NB}?', 556, F(66, 700), a, 22 * (1 - ease((t - 2.2) / .5)), GOLD)
     up = lambda t0: 26 * (1 - ease((t - t0) / .6))
-    text(im, 'Apprenez à voir le danger\navant l’accident.', 560, F(66, 700), ease((t - 10.75) / .5), up(10.75))
-    a = ease((t - 13.05) / .6)
-    if a > .01: paste(im, LOGO, (W - 760) / 2, 830 + up(13.05), a)
-    text(im, f'«{NB}On vous forme, vous performez.{NB}»', 1178, F(46, 600), ease((t - 14.1) / .5), up(14.1))
-    a = ease((t - 14.9) / .5); text(im, 'Formations sécurité et prévention des risques', 1330, F(35, 500), a, up(14.9)); text(im, f'Certifié Qualiopi · Finançable via votre OPCO', 1386, F(35, 500), a, up(14.9)); text(im, 'inspiratech.fr', 1462, F(42, 700), a, up(14.9), GOLD)
+    text(im, 'Apprenez à voir le danger\navant l’accident.', 470, F(66, 700), ease((t - 10.75) / .5), up(10.75))
+    a = ease((t - 13.3) / .5); text(im, 'Formation SST', 700, F(84, 800), a, up(13.3), GOLD)
+    a = ease((t - 14.9) / .5); text(im, 'Sauveteur secouriste du travail', 790, F(50, 700), a, up(14.9)); text(im, f'2{NB}jours · Ouverte à tous les salariés', 858, F(37, 500), a, up(14.9))
+    a = ease((t - 17.3) / .6)
+    if a > .01: paste(im, LOGO, (W - 760) / 2, 950 + up(17.3), a)
+    text(im, f'«{NB}On vous forme, vous performez.{NB}»', 1298, F(46, 600), ease((t - 18.35) / .5), up(18.35))
+    a = ease((t - 19.1) / .5); text(im, 'Certifié Qualiopi · Finançable via votre OPCO', 1410, F(35, 500), a, up(19.1)); text(im, 'inspiratech.fr', 1486, F(42, 700), a, up(19.1), GOLD)
     return im
 if ST:
     os.makedirs(OUT, exist_ok=True)
