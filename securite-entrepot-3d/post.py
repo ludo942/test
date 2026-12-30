@@ -59,7 +59,10 @@ def frame(i):
     if e == 0: markers(im, t, n)
     c = 1 - ease((t - 9.9) / .4); paste(im, RINGS, W / 2 - 48, 118, .92 * c * ease((t + .2) / .4))
     a = fade(t, .25, 3.35); text(im, 'Trois risques se cachent\ndans cet entrepôt.', 316, F(66, 700), a, 22 * (1 - ease((t - .25) / .5)))
-    a = fade(t, 2.2, 3.35); text(im, f'Les voyez-vous{NB}?', 512, F(66, 700), a, 22 * (1 - ease((t - 2.2) / .5)), GOLD)
+    a = fade(t, 2.2, 3.35); dy = 22 * (1 - ease((t - 2.2) / .5))
+    if a > .01:                                                                 # cartouche sombre : lisible sur le mur clair
+        pw = int(F(66, 700).getlength(f'Les voyez-vous{NB}?')) + 90; pl = Image.new('RGBA', (pw * 2, 232)); ImageDraw.Draw(pl).rounded_rectangle((0, 0, pw * 2 - 1, 231), 116, fill=(*INK, 225)); paste(im, pl.resize((pw, 116), Image.LANCZOS), (W - pw) / 2, 456 + dy, a)
+    text(im, f'Les voyez-vous{NB}?', 512, F(66, 700), a, 22 * (1 - ease((t - 2.2) / .5)), GOLD)
     up = lambda t0: 26 * (1 - ease((t - t0) / .6))
     text(im, 'Apprenez à voir le danger\navant l’accident.', 560, F(66, 700), ease((t - 10.75) / .5), up(10.75))
     a = ease((t - 13.05) / .6)
@@ -71,6 +74,6 @@ if ST:
     os.makedirs(OUT, exist_ok=True)
     for i in ST: frame(i).save(f'{OUT}/s{i:04d}.png')
 else:
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', OUT], stdin=subprocess.PIPE)
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', OUT], stdin=subprocess.PIPE)
     for i in range(N): p.stdin.write(frame(i).tobytes())
     p.stdin.close(); assert p.wait() == 0
