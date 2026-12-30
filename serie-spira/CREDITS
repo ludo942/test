@@ -1,0 +1,5 @@
+Plans vidéo : Wan 3.0 via Higgsfield (720p). Personnages Julie, Karim, Sophie, Paul : Seedream 5.5 ; bureau : Nano Banana 3 ; Spira : fiche personnage existante du compte.
+Voix : ElevenLabs, voix « Spira » du compte (eleven_v4). Musique : synthétisée en code (montage.py) ; bruitages : son natif des plans Wan.
+Police : Montserrat (SIL OFL 1.1). Logo : ../droit-travail-5-styles/brand.
+Durées, publics et contenus cités d’après inspiratech.fr/formations (ia-generative-rs6776, ssct-elus-cse, management-equipe, menaces-ia-deepfakes-fraude), relevés le 30 décembre 2026.
+Refaire un film : python montage.py ia plans/ia ia.mp4
