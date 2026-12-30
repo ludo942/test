@@ -32,7 +32,7 @@ def text(im, s, y, f, a=1, dy=0, fill=(255, 255, 255), cx=W // 2):
     al = lay.getchannel('A'); sh = al.filter(ImageFilter.GaussianBlur(14)).point(lambda v: min(255, int(v * 1.1)))
     im.paste((8, 9, 12), (0, 6), sh.point(lambda v: int(v * .72 * a))); im.paste(lay.convert('RGB'), (0, 0), al.point(lambda v: int(v * a)))
 def paste(im, m, x, y, a=1): im.paste(m.convert('RGB'), (int(x), int(y)), m.getchannel('A').point(lambda v: int(v * a)))
-MARK = [(0, 3.62, 5.45, 1.0, .56, -.10, 'Sol mouillé'), (1, 6.10, 7.75, .58, 1, 0, 'Carton en équilibre'), (2, 8.45, 10.1, .40, 1, .22, 'Extincteur inaccessible')]
+MARK = [(0, 3.62, 5.45, 1.02, .60, -.24, 'Sol mouillé'), (1, 6.10, 7.75, .58, 1, 0, 'Carton en équilibre'), (2, 8.45, 10.1, .40, 1, .22, 'Extincteur inaccessible')]
 def markers(im, t, n):
     for i, a, b, rad, flat, up, lab in MARK:
         v = fade(t, a, b, .25)
