@@ -3,6 +3,7 @@ import { MODES, DIFFICULTY, CALLSIGNS, waveSize, waveCap } from './modes.js';
 import { createScoring } from './scoring.js';
 import { createStreaks } from './streaks.js';
 import { createZone, createCrate } from './props.js';
+import { createRoster } from './roster.js';
 import { WEAPONS } from '../weapons/defs.js';
 import { makeRng } from '../core/rng.js';
 import { t, className } from '../ui/strings.js';
@@ -15,7 +16,7 @@ export async function createMatch(ctx) {
   const m = { state: 'menu', mode: 'holdout', phase: 'live', difficulty: DIFFICULTY[1], score: 0, kills: 0, deaths: 0, wave: 0, waves: rules.waves, you: 0, them: 0, limit: 0, timeLeft: 0, lives: 3, maxLives: 3, streak: 0, bestStreak: 0, shots: 0, hits: 0, headshots: 0, respawnAt: 0, prompt: null, zone: null, zones: findZones(), reconUntil: -1, reconAt: 0,
     names: { you: () => t('feed.you') }, get accuracy() { return m.shots ? Math.min(1, m.hits / m.shots) : 0; }, get hostilesLeft() { return pending + enemies.alive.length; }, get streaks() { return streaks.list; }, get medals() { return scoring.medals; } };
   const scoring = createScoring(ctx, m), streaks = createStreaks(ctx, m), ring = createZone(ctx, MODES[2].radius), crate = m.crate = createCrate(ctx), zone = { position: new THREE.Vector3(), radius: MODES[2].radius, state: 'open', left: 60 };
-  scoring.reset();
+  scoring.reset(); const roster = createRoster(); let warnedHeavy = -99;
   const banner = (key, v, o = {}) => events.emit('match:banner', { title: t(`b.${key}`, v), sub: o.sub === false ? '' : t(o.sub || `b.${key}.s`, v), ...o });
 
   // Five open patches of deck, spread out, each with room to fight in.
@@ -33,7 +34,7 @@ export async function createMatch(ctx) {
   // On foot in the mission: thumbs aim slower than a mouse, and every fall in the same place makes the hostiles there a little less sharp.
   const ease = () => (m.mode !== 'mission' ? 1 : (ctx.settings.touchInit ? .8 : 1) * Math.max(.55, 1 - .12 * falls));
   function spawn() {
-    const e = enemies.spawn(spawnPoint(m.zone?.position), { wave: m.wave || 1, difficulty: m.difficulty.id, ease: ease() }); if (!e) return null; const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
+    const e = enemies.spawn(spawnPoint(m.zone?.position), { kind: roster.next(m.mode === 'holdout' ? m.wave : 3, enemies.alive), wave: m.wave || 1, difficulty: m.difficulty.id, ease: ease() }); if (!e) return null; if (e.type === 'heavy' && ctx.time - warnedHeavy > 40) { warnedHeavy = ctx.time; events.emit('chase:say', { who: 'Sarcelle', key: 'heavy' }); } const k = m.difficulty.health * (m.mode === 'holdout' ? 1 + (m.wave - 1) * .03 : 1); e.health *= k; if (e.maxHealth) e.maxHealth *= k; e.callsign ||= CALLSIGNS[(ids++ * 7) % CALLSIGNS.length]; return e;
   }
   function resupply() { if (ctx.weapons.resupply) ctx.weapons.resupply(); else { for (const s of ctx.weapons.slots) { s.ammo = s.def.mag; s.reserve = s.def.reserve; } ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); } }
   function equip(o) {
@@ -45,11 +46,11 @@ export async function createMatch(ctx) {
 
   Object.assign(m, {
     start(o = {}) {
-      const s = ctx.settings; rules = o.mode === 'mission' ? MISSION : MODES.find((q) => q.id === (o.mode || s.mode)) || MODES[0]; m.mode = rules.id; zone.radius = MODES[2].radius; m.difficulty = DIFFICULTY.find((q) => q.id === (o.difficulty || s.difficulty)) || DIFFICULTY[1]; clear(); scoring.reset(); streaks.reset(); Object.assign(m, { state: 'playing', phase: 'live', wave: 0, waves: rules.waves || 0, you: 0, them: 0, limit: rules.limit || 0, timeLeft: rules.time || 0, lives: rules.lives ?? 0, maxLives: rules.lives ?? 0 });
+      const s = ctx.settings; rules = o.mode === 'mission' ? MISSION : MODES.find((q) => q.id === (o.mode || s.mode)) || MODES[0]; m.mode = rules.id; zone.radius = MODES[2].radius; m.difficulty = DIFFICULTY.find((q) => q.id === (o.difficulty || s.difficulty)) || DIFFICULTY[1]; clear(); scoring.reset(); streaks.reset(); roster.script([]); warnedHeavy = -99; Object.assign(m, { state: 'playing', phase: 'live', wave: 0, waves: rules.waves || 0, you: 0, them: 0, limit: rules.limit || 0, timeLeft: rules.time || 0, lives: rules.lives ?? 0, maxLives: rules.lives ?? 0 });
       startAt = ctx.time; warned = 0; equip({ primary: o.primary || s.primary, secondary: o.secondary || s.secondary }); events.emit('match:start', { mode: m.mode, difficulty: m.difficulty.id }); respawn();
       if (m.mode === 'mission') { m.phase = 'chase'; m.checkpoint = o.checkpoint || 0; if (ctx.level.mood === 'night') { ctx.chase.start(m.checkpoint); if (!m.checkpoint) events.emit('match:banner', { title: t('goal.chase'), sub: '', now: true, dur: 2.4 }); } else street('square'); } else if (m.mode === 'holdout') m.next(); else { if (m.mode === 'anchorage') { zoneIx = 0; placeZone(); } banner(m.mode, { n: m.limit }); for (let i = 0; i < 3; i++) spawn(); }
     },
-    next() { m.wave++; m.phase = 'live'; m.prompt = null; crate.hide(); took = 0; pending = waveSize(m.wave, m.difficulty); events.emit('match:banner', { title: t('b.wave', { n: m.wave }), sub: t('b.wave.s', { n: pending }), now: true, tone: 'hostile' }); for (let i = 0; i < 3 && pending; i++) { spawn(); pending--; } nextSpawn = ctx.time + 1.2; events.emit('match:wave', { wave: m.wave }); },
+    next() { m.wave++; roster.script(m.wave === 1 ? ['rifle', 'rifle', 'runner', 'breach'] : m.wave === 2 ? ['marks', 'runner', 'rifle', 'breach'] : m.wave === 3 ? ['rifle', 'runner', 'heavy', 'rifle'] : []); m.phase = 'live'; m.prompt = null; crate.hide(); took = 0; pending = waveSize(m.wave, m.difficulty); events.emit('match:banner', { title: t('b.wave', { n: m.wave }), sub: t('b.wave.s', { n: pending }), now: true, tone: 'hostile' }); for (let i = 0; i < 3 && pending; i++) { spawn(); pending--; } nextSpawn = ctx.time + 1.2; events.emit('match:wave', { wave: m.wave }); },
     end(result) {
       if (m.state !== 'playing') return; outcome = result; m.state = 'ended'; m.prompt = null; m.respawnAt = 0; endAt = ctx.time + .75; ctx.timeScale = .3; events.emit('match:banner', { title: t(m.mode === 'mission' ? 'end.mission' : `b.${result}`), sub: '', now: true, dur: 3, tone: result === 'win' ? 'friend' : 'hostile' }); events.emit('match:end', { result, mode: m.mode });
     },
@@ -74,7 +75,7 @@ export async function createMatch(ctx) {
   let goalLeft = 0, retryAt = null, falls = 0;
   const goal = (position, radius) => { zone.position.copy(position); zone.radius = radius; zone.state = 'open'; zone.left = 60; m.zone = zone; };
   function street(phase) {
-    if (m.phase !== phase) falls = 0; m.phase = phase; m.checkpoint = phase; ring.hide(); retryAt = { position: player.position.clone(), yaw: player.yaw }; goalLeft = 0; pending = phase === 'square' ? 6 : phase === 'arcades' ? 4 : 0; nextSpawn = ctx.time + (phase === 'square' ? 1.2 : 0);
+    if (m.phase !== phase) falls = 0; m.phase = phase; m.checkpoint = phase; roster.script({ square: ['rifle', 'rifle', 'runner', 'breach', 'marks', 'rifle'], arcades: ['breach', 'runner', 'rifle', 'breach'], hold: ['runner', 'rifle', 'heavy', 'rifle', 'marks', 'runner'] }[phase] || []); ring.hide(); retryAt = { position: player.position.clone(), yaw: player.yaw }; goalLeft = 0; pending = phase === 'square' ? 6 : phase === 'arcades' ? 4 : 0; nextSpawn = ctx.time + (phase === 'square' ? 1.2 : 0);
     if (phase === 'square') goal(m.zones[0], 9); else if (phase === 'arcades') goal(nav.closest(at(level.playerSpawns[0])) || at(level.playerSpawns[0]), 5); else { goal(m.zones[2 % m.zones.length], MODES[2].radius); goalLeft = 45; ring.place(zone.position); }
     events.emit('match:banner', { title: t(`goal.${phase}`), sub: '', now: true, dur: 2.2 }); events.emit('mission:goal', { phase });
   }

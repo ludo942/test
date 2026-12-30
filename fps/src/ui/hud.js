@@ -69,7 +69,7 @@ export function createHud(ctx, settings) {
 
   // --- game events
   const fired = new Map(), thrown = [], mineAt = new WeakMap(); let scan = 0;
-  events.on('enemy:hit', (e) => { if (!e.killed && e.enemy?.health > 0) hit(e.part === 'head' ? 'head' : 'norm'); });
+  events.on('enemy:hit', (e) => { if (!e.killed && e.enemy?.health > 0) hit(e.armor ? 'plate' : e.weak || e.part === 'head' ? 'head' : 'norm'); });
   events.on('match:kill', (e) => hit(e.part === 'head' ? 'kill head' : 'kill')); events.on('enemy:death', (e) => fired.delete(e.enemy));
   // Vehicles: white on the body, amber on glass, tyres and the engine, a heavy red cross when one is destroyed by the player.
   events.on('vehicle:hit', (e) => { if (!e.by || e.by === 'player') hit(e.critical ? 'head' : 'norm'); });

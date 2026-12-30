@@ -19,6 +19,7 @@ const CUSHION = .01;                                                   // hip po
 const GUN = new THREE.Vector3(.40, 0, 1.95), TRADE = .85;                // where the player kneels behind the machine gun (height as on his own seat), s to change places
 export const SPEED = 27.5, BURST = { rifle: [4, 6, .095, 6], breach: [2, 3, .3, 9], marks: [1, 2, .5, 13] };
 // Each beat: who comes, how many at once (against the share of the beat already driven), least time between arrivals.
+const WARN = 1.1, SCHOOL = 2;                                              // seconds of flashing headlamps before a car rams; arrivals that open each beat in the written order, the rest are drawn
 const PLAN = [
   { list: ['sedan', 'hatch', 'sedan', 'hatch', 'sedan', 'hatch'], want: (k) => k < .2 ? 1 : k < .55 ? 2 : 3, every: 3.6 },
   { list: ['moto', 'moto', 'hatch', 'moto', 'moto', 'sedan', 'moto', 'moto'], want: (k) => k < .12 ? 2 : k < .6 ? 3 : 4, every: 2.6 },
@@ -27,7 +28,7 @@ const PLAN = [
 
 export async function loadChaseModels(ctx) { const [cars, mate, hold] = await Promise.all([loadVehicles(ctx, [...Object.keys(KINDS), 'street']), loadMate(ctx), loadHold(ctx)]); return Object.assign(cars, { mate, hold }); }
 export function createChase(ctx) {
-  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], hidden = new Set(), tokens = 0, bossDone = false, tick = 0;
+  const { events, player, lighting } = ctx, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = new V3(), B = new V3(), C = new V3(), D = new V3(), ONE = new V3(1, 1, 1); let K = null, road = null, cars = null, body = null, rhythm = null, sound = null, fade = 0, beat = 0, nextAt = 0, cursor = 0, laneT = 0, stopT = 0, marks = [], fresh = [], hidden = new Set(), tokens = 0, bossDone = false, tick = 0, flankN = 0, lastKinds = [];
   const own = {}, mate = createMate(ctx); let intro = 9, lastSay = -9, cue = 0, safe = 0, freeAt = 0, bump = null, crashed = false, limp = 0, post = 0;
   const van = { s: START, x: 1.8, v: SPEED, vx: 0, L: VAN.L, W: VAN.W, yaw: 0, roll: 0, wr: 0, pitch: 0, wp: 0, heave: 0, wh: 0, lane: 1.8, jolt: 0, pos: new V3(), quat: new THREE.Quaternion(), vel: new V3(), mat: new THREE.Matrix4(),
     // a pursuer hit us: rel is the closing speed, q the side it came from
@@ -78,7 +79,8 @@ export function createChase(ctx) {
 
   function arrive(kind, gap, lane) {
     const spec = KINDS[kind], c = cars.spawn(kind, van.s - gap, lane ?? rnd(-5.6, 5.6), van, { v: van.v + (gap > 40 ? 9 : 0) }); c.home = c.gap = kind === 'moto' ? rnd(9, 15) : spec.boss ? 15 : rnd(12, 19); c.laneAt = rnd(1.5, 4); if (lane == null) c.lane = c.x; if (kind !== 'moto') driver(c);
-    for (const [pose, at, type] of spec.crew) {
+    const set = [spec.crew, ...(spec.crews || [])]; c.side = ++flankN & 1 ? 1 : -1; if (kind === 'moto' && lane == null) c.lane = clamp(van.x + c.side * rnd(2.2, 4.6), -6, 6);
+    for (const [pose, at, type] of cars.stats.spawned < 3 ? spec.crew : set[Math.floor(Math.random() * set.length)]) {
       const [x, y, z] = spec.seats[at], e = ctx.enemies.createSoldier({ kind: type, seat: pose, anchor: c.anchor, position: [x, y - CUSHION, z] }), hurt = e.damage, rider = pose === 'rider'; e.health = e.maxHealth = rider ? 70 : spec.boss ? 130 : 80; e.callsign ||= CALL[(e.id * 5) % CALL.length]; e.vehicle = c; e.garb = kind === 'moto' ? 'rider' : 'crew'; if (e.rig.seat.roll) { const q = e.rig.seat, o = OUT[spec.boss ? 1 : 0]; e.rig.seat = { ...q, hip: [q.hip[0] + Math.sign(q.hip[0]) * o[0], q.hip[1] + o[1], q.hip[2]], roll: q.roll * o[2] }; }
       const m = { e, c, rider, tall: kind === 'moto' ? .72 : .78, aim: new V3(), position: e.position, alive: true, cool: rnd(.6, 1.6) + (cars.stats.spawned === 1 ? 0 : .8), left: 0, next: 0, wind: 0, kill() { if (e.alive) { if (c.v > 6 || c.blown) e.eject(B.copy(c.vel).add(C.set(rnd(-2, 2), rnd(2, 4), 0))); else hurt(1e4, { part: 'torso', point: e.position, direction: A.copy(c.vel).normalize().clone(), kind: 'crash', weapon: ctx.weapons.current.def }); } after(); } };
       const after = () => { if (e.alive) return; m.alive = false; if (m.held) { m.held = false; tokens--; } if (rider) cars.lose(c, 'rider'); };
@@ -102,11 +104,14 @@ export function createChase(ctx) {
     e.damage = (n, h) => { if (h?.kind === 'explosion') return; if (out || c.driver <= 0) return; c.by = 'bullet'; c.byAt = ctx.time; cars.damage(c, zone, n, { ...h, pane: -1, surface: 'flesh', kind: 'flesh' }); };
   }
 
+  // After its first arrivals a beat draws from its own list, never the same sort three times running; motorbikes come in pairs, one for each flank.
+  const halfPair = () => lastKinds.at(-1) === 'moto' && lastKinds.at(-2) !== 'moto';
+  function draw(plan) { let k = plan.list[cursor % plan.list.length]; if (cursor >= SCHOOL) { if (halfPair()) k = 'moto'; else { const l = plan.list.filter((q) => q !== 'suv' && !(lastKinds.length > 1 && lastKinds.at(-1) === q && lastKinds.at(-2) === q)); k = l[Math.floor(Math.random() * l.length)] || k; } } lastKinds.push(k); if (lastKinds.length > 2) lastKinds.shift(); return k; }
   function director(dt) {
     if (api.hold) return;
     while (beat < 2 && van.s >= BEATS[beat + 1]) { beat++; api.beat = beat; cursor = 0; nextAt = Math.min(nextAt, .5); ctx.weapons.grenades = Math.max(ctx.weapons.grenades, 2); player.health = Math.min(player.maxHealth, player.health + 40); events.emit('chase:beat', { beat }); }
     const heat = clamp((fresh.filter((q) => ctx.time - q < 9).length - 1) / 2, 0, 1) * (beat ? 1 : .5), plan = PLAN[beat], k = (van.s - BEATS[beat]) / (BEATS[beat + 1] - BEATS[beat]); let live = 0, boss = 0; for (const c of cars.list) if (c.motion === 'drive' && c.mode !== 'flee') { if (c.spec.boss) boss++; else live++; } nextAt -= dt;
-    if (nextAt <= 0 && k < (beat === 2 ? .92 : .98) && live < plan.want(k) + Math.floor(heat) && cars.list.length < 12) { const kind = plan.list[cursor % plan.list.length], again = beat === 2 && kind === 'suv' && cursor > 0; cursor++; if (!again) { arrive(kind, live > 1 || boss && live ? rnd(62, 80) : rnd(44, 52)); nextAt = kind === 'moto' && plan.list[cursor % plan.list.length] === 'moto' ? .7 : plan.every * (1 - .5 * heat); } }
+    if (nextAt <= 0 && k < (beat === 2 ? .92 : .98) && live < plan.want(k) + Math.floor(heat) && cars.list.length < 12) { const kind = draw(plan), again = beat === 2 && kind === 'suv' && cursor > 0; cursor++; if (!again) { arrive(kind, live > 1 || boss && live ? rnd(62, 80) : rnd(44, 52)); nextAt = halfPair() ? .7 : plan.every * (1 - .5 * heat); } }
     if (van.s > BEATS[3] - 70 && van.s < STOP - 110 && live < 2 && nextAt <= 0) { arrive('moto', rnd(40, 52), rnd(2, 5)); nextAt = 1.1; }
     if (live === 0 && !boss) nextAt = Math.min(nextAt, .35);
     for (const c of cars.list) {
@@ -114,9 +119,11 @@ export function createChase(ctx) {
       if (c.kind === 'moto' && van.s > BEATS[3] - 200) { if (van.s > STOP - 42) { cars.lose(c, 'gore'); continue; } c.lane = clamp(c.lane, 1.6, 5.2); }
       else if (van.s > BEATS[3] - 40) { if (c.mode !== 'gore') { c.mode = 'gore'; c.lane = -6.5; } if (c.s > BEATS[3] - 30 || c.modeT > 3.5) cars.lose(c, 'gore'); continue; }
       if (c.mode === 'chase') {
-        if (c.laneAt < 0) { c.laneAt = rnd(2.6, 5.2) * (c.kind === 'moto' ? .7 : 1); c.lane = clamp(c.lane + rnd(-3.4, 3.4), -6, 6); if (Math.abs(c.lane - van.x) > 6.4) c.lane = van.x + rnd(-4, 4); c.gap = clamp(c.home + rnd(-3, 4), 8.5, 24); }
-        if (!alive && !c.spec.boss) { c.mode = c.modeT > 3 && Math.random() < .55 ? 'ram' : 'flee'; c.modeT = 0; } else if (c.spec.boss && c.modeT > 6.5 || c.kind === 'sedan' && c.modeT > 11 && Math.random() < dt * .12) { c.mode = 'ram'; c.modeT = 0; }
-      } else if (c.mode === 'ram') { c.lane = clamp(van.x, -6, 6); c.gap = van.L / 2 + c.spec.L / 2 - .3; if (c.modeT > 6) { c.mode = alive || c.spec.boss ? 'chase' : 'flee'; c.modeT = 0; c.gap = c.home; } }
+        if (c.laneAt < 0) { c.laneAt = rnd(2.6, 5.2) * (c.kind === 'moto' ? .7 : 1); c.lane = c.kind === 'moto' ? clamp(van.x + c.side * rnd(1.8, 4.8), -6, 6) : clamp(c.lane + rnd(-3.4, 3.4), -6, 6); if (Math.abs(c.lane - van.x) > 6.4) c.lane = van.x + rnd(-4, 4); c.gap = clamp(c.home + rnd(-3, 4), 8.5, 24); }
+        if (!alive && !c.spec.boss) { c.mode = c.modeT > 3 && Math.random() < .55 ? 'warn' : 'flee'; c.modeT = 0; } else if (c.spec.boss && c.modeT > 6.5 || c.kind === 'sedan' && c.modeT > 11 && Math.random() < dt * .12) { c.mode = 'warn'; c.modeT = 0; }
+        if (c.mode === 'warn') say('ram', 5);
+      } else if (c.mode === 'warn') { c.lane = clamp(van.x, -6, 6); c.gap = 9.5; if (c.modeT > WARN) { c.mode = 'ram'; c.modeT = 0; } }
+       else if (c.mode === 'ram') { c.lane = clamp(van.x, -6, 6); c.gap = van.L / 2 + c.spec.L / 2 - .3; if (c.modeT > 6) { c.mode = alive || c.spec.boss ? 'chase' : 'flee'; c.modeT = 0; c.gap = c.home; } }
     }
   }
 

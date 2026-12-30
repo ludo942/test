@@ -5,6 +5,8 @@ import { Rig, SEATS, prepare, clamp, ss } from './rig.js';
 import { Ragdoll, boneOwners, bulk } from './ragdoll.js';
 import { Brain, Squad, KINDS } from './brain.js';
 import { buildCover } from './cover.js';
+import { buildArmour } from './armour.js';
+import { createAim } from './aim.js';
 // jacket and trouser dyes: men of one kind share maps, not wardrobes
 const DYE = [[1, 1, 1], [1.16, 1.04, .9], [.88, .93, 1.07], [1.26, 1.25, 1.22], [.96, 1, .9], [.8, .78, .78]], DYE2 = [[1, 1, 1], [1.32, 1.22, 1.06], [.82, .84, .9], [1.08, 1.1, 1]];
 const DIFF = { recruit: { id: 'recruit', aim: .7, react: 1.4 }, regular: { id: 'regular', aim: 1, react: 1 }, hardened: { id: 'hardened', aim: 1.25, react: .8 }, blacktide: { id: 'blacktide', aim: 1.5, react: .6 } };
@@ -25,7 +27,11 @@ export async function createEnemies(ctx) {
     m.onAfterRender = () => { uni.value = 1; uDye.value.set(1, 1, 1); uDye2.value.set(1, 1, 1); };   // other modules draw with copies of this material m.onBeforeShadow = (...a) => { THREE.Object3D.prototype.onBeforeShadow.apply(m, a); use(SHADOW[ctx.settings.quality] || 2); };
     return { rig, root, mesh: m };
   }
-  function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); scene.remove(e.mesh); if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, mesh: e.mesh }); }
+  // plates over the heavy: made once, one mesh per man alive, sharing his skeleton
+  let plates = null; const racks = [];
+  function dress(e) { plates ||= buildArmour(models.rifle.bones); const m = racks.pop() || new THREE.SkinnedMesh(plates.geometry, plates.material); m.name = 'armour'; m.bindMode = 'detached'; m.bind(e.rig.skeleton, I4); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.boundingSphere = e.mesh.boundingSphere; m.castShadow = ctx.settings.quality !== 'low'; m.receiveShadow = true; m.visible = true; e.plates = m; scene.add(m); }
+  const aims = createAim(ctx);
+  function drop(e) { e.doll?.free(); e.doll = null; scene.remove(e.root); scene.remove(e.mesh); if (e.plates) { scene.remove(e.plates); racks.push(e.plates); e.plates = null; } if (e.brain?.cov) e.brain.cov.owner = null; pool[e.kind].push({ rig: e.rig, root: e.root, mesh: e.mesh }); }
   function newSquad() { cover ||= buildCover(ctx); squad = new Squad(ctx, cover); for (const c of cover) { c.owner = null; c.bad = 0; } }
   const base = new THREE.Matrix4(), inv = new THREE.Matrix4(), local = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   // vehicle crews: see "Seated soldiers" in ARCHITECTURE.md
@@ -35,8 +41,8 @@ export async function createEnemies(ctx) {
     e.aimAt = (p) => { if (p) (e.target ||= new THREE.Vector3()).copy(p); e.aiming = !!p; return e; };
     e.steer = (x) => { r.steer += (clamp(x, -1, 1) - r.steer) * .2; };
     // one shot at `end` (default: where the rifle points). hit: true also wounds the player. Returns false while the rifle is not up.
-    e.fire = (end, hit = false, dmg) => { if (!e.alive || r.seat?.hands || r.aim < .8 || r.reload >= 0) return false; const k = KINDS[e.kind], origin = r.point('muzzle', new THREE.Vector3()), to = end ? end.clone() : origin.clone().addScaledVector(r.forward(C), 90); r.recoil(e.kind === 'rifle' ? 1 : 2.1); events.emit('enemy:fire', { enemy: e, origin, muzzle: origin, end: to, hit, weapon: k.weapon, direction: to.clone().sub(origin).normalize() }); if (hit) player.damage(dmg ?? k.dmg, origin); return true; };
-    e.reload = () => { if (r.reload < 0) { r.reload = 0; events.emit('enemy:reload', { enemy: e, duration: KINDS[e.kind].reload }); } };
+    e.fire = (end, hit = false, dmg) => { if (!e.alive || r.seat?.hands || r.aim < .8 || r.reload >= 0) return false; const k = KINDS[e.type], origin = r.point('muzzle', new THREE.Vector3()), to = end ? end.clone() : origin.clone().addScaledVector(r.forward(C), 90); r.recoil(e.kind === 'rifle' ? 1 : 2.1); events.emit('enemy:fire', { enemy: e, origin, muzzle: origin, end: to, hit, weapon: k.weapon, direction: to.clone().sub(origin).normalize() }); if (hit) player.damage(dmg ?? k.dmg, origin); return true; };
+    e.reload = () => { if (r.reload < 0) { r.reload = 0; events.emit('enemy:reload', { enemy: e, duration: KINDS[e.type].reload }); } };
     e.eject = (v) => { if (e.doll) return; e.damage(1e9, { part: 'torso', ragdoll: true, velocity: v }); if (!e.doll) fall(e, null, v); };
     e.remove = () => { const i = list.indexOf(e); if (i >= 0) { drop(e); list.splice(i, 1); } };
     e.dismount = (pos, yaw = e.yaw) => { r.seat = null; r.gun = 1; r.bq = r.bp = undefined; e.seat = null; e.anchor = null; e.aiming = false; e.position.copy(pos); r.vel.set(0, 0, 0); r.place(e.position, yaw); r.steer = 0; e.homeYaw = yaw; e.frozen = e.posed = false; if (!squad) { newSquad(); squad.diff = e.diff; } e.brain ||= new Brain(ctx, squad, e, e.diff); e.brain.last.copy(e.position); squad.report(player.position, false, 4); return e; };
@@ -46,25 +52,25 @@ export async function createEnemies(ctx) {
   function ride(e, dt) {
     const r = e.rig, a = e.anchor; if (a) { a.updateWorldMatrix(true, false); base.copy(a.matrixWorld).multiply(e.offset); r.setBase(base); } else if (!r.bq) r.setBase(base.copy(e.offset).setPosition(e.position));
     if (e.last && dt > 0) A.subVectors(r.bp, e.last).divideScalar(dt), A.lengthSq() < 1e4 && r.vel.lerp(A, Math.min(1, dt * 8)); (e.last ||= new THREE.Vector3()).copy(r.bp); e.position.copy(r.bp); e.position.y -= .72; A.set(0, 0, -1).applyQuaternion(r.bq); e.yaw = Math.atan2(-A.x, -A.z);
-    const k = 1 - Math.exp(-7 * dt), aim = e.alive && e.aiming && !r.seat.hands; r.aim += ((aim ? 1 : 0) - r.aim) * k; if (!e.alive) r.slump += (1 - r.slump) * (1 - Math.exp(-6 * dt)); if (r.reload >= 0 && (r.reload += dt / KINDS[e.kind].reload) >= 1) r.reload = -1;
+    const k = 1 - Math.exp(-7 * dt), aim = e.alive && e.aiming && !r.seat.hands; r.aim += ((aim ? 1 : 0) - r.aim) * k; if (!e.alive) r.slump += (1 - r.slump) * (1 - Math.exp(-6 * dt)); if (r.reload >= 0 && (r.reload += dt / KINDS[e.type].reload) >= 1) r.reload = -1;
     let y = r.steer * .25, p = 0; if (e.target && e.aiming) { inv.compose(r.bp, r.bq, N.set(1, 1, 1)).invert(); A.copy(e.target).applyMatrix4(inv); A.y -= .55; y = Math.atan2(-A.x, -A.z); p = Math.atan2(A.y, Math.hypot(A.x, A.z)); } if (r.seat.hands) { y = clamp(y, -.9, .9); p = clamp(p, -.2, .2); }
     r.aimYaw = Math.atan2(Math.sin(r.aimYaw), Math.cos(r.aimYaw)); y = clamp(y, -2.5, 2.5); r.aimYaw += (y - r.aimYaw) * (1 - Math.exp(-11 * dt)); r.aimPitch += (clamp(p, -.7, .8) - r.aimPitch) * (1 - Math.exp(-11 * dt)); const v = B.copy(r.vel); r.vel.set(0, 0, 0); r.yaw = 0; r.update(dt || 1 / 60, null); r.vel.copy(v);
   }
   const api = { list, models, usesDifficulty: false, difficulty: DIFF.regular, get alive() { return list.filter((e) => e.alive); }, get squad() { return squad; }, get cover() { return (cover ||= buildCover(ctx)); },
-    // opts: { frozen, yaw, kind: 'rifle' | 'breach' | 'marks', difficulty, pose: { aim, crouch, carry, lean, velocity } }
+    // opts: { frozen, yaw, kind: 'rifle' | 'breach' | 'marks' | 'runner' | 'heavy', difficulty, pose: { aim, crouch, carry, lean, velocity } }
     spawn(pos, opts = {}) {
-      const n = ids++, w = opts.wave || ctx.match?.wave || 1, kind = models[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', base = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty, ease = opts.ease || 1, diff = ease === 1 ? base : { id: base.id, aim: base.aim * ease, react: base.react / ease }; if (!opts.rides) { if (!squad) newSquad(); squad.diff = diff; } const { rig, root, mesh } = body(kind);
-      root.position.copy(pos); root.userData.fade = 1; root.userData.dye = n; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; mesh.castShadow = true; scene.add(mesh);
-      const e = { id: ids, isEnemy: true, kind, root, rig, mesh, health: KINDS[kind].hp, maxHealth: KINDS[kind].hp, weapon: KINDS[kind].weapon, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
+      const n = ids++, w = opts.wave || ctx.match?.wave || 1, type = KINDS[opts.kind] ? opts.kind : n % 5 === 3 ? 'breach' : n % 7 === 5 && w > 1 || n % 7 === 6 ? 'marks' : 'rifle', kind = KINDS[type].body || type, base = typeof opts.difficulty === 'string' ? DIFF[opts.difficulty] : opts.difficulty?.aim ? opts.difficulty : api.difficulty, ease = opts.ease || 1, diff = ease === 1 ? base : { id: base.id, aim: base.aim * ease, react: base.react / ease }; if (!opts.rides) { if (!squad) newSquad(); squad.diff = diff; } const { rig, root, mesh } = body(kind);
+      root.position.copy(pos); root.userData.fade = 1; root.userData.dye = KINDS[type].dye ?? n; scene.add(root); const yaw = opts.yaw ?? Math.atan2(pos.x - player.position.x, pos.z - player.position.z); rig.place(pos, yaw); root.rotation.y = yaw; mesh.castShadow = true; scene.add(mesh);
+      const e = { id: ids, isEnemy: true, kind, type, root, rig, mesh, health: KINDS[type].hp, maxHealth: KINDS[type].hp, weapon: KINDS[type].weapon, plates: null, alive: true, position: root.position, yaw, homeYaw: yaw, frozen: !!opts.frozen, deadAt: 0, lod: 0, skip: 0, doll: null, brain: null, acc: 0, fallen: new THREE.Vector3(),
         eye(o) { return rig.local(rig.sh.ix.Head, 0, .09, -.11, o); }, muzzle(o = new THREE.Vector3()) { return rig.point('muzzle', o); },
         damage(amount, hit) {
-          if (!e.alive || !(amount > 0)) return; e.health -= amount; const dead = e.health <= 0; events.emit('enemy:hit', { enemy: e, amount, part: hit?.part, point: hit?.point, direction: hit?.direction, killed: dead });
-          if (!dead) { if (hit?.direction) rig.flinch(hit.part, hit.direction, clamp(amount / 34, .4, 1.6)); e.brain?.hurt(hit?.direction); return; }
+          if (!e.alive || !(amount > 0)) return; const pl = KINDS[type].plate; let armor = false, weak = false; if (pl && amount < 1e4) { const d = hit?.direction, blast = hit?.kind === 'explosion', f = d ? -Math.sin(rig.aimYaw) * d.x - Math.cos(rig.aimYaw) * d.z : -1; if (blast) amount *= pl.blast; else if (hit?.part === 'legs' || hit?.part === 'arms') amount *= pl.limb; else if (f > .3) { weak = hit?.part === 'torso'; amount *= weak ? pl.back : 1; } else { armor = true; amount *= pl.front; } } e.health -= amount; const dead = e.health <= 0; events.emit('enemy:hit', { enemy: e, amount, part: hit?.part, point: hit?.point, direction: hit?.direction, killed: dead, armor, weak });
+          if (!dead) { if (hit?.direction) rig.flinch(hit.part, hit.direction, clamp(amount / 34, pl ? .12 : .4, pl ? .5 : 1.6)); e.brain?.hurt(hit?.direction); return; }
           e.alive = false; e.deadAt = ctx.time; { let n = 0, old = null; for (const o of list) if (!o.alive && !o.rig.seat && ctx.time - o.deadAt < 11) { n++; if (!old || o.deadAt < old.deadAt) old = o; } if (n > 6) old.deadAt = ctx.time - 11; } if (e.brain?.cov) e.brain.cov.owner = null; squad?.release(e.brain); if (rig.toss > 0 && rig.toss < .5) toss(e, true); if (rig.seat && !rig.seat.falls && !hit?.ragdoll) { rig.toss = rig.reload = -1; } else fall(e, hit, hit?.velocity); for (const b of squad?.members || []) if (b !== e.brain && b.e.alive && !b.e.frozen && b.e.position.distanceTo(e.position) < 14) { b.aware = 1; if (hit?.direction) squad.report(player.position, false, 4); }
           events.emit('enemy:death', { enemy: e, part: hit?.part, point: hit?.point, direction: hit?.direction, weapon: hit?.weapon, kind: hit?.kind });
         } };
       if (opts.pose) { const p = opts.pose; Object.assign(rig, { aim: p.aim ?? 0, crouch: p.crouch ?? 0, tuck: p.tuck ?? 0, carry: p.carry ?? 0, lean: p.lean ?? 0 }); if (p.velocity) rig.vel.copy(p.velocity); if (p.reload != null) rig.reload = p.reload; if (p.aimYaw != null) rig.aimYaw = p.aimYaw; e.posed = true; } else if (e.frozen) rig.aim = .0;
-      e.diff = diff; seated(e); if (opts.rides) { list.push(e); return e; }
+      e.diff = diff; if (KINDS[type].plate) dress(e); seated(e); if (opts.rides) { list.push(e); return e; }
       e.brain = new Brain(ctx, squad, e, diff); if (!e.frozen && ctx.time - squad.knownAt > 20) squad.report(player.position, false, 9); list.push(e); rig.update(1 / 60, ground); return e;
     },
     // one soldier for a vehicle: { kind, seat, anchor: Object3D, position: [x,y,z] | Vector3, yaw, difficulty }
@@ -85,7 +91,7 @@ export async function createEnemies(ctx) {
         const e = list[i], r = e.rig, dist = cam.distanceTo(e.position) / zoom; sph.center.copy(e.alive ? e.position : r.P[0]); if (e.alive) sph.center.y += .95; sph.radius = 1.5; const seen = frustum.intersectsSphere(sph), rank = nearer(e), mesh = e.mesh; let l = 0; while (dist > lim[l][1] - (e.lod > l ? .8 : 0) || l === 0 && rank > near) l++; e.lod = l; mesh.userData.lod = lim[l][0]; mesh.boundingSphere.center.copy(sph.center);
         if (r.seat) { ride(e, dt); continue; }            // riding, or slumped in the seat until the vehicle goes
         if (!e.alive) {
-          const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) e.mesh.castShadow = false; if (age > 13) { drop(e); list.splice(i, 1); } continue;
+          const age = ctx.time - e.deadAt; if (e.doll) e.doll.update(dt); e.position.copy(r.P[0]).setY(Math.min(e.position.y, r.P[0].y)); const f = 1 - ss(11, 13, age); e.root.userData.fade = f; if (f < .5) { e.mesh.castShadow = false; if (e.plates) e.plates.visible = false; } if (age > 13) { drop(e); list.splice(i, 1); } continue;
         }
         if (!e.frozen) e.brain.update(dt); else if (!e.posed) { r.vel.set(0, 0, 0); const w = wrapTo(e, player.position); r.aimYaw = e.homeYaw + clamp(w, -.5, .5); r.yaw = e.homeYaw; r.aim += (.0 - r.aim) * .1; }
         e.position.x += r.vel.x * dt; e.position.z += r.vel.z * dt;
@@ -97,7 +103,7 @@ export async function createEnemies(ctx) {
         // far or unseen soldiers solve their pose less often; the AI above always runs
         e.acc += dt; const every = !seen ? 6 : dist < 26 ? 1 : dist < 45 ? 2 : 3; if (++e.skip >= every) { e.skip = 0; r.big = 1 + .13 * ss(9, 22, dist); r.update(e.acc, ground, e.step ||= (p, sp) => { if (sp > .6) events.emit('enemy:footstep', { enemy: e, position: p, surface: under(p), sprinting: sp > 3.5 }); }); e.acc = 0; }
       }
-      for (let i = blasts.length - 1; i >= 0; i--) { const b = blasts[i]; if ((b.fuse -= dt) > 0) continue; blasts.splice(i, 1); scene.remove(b.object); physics.remove(b.rec); boom(b.object.position.clone()); }
+      aims.update(dt, list); for (let i = blasts.length - 1; i >= 0; i--) { const b = blasts[i]; if ((b.fuse -= dt) > 0) continue; blasts.splice(i, 1); scene.remove(b.object); physics.remove(b.rec); boom(b.object.position.clone()); }
     } };
   const wrapTo = (e, p) => { const y = Math.atan2(e.position.x - p.x, e.position.z - p.z) - e.homeYaw; return Math.atan2(Math.sin(y), Math.cos(y)); };
   const nearer = (e) => { const c = ctx.camera.position, d = c.distanceToSquared(e.position); let n = 0; for (const o of list) if (o !== e && c.distanceToSquared(o.position) < d) n++; return n; };
@@ -117,7 +123,7 @@ export async function createEnemies(ctx) {
   events.on('weapon:fire', (e) => hear(player.position, e.weapon?.suppressed ? 18 : 60)); events.on('player:footstep', (e) => hear(player.position, player.crouching ? 2 : e.sprinting ? 15 : 7)); events.on('explosion', (e) => { if (e.source !== 'enemy') hear(e.point, 40); }); events.on('player:spawn', () => { if (squad) { squad.knownAt = Math.min(squad.knownAt, ctx.time - 12); squad.stillAt = ctx.time; } });
   events.on('match:quit', () => api.clear());
   // draw every soldier once, far below the map, so the first wave does not hitch on shader and texture uploads
-  const warm = kinds.map((k) => { const b = body(k); b.rig.place(new THREE.Vector3(0, -80, 0), 0); b.rig.update(1 / 60); b.root.userData.fade = 1; b.mesh.frustumCulled = false; scene.add(b.mesh); return b; }); let warmed = 0; const tick = api.update;
-  api.update = (dt) => { if (warmed++ > 1) { warm.forEach((b, i) => { scene.remove(b.mesh); b.mesh.frustumCulled = true; pool[kinds[i]].push(b); }); api.update = tick; } tick(dt); };
+  const warm = kinds.map((k) => { const b = body(k); b.rig.place(new THREE.Vector3(0, -80, 0), 0); b.rig.update(1 / 60); b.root.userData.fade = 1; b.mesh.frustumCulled = false; scene.add(b.mesh); return b; }); let warmed = 0; dress(warm[kinds.indexOf('rifle')]); warm.plates = warm[kinds.indexOf('rifle')].plates; warm.plates.frustumCulled = false; warm[kinds.indexOf('rifle')].plates = null; aims.warm(true); const tick = api.update;
+  api.update = (dt) => { if (warmed++ > 1) { scene.remove(warm.plates); warm.plates.frustumCulled = true; racks.push(warm.plates); aims.warm(false); warm.forEach((b, i) => { scene.remove(b.mesh); b.mesh.frustumCulled = true; pool[kinds[i]].push(b); }); api.update = tick; } tick(dt); };
  return api;
 }

@@ -15,8 +15,8 @@ const puff = () => BOOK.smoke + Math.floor(Math.random() * BOOK.smokeV) * BOOK.s
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a), CAP = 14, THROUGH = .22, BLEED = .03, LIMP = .82, WALL = HALF - .15, WIND = .87, DEAD = .012, AIM = .24, PAINT = 1.7, NEAR = 40, DETAILED = 3;   // WIND: share of the car's speed its flames keep. DEAD: what is left of a dead headlamp's light. AIM: how near the lens a round must land to put it out. PAINT: gain of a paint colour. NEAR, DETAILED: metres within which, and number of cars that, show their dense model
 // crew: [pose, index of the seat, kind of soldier]
 export const KINDS = {
-  hatch: { ...CARS.hatch, mass: 1, tyre: 42, engine: 240, driver: 80, grip: 1.1, crew: [['leanR', 1, 'breach']] },
-  sedan: { ...CARS.sedan, mass: 1.3, tyre: 48, engine: 300, driver: 90, grip: 1, crew: [['leanR', 1, 'rifle'], ['leanL', 2, 'rifle']] },
+  hatch: { ...CARS.hatch, mass: 1, tyre: 42, engine: 240, driver: 80, grip: 1.1, crew: [['leanR', 1, 'breach']], crews: [[['leanR', 1, 'rifle']]] },
+  sedan: { ...CARS.sedan, mass: 1.3, tyre: 48, engine: 300, driver: 90, grip: 1, crew: [['leanR', 1, 'rifle'], ['leanL', 2, 'rifle']], crews: [[['leanR', 1, 'breach'], ['leanL', 2, 'rifle']], [['leanL', 2, 'marks']]] },
   suv: { ...CARS.armored, mass: 2.4, tyre: 230, engine: 1500, driver: 460, grip: .9, boss: true, crew: [['leanR', 1, 'rifle'], ['leanL', 2, 'breach'], ['leanR', 3, 'rifle']] },
   moto: { ...CARS.moto, belt: .8, roof: 1.2, mass: .35, tyre: 30, engine: 110, driver: 1e9, grip: 1.7, crew: [['rider', 0, 'breach'], ['pillion', 1, 'rifle']] },
 };
@@ -171,7 +171,7 @@ export function createCars(ctx, K, road) {
     // turn about the body centre so a rolling car stays on the road
     A.set(0, -hh, 0).applyQuaternion(c.quat); P.set(c.pos.x + A.x, c.y + hh + A.y + (c.heave || 0), c.pos.z + A.z); if (c.kind === 'moto' && Math.abs(c.roll) > .7 && c.motion !== 'roll') P.y = Math.max(P.y, .22); c.mat.compose(P, c.quat, S1); c.inv.copy(c.mat).invert();
     const sn = Math.sin(hd), cs = Math.cos(hd); c.vel.set(-sn * c.v + cs * c.vx, c.vy, -cs * c.v - sn * c.vx); if (c.motion !== 'roll') c.vel.y = 0;
-    for (const m of c.lamps) { const e = kinds[c.kind].lens, i = m.side > 0 ? 1 : 0; m.position.set(m.side * e.x, e.y, e.z - .02).applyMatrix4(c.mat); m.direction.set(0, -.06, -1).transformDirection(c.mat); const k = c.motion === 'wreck' || c.out >> i & 1 ? 0 : c.motion === 'drive' ? (c.state !== 'intact' && m.side === c.dim ? (Math.sin(c.bob * 37) + Math.sin(c.bob * 91) > .9 ? .65 : 0) : 1) : Math.random() < .8 ? 1 : .1; m.intensity = 46 * k; c.glow[i] = Math.max(DEAD, k); }
+    for (const m of c.lamps) { const e = kinds[c.kind].lens, i = m.side > 0 ? 1 : 0; m.position.set(m.side * e.x, e.y, e.z - .02).applyMatrix4(c.mat); m.direction.set(0, -.06, -1).transformDirection(c.mat); const k = c.motion === 'wreck' || c.out >> i & 1 ? 0 : c.motion === 'drive' ? (c.state !== 'intact' && m.side === c.dim ? (Math.sin(c.bob * 37) + Math.sin(c.bob * 91) > .9 ? .65 : 0) : 1) * (c.mode === 'warn' ? Math.sin(c.modeT * 24) > 0 ? 1.6 : .05 : 1) : Math.random() < .8 ? 1 : .1; m.intensity = 46 * k; c.glow[i] = Math.max(DEAD, k); }
   }
   // Sliding wheels leave rubber: all four of a car, the two of a motorcycle; a rolling shell scrapes one wide line.
   function rubber(c) {

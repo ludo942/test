@@ -59,6 +59,8 @@ export function installShots(ctx) {
     vm_inspect: () => { pose(0, 0, -20, 160); k5(); steps(30); ctx.weapons.viewmodel.inspect(); steps(80); },
     // enemies
     foe_variants: () => { pose(0, 0, 32, 0, -1); [['breach', -1.35, .42, {}], ['rifle', 0, .1, {}], ['marks', 1.35, -.35, {}]].forEach(([k, s, y, p]) => foeAt(k, 4.1, s, y, p)); steps(30); },
+    foe_laser: () => { pose(0, 0, 32, 0, -1); const l = [[14, -2.4, .3], [20, 3.4, .95]].map(([d, s, c]) => [foeAt('marks', d, s, 0, { aim: 1 }), c]); steps(30); for (const [e, c] of l) e.brain.charge = c; steps(2); },
+    foe_heavy: () => { pose(0, 0, 32, 0, -1); foeAt('heavy', 3.0, -.55, .45, { aim: 0 }); foeAt('heavy', 3.3, .75, 3.0, { aim: 1 }); foeAt('runner', 5.5, -2, .2, { carry: 1, velocity: 4.6 }, .3); steps(30); },
     foe_close: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 2.5, .1, .55, { aim: 0 }); steps(30); },
     foe_aim: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 3.4, -.75, -.75, { aim: 1 }); foeAt('breach', 4.6, 1.1, .15, { aim: 1 }); steps(30); },
     foe_group: () => { pose(0, 0, 32, 0, -1); foeAt('rifle', 6, -1.7, -.2, { aim: 1 }); foeAt('breach', 7.4, .6, .2, { aim: 1 }); foeAt('marks', 10, 2.6, .1, { aim: 1, crouch: 1 }); foeAt('rifle', 12, -3.6, .3, { carry: 1, velocity: 4.6 }, 1.2); steps(24); },
