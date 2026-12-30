@@ -8,7 +8,7 @@ H_ = os.path.dirname(os.path.abspath(__file__)); BR = os.path.join(H_, '..', 'dr
 P, OUT = sys.argv[1:3]; ST = [float(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else None
 W, H, FPS, SR, NB = 1080, 1920, 24, 48000, '\u00a0'; GOLD, INK, BL = (242, 197, 42), (24, 24, 26), (255, 255, 255)
 # plan, début dans le plan, durée au montage
-CUT = [(1, 0, 5.0), (2, .25, 3.7), (3, .2, 3.8), (4, 0, 3.8), (5, 0, 5.0), (6, 0, 8.0)]; FIN = 4.6
+CUT = [(1, 0, 5.0), (2, .25, 3.7), (3, .2, 3.8), (4, 0, 3.8), (5, 0, 5.0), (6, .8, 7.2)]; FIN = 4.6
 T0 = np.cumsum([0] + [round(c[2] * FPS) / FPS for c in CUT]); DUR = T0[-1] + FIN; N = round(DUR * FPS)
 def pcm(f):
     r = subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout; return np.frombuffer(r, np.float32).astype(float)
@@ -17,8 +17,8 @@ def cale(plan, voix):                                      # décalage de la voi
     a, b = env(pcm(f'{P}/p{plan}.mp4')), env(pcm(f'{H_}/vo/{voix}.mp3')); a = a - a.mean(); b = b - b.mean(); c = correlate(a, b); k = c.argmax() - (len(b) - 1)
     return k / 1000, c.max() / np.sqrt((a ** 2).sum() * (b ** 2).sum())
 d1, d4 = cale(1, 'S1'), cale(6, 'S4'); print('calage lèvres (s, corrélation) :', d1, d4)
-V1, V4 = (d[0] if d[1] > .5 and abs(d[0]) < .8 else 0 for d in (d1, d4))
-VO = [('S1', 0, 9, T0[0] + V1), ('S2', 0, 1.3, T0[1] + .75), ('S2', 2.25, 3.75, T0[2] + .75), ('S2', 4.5, 9, T0[3] + .75), ('S3', 0, 9, T0[4] + .2), ('S4', 0, 9, T0[5] + V4), ('S5', 0, 9, T0[6] + .55)]
+V1, V4 = (d[0] if d[1] > .5 and abs(d[0]) < 1.5 else 0 for d in (d1, d4)); assert min(d1[1], d4[1]) > .5, 'voix non calée'
+VO = [('S1', 0, 9, T0[0] + V1 - CUT[0][1]), ('S2', 0, 1.3, T0[1] + .75), ('S2', 2.25, 3.75, T0[2] + .75), ('S2', 4.5, 9, T0[3] + .75), ('S3', 0, 9, T0[4] + .2), ('S4', 0, 9, T0[5] + V4 - CUT[5][1]), ('S5', 0, 9, T0[6] + .55)]
 _f = {}
 def F(sz, wg=600):
     if (sz, wg) not in _f: f = ImageFont.truetype(f'{BR}/fonts/Montserrat.ttf', sz); f.set_variation_by_axes([wg]); _f[sz, wg] = f
