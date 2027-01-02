@@ -1,0 +1,335 @@
+1
+00:00:00,220 --> 00:00:01,683
+Tech : RNCP, VAE, OPCO…
+
+2
+00:00:01,703 --> 00:00:05,670
+Tech : Spira, c’est quoi, cette soupe de lettres ?
+
+3
+00:00:06,078 --> 00:00:09,068
+Spira : C’est la formation professionnelle, Tech !
+
+4
+00:00:09,088 --> 00:00:10,358
+Spira : Viens, je traduis.
+
+5
+00:00:10,970 --> 00:00:12,852
+Tech : Diplômante ou certifiante ?
+
+6
+00:00:12,872 --> 00:00:15,670
+Tech : Euh… les deux, avec supplément fromage ?
+
+7
+00:00:16,078 --> 00:00:18,972
+Spira : Diplômante : au bout, il y a un diplôme.
+
+8
+00:00:18,992 --> 00:00:22,978
+Spira : Certifiante : un titre professionnel, ou un certificat.
+
+9
+00:00:23,595 --> 00:00:26,375
+Tech : RNCP ? Rendez-moi Nos Chaises Pliantes !
+
+10
+00:00:26,787 --> 00:00:30,676
+Spira : Presque ! Répertoire national des certifications professionnelles.
+
+11
+00:00:30,696 --> 00:00:34,527
+Spira : Le grand registre des diplômes et des titres reconnus par l’État.
+
+12
+00:00:35,137 --> 00:00:37,887
+Tech : CQP ? C’est… Quand, la Pause ?
+
+13
+00:00:38,287 --> 00:00:40,703
+Spira : Certificat de qualification professionnelle !
+
+14
+00:00:40,723 --> 00:00:43,627
+Spira : Il est créé par une branche, pour ses propres métiers.
+
+15
+00:00:44,178 --> 00:00:47,798
+Tech : REAC ? Trois, deux, un… décollage !
+
+16
+00:00:48,203 --> 00:00:50,966
+Spira : Référentiel emploi, activités, compétences.
+
+17
+00:00:50,986 --> 00:00:53,943
+Spira : La carte d’identité d’un titre professionnel !
+
+18
+00:00:54,553 --> 00:00:58,363
+Tech : VAE ? Facile ! Vélo à assistance électrique !
+
+19
+00:00:58,787 --> 00:01:00,979
+Spira : Validation des acquis de l’expérience !
+
+20
+00:01:00,999 --> 00:01:05,177
+Spira : Votre expérience peut devenir un diplôme, après un passage devant un jury.
+
+21
+00:01:05,678 --> 00:01:08,818
+Tech : L’alternance ? Un coup je bosse… un coup je révise !
+
+22
+00:01:09,245 --> 00:01:12,838
+Spira : Exactement ! Entre l’entreprise et le centre de formation,
+
+23
+00:01:12,858 --> 00:01:16,575
+Spira : avec deux contrats : apprentissage, ou professionnalisation.
+
+24
+00:01:17,178 --> 00:01:19,528
+Tech : CFA ? Club des Fans d’Ananas !
+
+25
+00:01:19,953 --> 00:01:22,164
+Spira : Centre de formation d’apprentis !
+
+26
+00:01:22,184 --> 00:01:26,423
+Spira : L’apprenti y suit ses cours, entre deux périodes en entreprise.
+
+27
+00:01:27,053 --> 00:01:30,273
+Tech : Mission locale. Ma mission… si je l’accepte.
+
+28
+00:01:30,703 --> 00:01:32,157
+Spira : Repose la corde, Tech !
+
+29
+00:01:32,177 --> 00:01:37,603
+Spira : La mission locale accompagne les jeunes de 16 à 25 ans vers la formation et l’emploi.
+
+30
+00:01:38,220 --> 00:01:40,920
+Tech : Le plan de développement ? Je l’arrose tous les matins !
+
+31
+00:01:41,328 --> 00:01:42,906
+Spira : Pas la plante, le plan !
+
+32
+00:01:42,926 --> 00:01:47,298
+Spira : Ce sont les formations que l’employeur organise pour ses salariés.
+
+33
+00:01:47,928 --> 00:01:49,998
+Tech : Et la Pro-A ? Elle nous a quittés ?
+
+34
+00:01:50,412 --> 00:01:54,692
+Spira : À la retraite ! Depuis 2026, on parle de période de reconversion.
+
+35
+00:01:55,303 --> 00:01:57,833
+Tech : OPCO ? Ah oui… mon opticien !
+
+36
+00:01:58,245 --> 00:02:01,776
+Spira : Opérateur de compétences ! Il y en a onze, un par grand secteur,
+
+37
+00:02:01,796 --> 00:02:03,885
+Spira : et ils aident à financer la formation.
+
+38
+00:02:04,512 --> 00:02:06,402
+Tech : L’Urssaf ? À vos souhaits !
+
+39
+00:02:06,828 --> 00:02:10,032
+Spira : Merci ! Elle collecte les cotisations des entreprises,
+
+40
+00:02:10,052 --> 00:02:12,778
+Spira : dont la contribution qui finance la formation.
+
+41
+00:02:13,387 --> 00:02:15,517
+Tech : France compétences ? Allez les Bleus !
+
+42
+00:02:15,953 --> 00:02:20,624
+Spira : Pas l’équipe ! C’est l’institution qui répartit l’argent de la formation,
+
+43
+00:02:20,644 --> 00:02:21,973
+Spira : et qui tient le RNCP.
+
+44
+00:02:22,595 --> 00:02:25,125
+Tech : La subrogation ? Docteur… c’est grave ?
+
+45
+00:02:25,537 --> 00:02:29,302
+Spira : Mais non ! C’est quand l’OPCO paie directement l’organisme.
+
+46
+00:02:29,322 --> 00:02:31,868
+Spira : Depuis octobre 2026, c’est l’exception :
+
+47
+00:02:31,888 --> 00:02:34,627
+Spira : l’entreprise paie, puis se fait rembourser.
+
+48
+00:02:35,262 --> 00:02:37,412
+Tech : La DREETS ? Tout droit, puis à gauche !
+
+49
+00:02:37,828 --> 00:02:39,694
+Spira : C’est le service de l’État en région.
+
+50
+00:02:39,714 --> 00:02:43,108
+Spira : Elle enregistre les organismes de formation… et elle les contrôle !
+
+51
+00:02:43,720 --> 00:02:46,770
+Tech : NDA ? Nuit… De l’Angoisse !
+
+52
+00:02:47,203 --> 00:02:49,113
+Spira : Numéro de déclaration d’activité !
+
+53
+00:02:49,133 --> 00:02:53,368
+Spira : Onze chiffres, à demander dans les trois mois après la première convention.
+
+54
+00:02:53,388 --> 00:02:54,843
+Spira : Et ce n’est pas un label !
+
+55
+00:02:55,470 --> 00:02:58,770
+Tech : BPF ? Barbecue, Pétanque, Farniente !
+
+56
+00:02:59,203 --> 00:03:01,383
+Spira : Bilan pédagogique et financier !
+
+57
+00:03:01,403 --> 00:03:05,783
+Spira : On le déclare chaque année. Si on l’oublie, on perd son numéro !
+
+58
+00:03:06,387 --> 00:03:08,647
+Tech : Qualiopi… c’est un cousin du koala ?
+
+59
+00:03:09,078 --> 00:03:12,570
+Spira : C’est la certification qualité des organismes de formation.
+
+60
+00:03:12,590 --> 00:03:15,248
+Spira : Sans elle, pas d’argent public ni mutualisé !
+
+61
+00:03:15,887 --> 00:03:19,417
+Tech : CPF ? Chips, Pizza, Frites !
+
+62
+00:03:19,828 --> 00:03:21,961
+Spira : Compte personnel de formation !
+
+63
+00:03:21,981 --> 00:03:23,905
+Spira : 500 € par an, jusqu’à 5 000.
+
+64
+00:03:23,925 --> 00:03:27,168
+Spira : Et pour les moins diplômés, 800, jusqu’à 8 000.
+
+65
+00:03:27,762 --> 00:03:30,392
+Tech : 5 000 euros ? Je m’offre des vacances !
+
+66
+00:03:30,828 --> 00:03:35,810
+Spira : Non, Tech ! C’est seulement pour se former, et c’est le salarié qui décide.
+
+67
+00:03:35,830 --> 00:03:38,678
+Spira : Il paie 150 € de sa poche, sauf exceptions.
+
+68
+00:03:39,303 --> 00:03:41,883
+Tech : Allô ? Vite, votre CPF expire demain !
+
+69
+00:03:42,287 --> 00:03:45,232
+Spira : Raccroche ! Démarcher les gens pour leur CPF,
+
+70
+00:03:45,252 --> 00:03:49,317
+Spira : par téléphone, par SMS ou par mail, c’est interdit par la loi.
+
+71
+00:03:49,928 --> 00:03:52,398
+Tech : EDOF ? Ah, mon cousin Édouard !
+
+72
+00:03:52,828 --> 00:03:54,897
+Spira : Espace des organismes de formation !
+
+73
+00:03:54,917 --> 00:03:58,088
+Spira : C’est notre côté du comptoir, sur Mon Compte Formation.
+
+74
+00:03:58,720 --> 00:04:00,680
+Tech : D’accord, chef ! Et ça marche comment ?
+
+75
+00:04:01,120 --> 00:04:05,241
+Spira : Un : il faut le numéro, Qualiopi, et l’accord du certificateur.
+
+76
+00:04:05,261 --> 00:04:06,885
+Spira : Deux : on publie l’offre.
+
+77
+00:04:06,905 --> 00:04:10,960
+Spira : Trois : une demande arrive ? On répond sous deux jours ouvrés.
+
+78
+00:04:11,495 --> 00:04:14,581
+Spira : Quatre : on laisse onze jours ouvrés avant le début.
+
+79
+00:04:14,601 --> 00:04:18,045
+Spira : Cinq : on déclare l’entrée, la sortie, et le service fait.
+
+80
+00:04:18,065 --> 00:04:20,135
+Spira : Et la Caisse des dépôts nous paie !
+
+81
+00:04:20,762 --> 00:04:24,232
+Tech : Ça y est, je parle couramment la formation !
+
+82
+00:04:24,252 --> 00:04:25,502
+Tech : Euh… CQP, déjà ?
+
+83
+00:04:25,912 --> 00:04:28,622
+Spira : Oui, Tech. C’est l’heure de la pause !
+
+84
+00:04:29,492 --> 00:04:32,492
+Spira : Inspiratech. On vous forme, vous performez.

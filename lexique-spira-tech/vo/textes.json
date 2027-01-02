@@ -1,13 +1,190 @@
-{"T1":["RNCP, VAE, OPCO…","Spira, c’est quoi, cette soupe de lettres ?"],"S1":["C’est la formation professionnelle, Tech !","Viens, je traduis."],
-"T2":["Diplômante ou certifiante ?","Euh… les deux, avec supplément fromage ?"],"S2":["Diplômante : au bout, il y a un diplôme.","Certifiante : un titre professionnel, ou un certificat."],
-"T3":["RNCP ? Rendez-moi Nos Chaises Pliantes !"],"S3":["Presque ! Répertoire national des certifications professionnelles.","Le grand registre des diplômes et des titres reconnus par l’État."],
-"T4":["CQP ? C’est… Quand, la Pause ?"],"S4":["Certificat de qualification professionnelle !","Il est créé par une branche, pour ses propres métiers."],
-"T5":["VAE ? Facile ! Vélo à assistance électrique !"],"S5":["Validation des acquis de l’expérience !","Votre expérience peut devenir un diplôme, après un passage devant un jury."],
-"T6":["L’alternance ? Un coup je bosse… un coup je révise !"],"S6":["Exactement ! Entre l’entreprise et le centre de formation,","avec deux contrats : apprentissage, ou professionnalisation."],
-"T7":["Mission locale. Ma mission… si je l’accepte."],"S7":["Repose la corde, Tech !","La mission locale accompagne les jeunes de 16 à 25 ans vers la formation et l’emploi."],
-"T8":["Le plan de développement ? Je l’arrose tous les matins !"],"S8":["Pas la plante, le plan !","Ce sont les formations que l’employeur organise pour ses salariés."],
-"T9":["OPCO ? Ah oui… mon opticien !"],"S9":["Opérateur de compétences ! Il y en a onze, un par grand secteur,","et ils aident à financer la formation."],
-"T10":["Qualiopi… c’est un cousin du koala ?"],"S10":["C’est la certification qualité des organismes de formation.","Sans elle, pas d’argent public ni mutualisé !"],
-"T11":["REAC ? Trois, deux, un… décollage !"],"S11":["Référentiel emploi, activités, compétences.","La carte d’identité d’un titre professionnel !"],
-"T12":["Et la Pro-A ? Elle nous a quittés ?"],"S12":["À la retraite ! Depuis 2026, on parle de période de reconversion."],
-"T13":["Ça y est, je parle couramment la formation !","Euh… CQP, déjà ?"],"S13":["Oui, Tech. C’est l’heure de la pause !"],"S14":["Inspiratech. On vous forme, vous performez."]}
+{
+"T1": [
+"RNCP, VAE, OPCO…",
+"Spira, c’est quoi, cette soupe de lettres ?"
+],
+"S1": [
+"C’est la formation professionnelle, Tech !",
+"Viens, je traduis."
+],
+"T2": [
+"Diplômante ou certifiante ?",
+"Euh… les deux, avec supplément fromage ?"
+],
+"S2": [
+"Diplômante : au bout, il y a un diplôme.",
+"Certifiante : un titre professionnel, ou un certificat."
+],
+"T3": [
+"RNCP ? Rendez-moi Nos Chaises Pliantes !"
+],
+"S3": [
+"Presque ! Répertoire national des certifications professionnelles.",
+"Le grand registre des diplômes et des titres reconnus par l’État."
+],
+"T4": [
+"CQP ? C’est… Quand, la Pause ?"
+],
+"S4": [
+"Certificat de qualification professionnelle !",
+"Il est créé par une branche, pour ses propres métiers."
+],
+"T5": [
+"VAE ? Facile ! Vélo à assistance électrique !"
+],
+"S5": [
+"Validation des acquis de l’expérience !",
+"Votre expérience peut devenir un diplôme, après un passage devant un jury."
+],
+"T6": [
+"L’alternance ? Un coup je bosse… un coup je révise !"
+],
+"S6": [
+"Exactement ! Entre l’entreprise et le centre de formation,",
+"avec deux contrats : apprentissage, ou professionnalisation."
+],
+"T7": [
+"Mission locale. Ma mission… si je l’accepte."
+],
+"S7": [
+"Repose la corde, Tech !",
+"La mission locale accompagne les jeunes de 16 à 25 ans vers la formation et l’emploi."
+],
+"T8": [
+"Le plan de développement ? Je l’arrose tous les matins !"
+],
+"S8": [
+"Pas la plante, le plan !",
+"Ce sont les formations que l’employeur organise pour ses salariés."
+],
+"T9": [
+"OPCO ? Ah oui… mon opticien !"
+],
+"S9": [
+"Opérateur de compétences ! Il y en a onze, un par grand secteur,",
+"et ils aident à financer la formation."
+],
+"T10": [
+"Qualiopi… c’est un cousin du koala ?"
+],
+"S10": [
+"C’est la certification qualité des organismes de formation.",
+"Sans elle, pas d’argent public ni mutualisé !"
+],
+"T11": [
+"REAC ? Trois, deux, un… décollage !"
+],
+"S11": [
+"Référentiel emploi, activités, compétences.",
+"La carte d’identité d’un titre professionnel !"
+],
+"T12": [
+"Et la Pro-A ? Elle nous a quittés ?"
+],
+"S12": [
+"À la retraite ! Depuis 2026, on parle de période de reconversion."
+],
+"T13": [
+"Ça y est, je parle couramment la formation !",
+"Euh… CQP, déjà ?"
+],
+"S13": [
+"Oui, Tech. C’est l’heure de la pause !"
+],
+"S14": [
+"Inspiratech. On vous forme, vous performez."
+],
+"T15": [
+"CFA ? Club des Fans d’Ananas !"
+],
+"S15": [
+"Centre de formation d’apprentis !",
+"L’apprenti y suit ses cours, entre deux périodes en entreprise."
+],
+"T16": [
+"L’Urssaf ? À vos souhaits !"
+],
+"S16": [
+"Merci ! Elle collecte les cotisations des entreprises,",
+"dont la contribution qui finance la formation."
+],
+"T17": [
+"France compétences ? Allez les Bleus !"
+],
+"S17": [
+"Pas l’équipe ! C’est l’institution qui répartit l’argent de la formation,",
+"et qui tient le RNCP."
+],
+"T18": [
+"La DREETS ? Tout droit, puis à gauche !"
+],
+"S18": [
+"C’est le service de l’État en région.",
+"Elle enregistre les organismes de formation… et elle les contrôle !"
+],
+"T19": [
+"NDA ? Nuit… De l’Angoisse !"
+],
+"S19": [
+"Numéro de déclaration d’activité !",
+"Onze chiffres, à demander dans les trois mois après la première convention.",
+"Et ce n’est pas un label !"
+],
+"T20": [
+"BPF ? Barbecue, Pétanque, Farniente !"
+],
+"S20": [
+"Bilan pédagogique et financier !",
+"On le déclare chaque année. Si on l’oublie, on perd son numéro !"
+],
+"T21": [
+"CPF ? Chips, Pizza, Frites !"
+],
+"S21": [
+"Compte personnel de formation !",
+"500 € par an, jusqu’à 5 000.",
+"Et pour les moins diplômés, 800, jusqu’à 8 000."
+],
+"T22": [
+"5 000 euros ? Je m’offre des vacances !"
+],
+"S22": [
+"Non, Tech ! C’est seulement pour se former, et c’est le salarié qui décide.",
+"Il paie 150 € de sa poche, sauf exceptions."
+],
+"T23": [
+"Allô ? Vite, votre CPF expire demain !"
+],
+"S23": [
+"Raccroche ! Démarcher les gens pour leur CPF,",
+"par téléphone, par SMS ou par mail, c’est interdit par la loi."
+],
+"T24": [
+"EDOF ? Ah, mon cousin Édouard !"
+],
+"S24": [
+"Espace des organismes de formation !",
+"C’est notre côté du comptoir, sur Mon Compte Formation."
+],
+"T25": [
+"D’accord, chef ! Et ça marche comment ?"
+],
+"S25": [
+"Un : il faut le numéro, Qualiopi, et l’accord du certificateur.",
+"Deux : on publie l’offre.",
+"Trois : une demande arrive ? On répond sous deux jours ouvrés."
+],
+"S27": [
+"Quatre : on laisse onze jours ouvrés avant le début.",
+"Cinq : on déclare l’entrée, la sortie, et le service fait.",
+"Et la Caisse des dépôts nous paie !"
+],
+"T26": [
+"La subrogation ? Docteur… c’est grave ?"
+],
+"S26": [
+"Mais non ! C’est quand l’OPCO paie directement l’organisme.",
+"Depuis octobre 2026, c’est l’exception :",
+"l’entreprise paie, puis se fait rembourser."
+]
+}

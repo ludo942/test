@@ -1,5 +1,6 @@
 """Montage « Spira et Tech : le lexique de la formation ».
-usage : python montage.py <dossier des plans T1.mp4, S1.mp4…> <sortie.mp4> [--stills 1.0,6.5 dossier]
+usage : python montage.py <dossier des plans T1.mp4, S1.mp4…> <sortie.mp4> [--interne] [--stills 1.0,6.5|auto dossier]
+--interne : version longue pour l'équipe (DREETS, EDOF, CPF…). Sans l'option : version courte d'origine.
 Plans Wan 3.0 + voix ElevenLabs d'origine recalées sur les lèvres + sigles et définitions + musique synthétisée."""
 import sys, os, json, subprocess, numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -7,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy.signal import butter, sosfilt, correlate
 import soundfile as sf
 H_ = os.path.dirname(os.path.abspath(__file__)); BR = os.path.join(H_, '..', 'droit-travail-5-styles')
-P, OUT = sys.argv[1:3]; ST = [float(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else None
+INT = '--interne' in sys.argv; sys.argv = [a for a in sys.argv if a != '--interne']; P, OUT = sys.argv[1:3]; ST = sys.argv[4] if len(sys.argv) > 4 else None
 W, H, FPS, SR, NB = 1080, 1920, 24, 48000, '\u00a0'; GOLD, INK, BL = (242, 197, 42), (24, 24, 26), (255, 255, 255)
 LEN = json.load(open(f'{H_}/vo/durees.json'))
 def pcm(f):
@@ -27,16 +28,31 @@ SC = {
  11: ('REAC', [f'«{NB}Trois, deux, un… décollage{NB}!{NB}»'], 'Référentiel emploi, activités, compétences', ['La carte d’identité', 'd’un titre professionnel.']),
  12: ('Pro-A', [f'Elle nous a quittés{NB}?'], None, [f'À la retraite{NB}! Depuis 2026, on parle', f'de «{NB}période de reconversion{NB}».']),
  13: (None, [f'Je parle couramment la formation{NB}!', f'Euh… CQP, déjà{NB}?'], None, [f'Oui, Tech. C’est l’heure de la pause{NB}!'])}
-KEYS = [(x, n) for n in range(1, 14) for x in 'TS']; KEYS = [(x, n) for x, n in KEYS if os.path.exists(f'{P}/{x}{n}.mp4')]
+SC.update({
+ 15: ('CFA', [f'«{NB}Club des Fans d’Ananas{NB}!{NB}»'], 'Centre de formation d’apprentis', ['L’apprenti y suit ses cours, entre deux', 'périodes en entreprise.']),
+ 16: ('Urssaf', [f'À vos souhaits{NB}!'], None, ['Elle collecte la contribution formation.', f'Moins de 11 salariés{NB}: 0,55{NB}%', f'11 salariés et plus{NB}: 1{NB}%']),
+ 17: ('France compétences', [f'Allez les Bleus{NB}!'], None, ['Elle répartit l’argent de la formation', 'et tient le RNCP.']),
+ 18: ('DREETS', [f'«{NB}Tout droit, puis à gauche{NB}!{NB}»'], 'Le service de l’État en région', ['Elle enregistre les organismes', f'de formation, et elle les contrôle{NB}!', f'En Île-de-France{NB}: la DRIEETS']),
+ 19: ('NDA', [f'«{NB}Nuit… De l’Angoisse{NB}!{NB}»'], 'Numéro de déclaration d’activité', ['11 chiffres, à demander dans les 3 mois', 'après la première convention.', f'Ce n’est pas un label{NB}!']),
+ 20: ('BPF', [f'«{NB}Barbecue, Pétanque, Farniente{NB}!{NB}»'], 'Bilan pédagogique et financier', ['À déclarer chaque année.', f'Oublié{NB}? On perd son numéro{NB}!']),
+ 21: ('CPF', [f'«{NB}Chips, Pizza, Frites{NB}!{NB}»'], 'Compte personnel de formation', [f'500{NB}€ par an, jusqu’à 5{NB}000{NB}€', f'Moins diplômés{NB}: 800{NB}€, jusqu’à 8{NB}000{NB}€']),
+ 22: (f'CPF{NB}: les règles', [f'5{NB}000 euros{NB}?', f'Je m’offre des vacances{NB}!'], None, ['Seulement pour se former.', 'C’est le salarié qui décide.', f'Il paie 150{NB}€, sauf exceptions.']),
+ 23: (f'CPF{NB}: démarchage', [f'Allô{NB}? Vite,', f'votre CPF expire demain{NB}!'], None, ['Téléphone, SMS, mail, réseaux sociaux…', f'démarcher pour le CPF, c’est interdit{NB}!']),
+ 24: ('EDOF', [f'Ah, mon cousin Édouard{NB}!'], 'Espace des organismes de formation', ['Notre côté du comptoir,', 'sur Mon Compte Formation.']),
+ 25: (f'EDOF{NB}: mode d’emploi', [f'Et ça marche comment{NB}?'], None, [f'1. NDA, Qualiopi, accord du certificateur', '2. On publie l’offre', '3. On répond sous 2 jours ouvrés']),
+ 26: ('Subrogation', [f'Docteur… c’est grave{NB}?'], 'L’OPCO paie directement l’organisme', [f'Depuis octobre 2026, c’est l’exception{NB}:', 'l’entreprise paie, puis se fait rembourser.'])})
+SUITE = {'S27': ['4. 11 jours ouvrés avant le début', '5. Entrée, sortie, service fait', f'Et la Caisse des dépôts nous paie{NB}!']}   # seconde moitié de la scène 25
+ORDRE = [1, 2, 3, 4, 11, 5, 6, 15, 7, 8, 12, 9, 16, 17, 26, 18, 19, 20, 10, 21, 22, 23, 24, 25, 13] if INT else list(range(1, 14))
+KEYS = [(k, n) for n in ORDRE for k in (f'T{n}', f'S{n}', 'S27' if n == 25 else None) if k and os.path.exists(f'{P}/{k}.mp4')]
 def cale(k):                                               # décalage de la voix d'origine sur l'audio du plan (donc sur les lèvres)
     env = lambda x: np.sqrt(np.convolve(x ** 2, np.ones(960) / 960, 'same'))[::48]
     a, b = env(pcm(f'{P}/{k}.mp4')), env(pcm(f'{H_}/vo/{k}.mp3')); a = a - a.mean(); b = b - b.mean(); c = correlate(a, b, method='fft'); m = c.argmax()
     return (m - (len(b) - 1)) / 1000, c.max() / np.sqrt((a ** 2).sum() * (b ** 2).sum() + 1e-9)
-with ThreadPoolExecutor(4) as ex: CAL = dict(zip([f'{x}{n}' for x, n in KEYS], ex.map(cale, [f'{x}{n}' for x, n in KEYS])))
+with ThreadPoolExecutor(4) as ex: CAL = dict(zip([k for k, _ in KEYS], ex.map(cale, [k for k, _ in KEYS])))
 FORCE = json.load(open(f'{H_}/calage.json')) if os.path.exists(f'{H_}/calage.json') else {}
 CUT, t = [], 0                                             # (clé, n, début dans le plan, t0, durée, début de la voix)
-for x, n in KEYS:
-    k = f'{x}{n}'; d, r = CAL[k]; d = FORCE.get(k, d if r > .5 and abs(d) < 1.5 else 0); v0 = d + .3; L = LEN[k][0]
+for k, n in KEYS:
+    x = k[0]; d, r = CAL[k]; d = FORCE.get(k, d if r > .5 and abs(d) < 1.5 else 0); v0 = d + .3; L = LEN[k][0]
     nd = float(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f'{P}/{k}.mp4'], capture_output=True, text=True).stdout)
     a = max(0, v0 - (.22 if x == 'T' else .12)); b = min(nd - .02, v0 + L + (.28 if x == 'T' else .38))
     du = round((b - a) * FPS) / FPS; CUT.append((k, n, a, t, du, t + v0 - a)); t += du
@@ -80,9 +96,9 @@ class Clip:
         if len(b) == W * H * 3: s.im = Image.frombytes('RGB', (W, H), b)
         return s.im
 veil = Image.fromarray((np.clip(1 - np.mgrid[0:H, 0:W][0] / 430, 0, 1) ** 1.2 * 120).astype(np.uint8)); BG = None; cur, clip, last = -1, None, None
-ZOOM = {'T3': (1.28, .48, .30), 'S13': (1.3, .46, .34), 'T8': (1.12, .5, .25)}   # recadrages : facteur, centre x, centre y
+ZOOM = {'T3': (1.28, .48, .30), 'S13': (1.3, .46, .34), 'T8': (1.12, .5, .25), 'S21': (1.45, .5, .3), 'S23': (1.45, .46, .3)}   # recadrages : facteur, centre x, centre y
 DEC = {'T5': 90, 'T11': 60}                                           # plans descendus (px) pour dégager la tête sous le titre
-TERMES = [n for n in SC if SC[n][0]]
+TERMES = [n for n in ORDRE if SC[n][0]]
 def frame(i):
     global cur, clip, last, BG
     t = i / FPS; k = int(np.searchsorted(T0, t + 1e-6, side='right') - 1)
@@ -95,7 +111,7 @@ def frame(i):
         if z > 1.002: w2, h2 = int(W / z), int(H / z); im = im.crop(((W - w2) // 2, (H - h2) // 2, (W + w2) // 2, (H + h2) // 2)).resize((W, H), Image.BILINEAR)
         if key in DEC: g = DEC[key]; top = im.crop((0, 0, W, g)).transpose(Image.FLIP_TOP_BOTTOM); b2 = im.crop((0, 0, W, H - g)); im = Image.new('RGB', (W, H)); im.paste(top, (0, 0)); im.paste(b2, (0, g))
         im.paste((10, 11, 14), (0, 0), veil); paste(im, RINGS, W / 2 - 38, 44, .95)
-        sig, tech, offi, spi = SC[n]; et = t - TT.get(n, t0)
+        sig, tech, offi, spi = SC[n]; spi = SUITE.get(key, spi); et = t - TT.get(n, t0)
         if sig:
             l, f = coupe2(sig, 96 if len(sig) < 9 else 62, 800, 900, 54); pop(im, card([(x, f, INK) for x in l], (*GOLD, 255), 40, 48, 18, 2), W / 2, 246, et / .35)
             j = TERMES.index(n); g = 26; x0 = W / 2 - g * (len(TERMES) - 1) / 2; lay = Image.new('RGBA', (W, 24)); d = ImageDraw.Draw(lay)
@@ -119,17 +135,31 @@ def frame(i):
     q = ease(e / .6); x = np.asarray(BG[1] if q > .15 else BG[0], np.float32) * (1 - .72 * q); im = Image.fromarray(x.astype(np.uint8)); up = lambda s: 26 * (1 - ease((e - s) / .5)); al = lambda s: ease((e - s) / .45)
     text(im, 'La formation, sans la soupe de lettres.', 560, F(44, 700), al(.15), up(.15), GOLD)
     paste(im, LOGO, (W - 760) / 2, 720 + up(.35), al(.35))
-    text(im, f'«{NB}On vous forme, vous performez.{NB}»', 1080, F(46, 600), al(1.2), up(1.2)); text(im, 'Certifié Qualiopi · Finançable via votre OPCO', 1220, F(35, 500), al(1.9), up(1.9)); text(im, 'inspiratech.fr', 1300, F(44, 700), al(1.9), up(1.9), GOLD)
+    text(im, f'«{NB}On vous forme, vous performez.{NB}»', 1080, F(46, 600), al(1.2), up(1.2)); text(im, 'Règles et montants à jour en janvier 2027' if INT else 'Certifié Qualiopi · Finançable via votre OPCO', 1220, F(35, 500), al(1.9), up(1.9)); text(im, 'inspiratech.fr', 1300, F(44, 700), al(1.9), up(1.9), GOLD)
     return im
+def partage(nb=4):                                          # découpe le film en tranches égales, toujours à un changement de plan
+    b = sorted({min((round(x * FPS) for x in T0[:-1]), key=lambda f: abs(f - N * i / nb)) for i in range(nb)} | {0}); return list(zip(b, b[1:] + [N]))
+def parallele(f):
+    ids = []; sys.stdout.flush()
+    for j, (a, b) in enumerate(partage()):
+        pid = os.fork()
+        if not pid:
+            try: f(j, a, b); os._exit(0)
+            except BaseException: import traceback; traceback.print_exc(); os._exit(1)
+        ids.append(pid)
+    assert all(os.waitpid(i, 0)[1] == 0 for i in ids), 'une tranche a échoué'
+    return len(ids)
 if ST:
-    os.makedirs(sys.argv[5], exist_ok=True); w = {round(s * FPS) for s in ST}
-    for i in range(max(w) + 1):
-        if i in w: frame(i).save(f'{sys.argv[5]}/s{i:04d}.jpg')
-        elif i / FPS < TE:                                 # avance sans dessiner
-            k = int(np.searchsorted(T0, i / FPS + 1e-6, side='right') - 1)
-            if k != cur: clip = Clip(CUT[k][0], CUT[k][2]); cur = k
-            last = clip.next()
-    sys.exit()
+    os.makedirs(sys.argv[5], exist_ok=True); w = {round((c[5] + min(2.4, LEN[c[0]][0] - .2)) * FPS): c[0] for c in CUT} if ST == 'auto' else {round(float(x) * FPS): 's' for x in ST.split(',')}
+    def images(j, a, b):
+        global cur, clip, last
+        for i in range(a, b):
+            if i in w: frame(i).save(f'{sys.argv[5]}/{i:05d}_{w[i]}.jpg')
+            elif i / FPS < TE:                             # avance sans dessiner
+                k = int(np.searchsorted(T0, i / FPS + 1e-6, side='right') - 1)
+                if k != cur: clip = Clip(CUT[k][0], CUT[k][2]); cur = k
+                last = clip.next()
+    parallele(images); print('durée', DUR); sys.exit()
 # ---- son
 n = int(DUR * SR); rng = np.random.default_rng(4); q = lambda d: np.arange(int(d * SR)) / SR; hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 def flt(x, lo=None, hi=None):
@@ -173,7 +203,10 @@ SUB = json.load(open(f'{H_}/vo/textes.json')); o = []
 for k, sc, deb, t0, du, v in CUT + [('S14', 0, 0, TE, FIN, TE + .45)]:
     ph = SUB[k]; tot = sum(map(len, ph)); a = v
     for p_ in ph: b = a + LEN[k][0] * len(p_) / tot; o.append((a, b, ('Spira' if k[0] == 'S' else 'Tech') + f'{NB}: ' + p_)); a = b
-open(f'{H_}/sous-titres_fr.srt', 'w').write('\n'.join(f'{i}\n{ts(a)} --> {ts(b - .02)}\n{x}\n' for i, (a, b, x) in enumerate(o, 1)))
-p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', f'{H_}/out/mix.wav', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-af', LN, '-ar', '48000', '-c:v', 'libx264', '-crf', '23', '-maxrate', '5M', '-bufsize', '10M', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', OUT], stdin=subprocess.PIPE)
-for i in range(N): p.stdin.write(frame(i).tobytes())
-p.stdin.close(); assert p.wait() == 0; print('durée', round(DUR, 2))
+open(f'{H_}/sous-titres' + ('-interne' if INT else '') + '_fr.srt', 'w').write('\n'.join(f'{i}\n{ts(a)} --> {ts(b - .02)}\n{x}\n' for i, (a, b, x) in enumerate(o, 1)))
+def tranche(j, a, b):
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '24' if INT else '23', '-maxrate', '2M' if INT else '5M', '-bufsize', '4M' if INT else '10M', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', f'{H_}/out/part{j}.mp4'], stdin=subprocess.PIPE)
+    for i in range(a, b): p.stdin.write(frame(i).tobytes())
+    p.stdin.close(); assert p.wait() == 0
+nb = parallele(tranche); open(f'{H_}/out/parts.txt', 'w').write(''.join(f"file 'part{j}.mp4'\n" for j in range(nb)))
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-i', f'{H_}/out/parts.txt', '-i', f'{H_}/out/mix.wav', '-c:v', 'copy', '-af', LN, '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', OUT], check=True); print('durée', round(DUR, 2))
