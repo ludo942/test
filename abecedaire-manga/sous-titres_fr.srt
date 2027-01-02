@@ -1,0 +1,323 @@
+1
+00:00:00,152 --> 00:00:02,855
+BPF, NDA, OPCO…
+
+2
+00:00:02,895 --> 00:00:04,912
+Vous parlez le « formateur » ? Non ?
+
+3
+00:00:04,952 --> 00:00:06,789
+Vingt-six lettres, et vous êtes bilingue.
+
+4
+00:00:06,829 --> 00:00:07,731
+C’est parti !
+
+5
+00:00:08,000 --> 00:00:09,860
+A, comme action de formation.
+
+6
+00:00:09,900 --> 00:00:11,120
+Un parcours, un objectif.
+
+7
+00:00:11,160 --> 00:00:13,955
+Une réunion avec des croissants, ça ne compte pas.
+
+8
+00:00:14,362 --> 00:00:15,840
+B, comme BPF.
+
+9
+00:00:15,880 --> 00:00:17,780
+Le bilan pédagogique et financier.
+
+10
+00:00:17,820 --> 00:00:19,320
+Une déclaration, chaque année.
+
+11
+00:00:19,360 --> 00:00:20,255
+Comme les impôts.
+
+12
+00:00:20,686 --> 00:00:21,980
+C, comme convention.
+
+13
+00:00:22,020 --> 00:00:25,150
+Le contrat de mariage entre le client et l’organisme de formation.
+
+14
+00:00:25,524 --> 00:00:27,000
+D, comme distanciel.
+
+15
+00:00:27,040 --> 00:00:29,280
+On se forme à distance… et on coupe son micro.
+
+16
+00:00:29,320 --> 00:00:30,374
+Merci, Patrick.
+
+17
+00:00:30,629 --> 00:00:32,020
+E, comme émargement.
+
+18
+00:00:32,060 --> 00:00:33,980
+La signature qui prouve que vous étiez là.
+
+19
+00:00:34,020 --> 00:00:35,322
+Même après le déjeuner.
+
+20
+00:00:35,657 --> 00:00:37,180
+F, comme formateur.
+
+21
+00:00:37,220 --> 00:00:40,417
+Il transmet, il anime, et il répare le vidéoprojecteur.
+
+22
+00:00:40,762 --> 00:00:42,560
+G, comme GEPP.
+
+23
+00:00:42,600 --> 00:00:44,200
+Anticiper les métiers de demain.
+
+24
+00:00:44,240 --> 00:00:45,589
+Sans boule de cristal.
+
+25
+00:00:45,867 --> 00:00:47,140
+H, comme handicap.
+
+26
+00:00:47,180 --> 00:00:50,080
+Le référent handicap aide à adapter la formation,
+
+27
+00:00:50,120 --> 00:00:51,679
+pour que chacun ait sa place.
+
+28
+00:00:51,962 --> 00:00:53,520
+I, comme intra, ou inter.
+
+29
+00:00:53,560 --> 00:00:55,660
+Intra : votre équipe, entre vous.
+
+30
+00:00:55,700 --> 00:00:59,208
+Inter : plusieurs entreprises, dans la même salle.
+
+31
+00:00:59,581 --> 00:01:00,900
+J, comme jury.
+
+32
+00:01:00,940 --> 00:01:04,180
+Il évalue, il délibère, et il garde un visage neutre.
+
+33
+00:01:04,220 --> 00:01:05,284
+Très neutre.
+
+34
+00:01:05,600 --> 00:01:06,740
+K, comme Kirkpatrick.
+
+35
+00:01:06,780 --> 00:01:09,020
+Quatre niveaux pour évaluer une formation :
+
+36
+00:01:09,060 --> 00:01:12,060
+de « j’ai bien aimé », à « ça a tout changé ».
+
+37
+00:01:12,419 --> 00:01:13,920
+L, comme livret d’accueil.
+
+38
+00:01:13,960 --> 00:01:15,360
+Tout savoir avant de commencer.
+
+39
+00:01:15,400 --> 00:01:16,522
+Même où se garer.
+
+40
+00:01:16,914 --> 00:01:18,580
+M, comme mise en situation.
+
+41
+00:01:18,620 --> 00:01:21,103
+On s’entraîne pour de faux, pour être prêt pour de vrai.
+
+42
+00:01:21,448 --> 00:01:22,900
+N, comme NDA.
+
+43
+00:01:22,940 --> 00:01:24,900
+Le numéro de déclaration d’activité.
+
+44
+00:01:24,940 --> 00:01:27,474
+C’est une plaque d’immatriculation, pas une médaille.
+
+45
+00:01:27,695 --> 00:01:28,980
+O, comme OPCO.
+
+46
+00:01:29,020 --> 00:01:30,420
+L’opérateur de compétences.
+
+47
+00:01:30,460 --> 00:01:33,189
+Il peut financer vos formations : soyez gentil avec lui.
+
+48
+00:01:33,562 --> 00:01:35,020
+P, comme positionnement.
+
+49
+00:01:35,060 --> 00:01:37,712
+Le petit test du début, pour savoir d’où vous partez.
+
+50
+00:01:38,057 --> 00:01:39,420
+Q, comme Qualiopi.
+
+51
+00:01:39,460 --> 00:01:40,940
+La certification qualité.
+
+52
+00:01:40,980 --> 00:01:44,117
+Sept critères, un audit, et beaucoup de classeurs.
+
+53
+00:01:44,457 --> 00:01:45,800
+R, comme RNCP.
+
+54
+00:01:45,840 --> 00:01:49,020
+Le répertoire national des certifications professionnelles.
+
+55
+00:01:49,060 --> 00:01:50,841
+L’annuaire des diplômes et des titres.
+
+56
+00:01:51,238 --> 00:01:52,700
+S, comme satisfaction.
+
+57
+00:01:52,740 --> 00:01:54,400
+On évalue à chaud, puis à froid.
+
+58
+00:01:54,440 --> 00:01:55,817
+Rien à voir avec le café.
+
+59
+00:01:56,190 --> 00:01:57,600
+T, comme tour de table.
+
+60
+00:01:57,640 --> 00:01:59,060
+Prénom, métier, attentes…
+
+61
+00:01:59,100 --> 00:02:01,865
+et le fun fact qui fait paniquer tout le monde.
+
+62
+00:02:02,133 --> 00:02:02,880
+U, comme upskilling.
+
+63
+00:02:02,920 --> 00:02:05,740
+Monter en compétences dans son métier.
+
+64
+00:02:05,780 --> 00:02:07,998
+Comme à la salle de sport, sans les courbatures.
+
+65
+00:02:08,419 --> 00:02:09,640
+V, comme VAE.
+
+66
+00:02:09,680 --> 00:02:12,120
+La validation des acquis de l’expérience.
+
+67
+00:02:12,160 --> 00:02:14,027
+Votre expérience peut devenir un diplôme.
+
+68
+00:02:14,400 --> 00:02:15,800
+W, comme webinaire.
+
+69
+00:02:15,840 --> 00:02:17,320
+Une conférence en ligne.
+
+70
+00:02:17,360 --> 00:02:20,122
+En haut, la chemise. En bas… le pyjama.
+
+71
+00:02:20,571 --> 00:02:21,680
+X, comme XP.
+
+72
+00:02:21,720 --> 00:02:24,260
+Les points d’expérience des formations qui se jouent.
+
+73
+00:02:24,300 --> 00:02:26,103
+Niveau suivant, débloqué !
+
+74
+00:02:26,362 --> 00:02:30,200
+Y, comme « Y a-t-il des questions ? »
+
+75
+00:02:30,240 --> 00:02:31,522
+Non ? Jamais.
+
+76
+00:02:31,905 --> 00:02:33,700
+Z, comme zéro prérequis.
+
+77
+00:02:33,740 --> 00:02:35,540
+Aucune connaissance exigée au départ.
+
+78
+00:02:35,580 --> 00:02:36,717
+Juste l’envie d’apprendre.
+
+79
+00:02:37,200 --> 00:02:38,720
+Et voilà, vous êtes bilingue !
+
+80
+00:02:38,760 --> 00:02:39,700
+Inspiratech.
+
+81
+00:02:39,740 --> 00:02:41,389
+On vous forme, vous performez.
