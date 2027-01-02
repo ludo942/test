@@ -1,0 +1,43 @@
+// Montage : intro, 26 scènes, fin. window.render(t) dessine l'image à l'instant t (secondes du film).
+import { g, W, H, clamp, lerp, seg, eo, eio, back, E, IO, P, hash, at, shade, rr, circ, line, txt, eyes, L, mth, bubble, star, cross, confetti, INK, WH, GOLD, F, fr } from './lib.js';
+import { SC } from './scenes.js';
+for (const w of ['100 900']) { const f = new FontFace('Montserrat', 'url(fonts/Montserrat.ttf)', { weight: w }); await f.load(); document.fonts.add(f); }
+const img = async p => createImageBitmap(await (await fetch(p)).blob());
+const LOGO = await img('brand/logo-sombre.png'), RING = await img('brand/anneaux.png');
+const T = window.TIMING, AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', NIGHT = '#1C1C1E', S = Math.sin, CY = 700;
+function wrap(s, size, w, max) { g.font = F(w, size); const words = fr(s).split(' '), out = ['']; for (const x of words) { const k = out[out.length - 1]; if (k && g.measureText(k + ' ' + x).width > max) out.push(x); else out[out.length - 1] = k ? k + ' ' + x : x; }
+  if (out.length === 2) { let best = out, bd = 1e9; for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(' '), b = words.slice(i).join(' '), A = g.measureText(a).width, B = g.measureText(b).width; if (Math.max(A, B) <= max && Math.abs(A - B) < bd) { bd = Math.abs(A - B); best = [a, b]; } } return best; } return out; }
+function bgDots(col) { g.fillStyle = shade(col, parseInt(col.slice(1, 3), 16) < 110 ? .06 : -.045); for (let y = 0; y < 22; y++) for (let x = 0; x < 13; x++) { g.beginPath(); g.arc(x * 90 + (y % 2) * 45, y * 90, 9, 0, 7); g.fill(); } }
+function header(id, ink) { const i = AZ.indexOf(id), dark = ink === WH; const h = 74, w = h * RING.width / RING.height; rr(54, 78, w + 34, h + 24, 26, NIGHT); g.drawImage(RING, 71, 90, w, h);
+  txt('la formation de A à Z', 54 + w + 34 + 24, 140, 36, ink, { al: 'left', w: 800 });
+  for (let k = 0; k < 26; k++) { const x = 70 + k * 37.6, on = k === i; if (on) circ(x, 218, 23, ink); g.globalAlpha = on ? 1 : k < i ? .9 : .32; txt(AZ[k], x, on ? 229 : 228, on ? 31 : 27, on ? (dark ? INK : WH) : ink, { w: on ? 900 : 800 }); g.globalAlpha = 1; } }
+function scene(i, lt) { const s = T.scenes[i], id = s.id; if (id === 'intro') return intro(lt - s.lead); if (id === 'outro') return outro(lt - s.lead);
+  const c = SC[id], o = lt - s.lead, t = lt + i * .37; g.fillStyle = c.bg; g.fillRect(0, 0, W, H); bgDots(c.bg); if (c.wash) c.wash(o);
+  const u = clamp((o + .12) / .42), k = back(u, 2.1), sq = u >= 1 ? 1 + .05 * Math.exp(-(o - .3) * 8) * S((o - .3) * 26) : 1;
+  g.save(); g.beginPath(); g.rect(0, 256, W, 905); g.clip(); at(540, CY, [k / sq, k * sq], 0, () => c.draw(o, t, c.lc)); g.restore();
+  // mot, définition, chute
+  const hd = { n: c.n, y: 1275 }; const tu = P(o, .55, .35); const acc = c.acc || (c.ink === WH ? c.lc : shade(c.lc, -.12));
+  if (tu) { const disp = c.n; g.font = F(900, 128); const sz = Math.min(128, 128 * 940 / g.measureText(fr(disp)).width); at(540, hd.y, tu, 0, () => { g.font = F(900, sz); g.textAlign = 'left'; const s0 = fr(disp), qi = s0[0] === '«' ? 2 : 0, pre = s0.slice(0, qi), a = s0[qi], b = s0.slice(qi + 1), w = g.measureText(s0).width, wa = g.measureText(pre).width, wb = g.measureText(pre + a).width; g.fillStyle = c.ink; g.fillText(pre, -w / 2, 0); g.fillText(b, -w / 2 + wb, 0); g.fillStyle = acc; g.fillText(a, -w / 2 + wa, 0); }); }
+  c.d.forEach((l, j) => { const q = E(o, 1.35 + j * .12, .35); if (q) { g.globalAlpha = q; txt(l, 540, 1354 + j * 58 + (1 - q) * 26, 47, c.ink, { w: 700, max: 960 }); g.globalAlpha = 1; } });
+  const [ga, gs] = c.j, gk = P(o, ga, .35); if (gk && gs) { const ls = wrap(gs, 42, 800, 840), gy = 1354 + c.d.length * 58 + 22 + ls.length * 29; g.font = F(800, 42); const w = Math.max(...ls.map(l => g.measureText(l).width)) + 84, h = ls.length * 56 + 44; at(540, gy, gk, -.012, () => { rr(-w / 2, -h / 2, w, h, 34, c.ink); ls.forEach((l, j) => txt(l, 0, -h / 2 + 64 + j * 56, 42, c.ink === WH ? INK : WH, { w: 800 })); }); }
+  header(id, c.ink); }
+const CL = ['#FF7A59', '#F2C52A', '#4FC3A1', '#3B6FE0', '#F48FB1', '#7C5CE0', '#E8415C', '#FFFFFF'];
+function grid(f) { for (let i = 0; i < 26; i++) { const r = Math.floor(i / 5), n = r === 5 ? 1 : 5, x = 540 + ((i % 5) - (n - 1) / 2) * 190, y = 430 + r * 205; f(i, x, y); } }
+function intro(o) { g.fillStyle = '#2D3E6B'; g.fillRect(0, 0, W, H); bgDots('#2D3E6B'); const t = o + 1;
+  const gone = E(o, 4.95, .3);
+  [['BPF', .0, 380, -.07, '#FF7A59'], ['NDA', 1.04, 700, .06, '#F2C52A'], ['OPCO', 1.92, 1020, -.04, '#4FC3A1']].forEach(([s, a, y, r, c]) => { const k = o < a ? 0 : 1 + 1.4 * Math.pow(1 - seg(o, a, a + .22), 3); if (!k || gone >= 1) return; g.globalAlpha = seg(o, a, a + .1) * (1 - gone); at(540, y, k, r + S(o * 3 + y) * .008, () => { rr(-360 + 14, -125 + 16, 720, 250, 46, 'rgba(0,0,0,.28)'); rr(-360, -125, 720, 250, 46, c); txt(s, 0, 66, 186, INK, { w: 900 }); }); g.globalAlpha = 1; });
+  const q = P(o, 2.85); if (q && gone < 1) { g.globalAlpha = 1 - gone; at(540, 1330, q, 0, () => { txt('vous parlez', 0, 0, 84, WH, { w: 800 }); txt('le « formateur » ?', 0, 100, 98, GOLD, { w: 900, max: 920 }); }); g.globalAlpha = 1; }
+  if (o > 4.9) { grid((i, x, y) => { const a = 4.95 + i * .035, d = o - a; if (d < 0) return; const u = Math.min(1, d / .35), yy = lerp(-200, y, u * u) - (u >= 1 ? Math.abs(S((d - .35) * 9)) * 60 * Math.exp(-(d - .35) * 4) : 0) + (o > 6.9 ? -Math.abs(S((o - 6.9) * 8 + i * .4)) * 26 : 0); L(AZ[i], x, yy, 140, { col: CL[i % 8], t: t + i, depth: .06, look: [clamp((540 - x) / 300, -1, 1), -.2] }); });
+    const k = P(o, 5.5); if (k) at(540, 1690, k, 0, () => { txt('la formation', 0, 0, 100, WH, { w: 900 }); txt('de A à Z', 0, 104, 110, GOLD, { w: 900 }); }); } }
+function outro(o) { const u = IO(o, 1.45, .5); g.fillStyle = '#2D3E6B'; g.fillRect(0, 0, W, H); bgDots('#2D3E6B');
+  if (u < 1) grid((i, x, y) => { const k = P(o, -.3 + i * .012, .3); const a = hash(i) * 6.28; L(AZ[i], x + Math.cos(a) * 1500 * u * u, y + 60 - Math.abs(S(o * 7 + i * .5)) * 40 + S(a) * 1800 * u * u, 140 * k, { col: CL[i % 8], t: o + i, depth: .06, mouth: null, rot: u * 6 * (hash(i + 3) - .5) }); });
+  const q = P(o, .55) * (1 - u); if (q > .01) at(540, 1700, q, -.02, () => { txt('vous êtes bilingue !', 0, 0, 92, GOLD, { w: 900, max: 940 }); }); confetti(o, .9, 540, 900, 80, 1.2);
+  if (u) { const R = u * 1250; g.save(); g.beginPath(); g.arc(540, 860, R, 0, 7); g.clip(); g.fillStyle = NIGHT; g.fillRect(0, 0, W, H); const gr = g.createRadialGradient(540, 820, 60, 540, 820, 760); gr.addColorStop(0, 'rgba(255,255,255,.09)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const k = P(o, 1.7, .45), w = 820, h = w * LOGO.height / LOGO.width; if (k) at(540, 780, k, 0, () => g.drawImage(LOGO, -w / 2, -h / 2, w, h));
+    const a = E(o, 2.65, .4), b = E(o, 3.55, .4); g.globalAlpha = a; txt('on vous forme,', 540, 1075 + 20 * (1 - a), 66, WH, { w: 700 }); g.globalAlpha = b; txt('vous performez.', 540, 1160 + 20 * (1 - b), 66, GOLD, { w: 800 }); const d = E(o, 4.3, .5); g.globalAlpha = d; rr(440, 1235, 200, 5, 2, GOLD); txt('organisme de formation certifié Qualiopi', 540, 1318, 36, '#D9D9DE', { w: 600 }); txt('inspiratech.fr', 540, 1392, 48, WH, { w: 800 }); g.globalAlpha = 1; g.restore(); } }
+window.render = t => { const n = T.scenes.length; let i = n - 1; while (i > 0 && t < T.scenes[i].t0) i--; const s = T.scenes[i], lt = (t - s.t0) * T.F; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  const D = .32, u = lt / D; if (i && u < 1 && s.id !== 'outro') { const p = T.scenes[i - 1]; scene(i - 1, (t - p.t0) * T.F); const e = eio(u); g.save(); g.beginPath(); const k = i % 4;
+      if (k === 0) g.arc(540, CY, e * 1420, 0, 7); if (k === 1) { const x = lerp(-700, 1800, e); g.moveTo(-800, 0); g.lineTo(x, 0); g.lineTo(x - 640, H); g.lineTo(-800, H); } if (k === 2) { g.rect(0, H * (1 - e), W, H); } if (k === 3) { const h = H / 2 * e; g.rect(0, 960 - h, W, 2 * h); }
+      g.clip(); scene(i, lt); g.restore(); } else scene(i, lt); };
+const EV = []; for (const s of T.scenes) { const c = SC[s.id]; const add = (o, k) => EV.push([+(s.t0 + (o + s.lead) / T.F).toFixed(3), k]); if (c) { add(-.12, 'swish'); add(.12, 'land'); add(.55, 'pop'); c.ev.forEach(e => add(...e)); if (c.j[1]) add(c.j[0], 'pill'); } else if (s.id === 'intro') { [0, 1.04, 1.92].forEach(a => add(a, 'thud')); add(2.85, 'pop'); for (let i = 0; i < 26; i += 2) add(5.3 + i * .035, 'plop'); add(7.0, 'ding'); } else { add(.9, 'level'); add(1.45, 'whoosh'); add(1.75, 'ding'); } }
+window.EV = EV.sort((a, b) => a[0] - b[0]); window.LETTERS = Object.fromEntries(Object.entries(SC).map(([k, c]) => [k, [c.n, c.d.join(' '), c.j[1]]])); window.READY = 1;
